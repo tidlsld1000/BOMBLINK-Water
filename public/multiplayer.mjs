@@ -1,3 +1,4 @@
+import {createSnapshotPlayback} from './network-playback.mjs?v=070';
 import {createCharacterPicker} from './character-picker.mjs';
 import {APP_VERSION} from './version.mjs';
 import {GUARDIANS,validCharacter} from './characters.mjs';
@@ -62,6 +63,19 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
  $('netLan').onchange=refreshInvite;
  let saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false;
  let attempts=0,lastPong=0,entryCharacter=1;
+ const playback=createSnapshotPlayback();
+ let applied=null;
+ function clearPlayback(){playback.clear();applied=null;game.renderPositions=null;game.renderSnapshotTime=null;}
+ function applyState(state){
+  const oldMap=game.map;Object.assign(game,state);game.water=new Map(state.water);game.selected=myId??0;
+  if(oldMap!==game.map)onMapChange();
+  applied=state;
+ }
+ function advance(now){
+  const sample=playback.sample(now);if(!sample)return;
+  if(applied!==sample.state)applyState(sample.state);
+  game.elapsed=sample.time;game.renderPositions=sample.positions;game.renderSnapshotTime=sample.state.elapsed;
+ }
  const picker=createCharacterPicker($('netCharacters'),character=>{
   if(!lobby){entryCharacter=character;picker.setSelected(character);return;}
   if(lobby.phase==='lobby'){if(!send({type:'character',character}))error('서버에 연결되지 않았습니다.');else error('');}
@@ -154,23 +168,23 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
    }else if(msg.type==='welcome'){myId=msg.id;code=msg.code;saved={code,token:msg.token};save(saved);resuming=false;error('');}
    else if(msg.type==='lobby'){error('');lobby=msg;const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();}
    else if(msg.type==='state'){
-    const state=msg.state,oldMap=game.map;
-    Object.assign(game,state);game.water=new Map(state.water);game.selected=myId??0;
-    if(oldMap!==game.map)onMapChange();
-    if(game.state==='ended')display();
+    const state=msg.state;
+    if(state.state==='running'){
+     playback.push(state,performance.now());if(!applied||game.state!=='running')applyState(state);
+    }else{clearPlayback();applyState(state);if(game.state==='ended')display();}
    }else if(msg.type==='left'){
-    saved=null;save(null);lobby=null;myId=null;code=null;game.reset();display();status('방에서 나왔습니다.');
+    saved=null;save(null);lobby=null;myId=null;code=null;clearPlayback();game.reset();display();status('방에서 나왔습니다.');
    }else if(msg.type==='error'){
-    if(resuming){saved=null;save(null);resuming=false;lobby=null;myId=null;code=null;game.reset();display();}
+    if(resuming){saved=null;save(null);resuming=false;lobby=null;myId=null;code=null;clearPlayback();game.reset();display();}
     error(msg.message);
    }
   };
   current.onclose=e=>{
    if(socket!==current||stopped)return;
-   lastDir=undefined;resuming=false;panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);
+   lastDir=undefined;resuming=false;clearPlayback();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);
    $('netLatency').textContent='연결 끊김';
    if(e.code===4001){
-    saved=null;save(null);lobby=null;myId=null;code=null;game.reset();display();
+    saved=null;save(null);lobby=null;myId=null;code=null;clearPlayback();game.reset();display();
     error('다른 연결에서 이 참가 정보를 사용하고 있습니다.');
    }else error('서버 연결을 확인하세요.');
    badge.hidden=true;status('연결이 끊겼습니다. 재연결 중…');scheduleReconnect();
@@ -205,7 +219,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
   if(socket?.readyState!==WebSocket.OPEN)return;
   if(isStale(lastPong,performance.now())){
    const previous=socket;socket=null;previous.close();
-   lastDir=undefined;resuming=false;panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);badge.hidden=true;
+   lastDir=undefined;resuming=false;clearPlayback();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);badge.hidden=true;
    $('netLatency').textContent='연결 지연';status('연결이 지연되어 재연결 중…');scheduleReconnect();return;
   }
   ping();
@@ -221,7 +235,8 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
  return {
   updateAudioStatus(){$('netAudioStatus').textContent=getAudioStatus();},
   get active(){return !!lobby&&lobby.phase==='playing';},
-  closeResults(){send({type:'resultsClosed'});panel.hidden=false;exit.hidden=true;},
+  advance,
+  closeResults(){clearPlayback();send({type:'resultsClosed'});panel.hidden=false;exit.hidden=true;},
   input(dir){const now=performance.now();if(!this.active)return;if(now-lastSend>=50||dir!==lastDir){send({type:'input',dir:dir??null});lastSend=now;lastDir=dir;}},
   throw(power){if(this.active)send({type:'throw',power});},
  };

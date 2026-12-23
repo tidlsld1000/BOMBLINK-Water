@@ -46,31 +46,7 @@ export function drawArenaSanta(c,flight,time,w,h,reduced=false){
 }
 export function actionPhase(actions,id,time){
  const action=actions.findLast(a=>a.owner===id);
- return action?Math.max(0,Math.min(1,(time-action.at)/.7)):null;
-}
-export function poseTransform(c,id,phase){
- if(phase===null)return;
- const p=Math.sin(phase*Math.PI);
- if(id===8){c.rotate(p*Math.PI);}
- else if(id===2){c.rotate(-p*.26);}
- else if(id!==5){c.rotate(p*.16);c.translate(p*4,-p*3);}
-}
-export function drawThrowGesture(c,p,x,y,phase){
- if(phase===null)return;
- const a=Math.sin(phase*Math.PI),sign=p.team?-1:1;
- c.save();c.translate(x,y);c.scale(sign,1);
- if(p.id===5){
-  // A flicking forked tongue.
-  stroke(c,[[9,-18],[12+22*a,-18-7*a],[18+25*a,-19-7*a]],'#f16c82',3);
-  stroke(c,[[18+25*a,-19-7*a],[23+26*a,-24-7*a]],'#f16c82',2);
- }else if(p.id===2){
-  stroke(c,[[2,-13],[13+12*a,-18-13*a],[16+20*a,-15-20*a]],'#d99442',8);
-  oval(c,17+20*a,-15-20*a,7,5,'#f5c578');
- }else if(p.id===8){
-  c.beginPath();c.moveTo(-8,-5);c.bezierCurveTo(-35,-38,-10,-49,15+23*a,-24);c.strokeStyle='#94552f';c.lineWidth=6;c.stroke();
- }else{
-  stroke(c,[[0,-5],[8+9*a,-2],[13+17*a,4-3*a]],'#8b644b',6);
-  oval(c,14+17*a,4-3*a,5,3.5,'#dbac75');
- }
- c.restore();
+ if(!action)return null;
+ const age=time-action.at;
+ return age>=0&&age<.7?age/.7:null;
 }

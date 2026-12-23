@@ -1,19 +1,20 @@
-import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs';
-import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles} from './castle-water-cannons.mjs';
-import {paintCharacter,portrait as drawPortrait} from './character-art.mjs';
+import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=070';
+import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=070';
+import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=070';
+import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=070';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=069';
+import {createMultiplayer} from './multiplayer.mjs?v=070';
 import {createResultsUI} from './results-ui.mjs';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
-import {guardianMotion,drawCrescent} from './arena-motion-v057.mjs';
+import {guardianMotion,drawCrescent} from './arena-motion-v057.mjs?v=070';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,referencePoint,referenceFit,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater} from './reference-arena.mjs?v=057';
+import {REF_WIDTH,REF_HEIGHT,referencePoint,referenceFit,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater} from './reference-arena.mjs?v=070';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,DURATION,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition} from './zodiac-engine.mjs?v=069';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,DURATION,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition} from './zodiac-engine.mjs?v=070';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
-import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase,drawThrowGesture} from './zodiac-animation.mjs?v=058';
+import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=070';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
@@ -40,14 +41,24 @@ const referenceCrater=new Image();referenceCrater.src='winter-reference-crater.p
 const referenceSnow=document.createElement('canvas');referenceSnow.width=REF_WIDTH;referenceSnow.height=310;
 const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width=REF_WIDTH;referenceSideSnow.height=REF_HEIGHT;
 let referenceSnowStep=-1,previousHealth=null;
+const referenceEffectLayer=document.createElement('canvas');
+referenceEffectLayer.width=REF_WIDTH;referenceEffectLayer.height=REF_HEIGHT;
+const referenceEffectCtx=referenceEffectLayer.getContext('2d');
+let effectFrameTime=-1,effectState=null,effectMap=null;
+
 const winterCastles=['castle-winter-blue.png','castle-winter-green.png'].map(src=>{const image=new Image();image.src=src;return image;});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const keys=new Set(),touch=new Set();
 const sizeButtons=[...document.querySelectorAll('[data-team-size]')];
 const resultsUI=createResultsUI({isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,onClose:()=>{if(online)online.closeResults();reset();}});
-let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,charging=null,lastShockSpeech=-10,shockedId=null;
+let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,charging=null,lastShockSpeech=-10,shockedId=null;
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
+const playerPosition=p=>game.renderPositions?.get(p.id)??visualPosition(p,game.elapsed);
+const playerPose=(p,shocked)=>guardianMotion(p,game.elapsed,!!shocked,reduced.matches,game.renderPositions?.get(p.id));
+const actionKick=p=>kickMotion(actionPhase(game.actions,p.id,game.elapsed),!!charging&&charging.id===p.id);
+const displayedShot=s=>shotPresentation(s,game.renderSnapshotTime==null?0:game.elapsed-game.renderSnapshotTime);
+
 function ellipse(ctx,x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
 function polygon(ctx,points,color){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();}
 function rounded(ctx,x,y,w,h,r,color){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=color;ctx.fill();}
@@ -83,7 +94,7 @@ function updatePower(){
  const target=targetForPower(targets,power);
  $('powerFill').style.width=power*100+'%';$('powerNeedle').style.left=power*100+'%';
  $('powerTrack').setAttribute('aria-valuenow',String(Math.round(power*100)));
- $('powerText').textContent=charging&&target?'놓으면 '+target.distance+'칸':targets.length?'누르고 원하는 거리에 떼기':'투척 가능한 상대 진영 없음';
+ $('powerText').textContent=charging&&target?'놓으면 '+target.distance+'칸':targets.length?'누르고 원하는 거리에 떼기':'발차기 가능한 상대 진영 없음';
 }
 function aimPreview(){
  if(!charging||game.state!=='running')return;
@@ -104,7 +115,7 @@ function playerLabel(p,x,y){
  c.fillStyle=p.id===game.selected?'#ffe077':'#ffffff';c.fillText(name,x,y,125);c.restore();
 }
 function guardian(p,t){
- const pos=visualPosition(p,game.elapsed);
+ const pos=playerPosition(p);
  const x=(pos.x+.5)*T,y=(pos.y+.68)*T;
  c.save();c.translate(x,y);c.scale(scaleY/scaleX,1);c.translate(-x,-y);
  // Enlarge the artwork around the feet while retaining the grid collision size.
@@ -112,14 +123,10 @@ function guardian(p,t){
  ellipse(c,x,y+8,23,7,'#283f6070');
  c.strokeStyle=p.team?'#148a54':'#1686d0';c.lineWidth=3;c.beginPath();c.ellipse(x,y+7,22,7,0,0,Math.PI*2);c.stroke();
  if(p.id===game.selected){c.strokeStyle='#f5a92a';c.lineWidth=3;c.beginPath();c.ellipse(x,y+7,25,9,0,0,Math.PI*2);c.stroke();}
- const phase=actionPhase(game.actions,p.id,game.elapsed);
  const shocked=game.water.get(key(p.x,p.y))?.electric;
- const pose=guardianMotion(p,game.elapsed,!!shocked,reduced.matches);
- const bob=-pose.bob*.43,shake=pose.shake*.6;
- const throwAngle=phase===null||shocked?0:Math.sin(phase*Math.PI)*.13*(p.team?-1:1);
- if(!paintCharacter(c,p,x,y+5,70,{...pose,bob:pose.bob*.43,shake:pose.shake*.6},throwAngle))
+ const pose=playerPose(p,shocked),kick=actionKick(p);
+ if(!paintCharacter(c,p,x,y+5,70,{...pose,bob:pose.bob*.43,shake:pose.shake*.6},kick))
   ellipse(c,x,y-10,16,16,p.team?'#26996a':'#297dbf');
- drawThrowGesture(c,p,x,y,phase);
  if(shocked){
   c.save();c.shadowColor='#62e7ff';c.shadowBlur=12;
   const phase=reduced.matches?0:Math.floor(anim*12);
@@ -128,8 +135,8 @@ function guardian(p,t){
    c.strokeStyle='#d3fbff';c.lineWidth=2;c.beginPath();c.moveTo(sx,sy);c.lineTo(sx+5,sy-6);c.lineTo(sx+2,sy-9);c.lineTo(sx+9,sy-14);c.stroke();
   }c.restore();
  }
- if(p.ammo){drawBalloon(c,x-32,y-35);}
- if(p.charged){c.save();c.shadowColor='#fff28b';c.shadowBlur=9;bolt(c,x+22,y-40,10,'#ffdc52');c.restore();}
+ if(p.ammo){drawBalloon(c,x+(p.team?-1:1)*36,y-10,false,.48);}
+ if(p.charged){c.save();c.shadowColor='#fff28b';c.shadowBlur=9;bolt(c,x+(p.team?-1:1)*38,y-13,10,'#ffdc52');c.restore();}
  c.restore();
  // Keep the bar visible above the enlarged sprite, including at the top edge.
  const barY=y-69*PLAYER_DISPLAY_SCALE;
@@ -174,19 +181,15 @@ function objects(){
   c.save();c.translate(x,y);c.scale(2*PICKUP_ART_SCALE,2*PICKUP_ART_SCALE);c.shadowBlur=6;c.shadowColor='#ffe55a';ellipse(c,0,0,17,17,'#e8ad37');bolt(c,0,0,13,'#fff8ad');c.restore();
  }
  for(const s of game.shots){
-  const fraction=Math.min(1,s.steps/Math.max(1,s.distance));
-  const x=(s.x+.5+s.dx*s.clock/.065)*T,y=(s.y+.5)*T-10-Math.sin(fraction*Math.PI)*32;
+  const q=displayedShot(s);
+  const x=q.x*T,y=q.y*T-6-q.arc*32;
   if(s.lightningOnly){c.save();c.shadowColor='#fff176';c.shadowBlur=12;bolt(c,x,y,16,'#ffeb66');c.restore();}
   else drawBalloon(c,x,y,s.charge);
  }
 }
 function effects(){
  for(const e of game.events){
-  if(e.type==='cannon'){
-   const f=Math.min(1,Math.max(0,(game.elapsed-e.at)/.8)),start=(e.team?22:2)*T,end=(e.team?4:20)*T;
-   const x=start+(end-start)*f,y=9*T-Math.sin(Math.PI*f)*80;
-   c.save();c.shadowColor='#ffc34e';c.shadowBlur=18;ellipse(c,x,y,14,14,'#ffa322');ellipse(c,x,y,7,7,'#fff1a2');c.restore();continue;
-  }
+  if(e.type==='cannon')continue;
   if(e.type==='cannonHit'||e.type==='item'){
    const f=(game.elapsed-e.at)/.8;if(f>=1)continue;
    c.save();c.globalAlpha=1-f;c.strokeStyle=e.type==='cannonHit'?'#ff8856':'#ffe091';c.lineWidth=3;
@@ -277,18 +280,17 @@ function drawMonster(){
 }
 
 function referencePlayer(p,dt){
- const pos=visualPosition(p,game.elapsed),q=referencePoint(pos.x+.5,pos.y+.75);
+ const pos=playerPosition(p),q=referencePoint(pos.x+.5,pos.y+.75);
  const x=q.x,y=q.y,h=(game.teamSize>=5?140:game.teamSize>=3?153:182)*q.scale*PLAYER_ART_SCALE;
- const phase=actionPhase(game.actions,p.id,game.elapsed),shocked=game.water.get(key(p.x,p.y))?.electric;
- const pose=guardianMotion(p,game.elapsed,!!shocked,reduced.matches);
+ const shocked=game.water.get(key(p.x,p.y))?.electric;
+ const pose=playerPose(p,shocked),kick=actionKick(p);
  softShadow(c,x,y+2,h*.43,h*.10,.45);
  // A team ring remains readable even when both players pick the same animal.
  c.save();c.strokeStyle=p.team?'#38d56a':'#40a9ff';c.lineWidth=3*q.scale;c.beginPath();c.ellipse(x,y+2,h*.31,h*.085,0,0,Math.PI*2);c.stroke();c.restore();
- const throwAngle=phase===null||shocked?0:Math.sin(phase*Math.PI)*.13*(p.team?-1:1);
- if(!paintCharacter(c,p,x,y,h,pose,throwAngle))
+ if(!paintCharacter(c,p,x,y,h,pose,kick))
   ellipse(c,x,y-h*.35,h*.31,h*.35,p.team?'#4aaf55':'#287bda');
- if(p.ammo)teamBalloon(c,x+(p.team?-1:1)*h*.42,y-h*.43,14*q.scale,p.team,false);
- if(p.charged){c.save();c.shadowColor='#fff5a0';c.shadowBlur=10;bolt(c,x+h*.36,y-h*.72,13,'#ffde59');c.restore();}
+ if(p.ammo)teamBalloon(c,x+(p.team?-1:1)*h*.44,y-h*.10,13*q.scale,p.team,false);
+ if(p.charged){c.save();c.shadowColor='#fff5a0';c.shadowBlur=10;bolt(c,x+(p.team?-1:1)*h*.44,y-h*.13,13,'#ffde59');c.restore();}
  const barW=61*q.scale,barY=y-h-10-pose.bob;
  rounded(c,x-barW/2,barY,barW,9,4,'#362433');rounded(c,x-barW/2+1.5,barY+1.5,(barW-3)*Math.max(0,p.hp/MAX_HP),6,2,p.team?'#e95360':'#ee515b');
  c.strokeStyle='#412b35';c.lineWidth=1.2;
@@ -330,8 +332,8 @@ function referenceObjects(){
   softShadow(c,q.x,q.y+5,18*PICKUP_ART_SCALE,5*PICKUP_ART_SCALE,.35);c.save();c.shadowColor='#ffeb70';c.shadowBlur=11;ellipse(c,q.x,q.y,16*q.scale*PICKUP_ART_SCALE,16*q.scale*PICKUP_ART_SCALE,'#efb732');bolt(c,q.x,q.y,14*q.scale*PICKUP_ART_SCALE,'#fff6ad');c.restore();
  }
  for(const s of game.shots){
-  const f=Math.min(1,s.steps/Math.max(1,s.distance)),q=referencePoint(s.x+.5+s.dx*s.clock/.065,s.y+.5);
-  const y=q.y-16-Math.sin(f*Math.PI)*44;
+  const pos=displayedShot(s),q=referencePoint(pos.x,pos.y);
+  const y=q.y-8-pos.arc*44;
   if(s.lightningOnly){c.save();c.shadowColor='#fff176';c.shadowBlur=13;bolt(c,q.x,y,16,'#ffeb76');c.restore();}
   else teamBalloon(c,q.x,y,18*q.scale,s.team,s.charge);
  }
@@ -360,20 +362,30 @@ function renderReference(dt){
  }
  c.save();c.globalAlpha=1;c.drawImage(referenceSnow,0,0);c.drawImage(referenceSideSnow,0,0);c.restore();
  drawShootingStar(c,anim,REF_WIDTH,reduced.matches);
- c=surfaceCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,WIDTH*T,HEIGHT*T);drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));effects();
- c=fieldContext;drawReferenceWater(c,game.water,anim,reduced.matches);projectReferenceSurface(c,surfaceLayer,T);referenceObjects();
+ if(anim-effectFrameTime>=1/30||effectState!==game.state||effectMap!==game.map){
+  effectFrameTime=anim;effectState=game.state;effectMap=game.map;
+  referenceEffectCtx.clearRect(0,0,REF_WIDTH,REF_HEIGHT);
+  c=referenceEffectCtx;drawReferenceWater(c,game.water,anim,reduced.matches);
+  if(game.castleShots.some(s=>!s.landed)||game.events.some(e=>['cannonHit','item','splash','shock'].includes(e.type))){
+   c=surfaceCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,WIDTH*T,HEIGHT*T);
+   drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));effects();
+   c=referenceEffectCtx;projectReferenceSurface(c,surfaceLayer,T,12);
+  }
+ }
+ c=fieldContext;c.drawImage(referenceEffectLayer,0,0);referenceObjects();
  castleEquipment(referencePoint,.95);
  drawCastleProjectiles(c,game.castleShots,game.elapsed,referencePoint);
- const actors=game.players.filter(p=>p.hp>0).sort((a,b)=>visualPosition(a,game.elapsed).y-visualPosition(b,game.elapsed).y);
+ drawItemCannonProjectiles(c,game.events,game.elapsed,referencePoint);
+ const actors=game.players.filter(p=>p.hp>0).sort((a,b)=>playerPosition(a).y-playerPosition(b).y);
  if(game.monster){
   const row=game.monster.row??game.monsterRow??9;
-  const behind=actors.filter(p=>visualPosition(p,game.elapsed).y<row),front=actors.filter(p=>!behind.includes(p));
+  const behind=actors.filter(p=>playerPosition(p).y<row),front=actors.filter(p=>!behind.includes(p));
   behind.forEach(p=>referencePlayer(p,dt));
   drawReferenceMonster(c,{monster:game.monster,elapsed:game.elapsed,atlas:winterMonsters,extraAtlas:extraMonsters,crater:referenceCrater,totals:game.totals(),row,reduced:reduced.matches});
   // A player behind the decorative monster remains visible as a translucent silhouette.
   if(game.elapsed-game.monster.start<4){
    const anchor=referencePoint(11.5,row+.5),age=game.elapsed-game.monster.start;
-   for(const p of behind){const pos=visualPosition(p,game.elapsed),q=referencePoint(pos.x+.5,pos.y+.75),grow=Math.min(1,age/2);
+   for(const p of behind){const pos=playerPosition(p),q=referencePoint(pos.x+.5,pos.y+.75),grow=Math.min(1,age/2);
     if(Math.abs(q.x-anchor.x)<215*grow+28&&q.y>anchor.y-400*grow){c.save();c.globalAlpha=.48;referencePlayer(p,dt);c.restore();}
    }
   }
@@ -409,21 +421,21 @@ function render(dt){
    const p=projectPoint(11.5*T,9*T,w,h);c.save();c.globalAlpha=.3;
    ellipse(c,p.x,p.y+75,100,28,'#204e7a');c.restore();drawMonster();
   }
-  const players=game.players.filter(p=>p.hp>0).map(p=>{const pos=visualPosition(p,game.elapsed);return {depth:pos.y+.68,x:(pos.x+.5)*T,draw:()=>guardian(p,dt)};});
+  const players=game.players.filter(p=>p.hp>0).map(p=>{const pos=playerPosition(p);return {depth:pos.y+.68,x:(pos.x+.5)*T,draw:()=>guardian(p,dt)};});
   players.sort((a,b)=>a.depth-b.depth).forEach(layer=>withProjectedAnchor(c,layer.x,layer.depth*T,w,h,layer.draw));
  }else{
   c.drawImage(groundLayer,0,0);
   for(const team of [0,1])drawCastle3D(c,castleArea(team),team,T,0,0);
   water();objects();drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));
-  const layers=[...gardenLayers(),...game.players.filter(p=>p.hp>0).map(p=>({depth:visualPosition(p,game.elapsed).y+.68,draw:()=>guardian(p,dt)}))];
+  const layers=[...gardenLayers(),...game.players.filter(p=>p.hp>0).map(p=>({depth:playerPosition(p).y+.68,draw:()=>guardian(p,dt)}))];
   layers.sort((a,b)=>a.depth-b.depth).forEach(layer=>layer.draw());effects();
  }
  if(game.map==='garden'){
   const project=(x,y)=>({x:x*T,y:y*T});
-  castleEquipment(project,.75);drawCastleProjectiles(c,game.castleShots,game.elapsed,project);
+  castleEquipment(project,.75);drawCastleProjectiles(c,game.castleShots,game.elapsed,project);drawItemCannonProjectiles(c,game.events,game.elapsed,project);
  }else{
   const project=(x,y)=>projectPoint(x*T,y*T,w,h);
-  castleEquipment(project,scaleY||1);drawCastleProjectiles(c,game.castleShots,game.elapsed,project);
+  castleEquipment(project,scaleY||1);drawCastleProjectiles(c,game.castleShots,game.elapsed,project);drawItemCannonProjectiles(c,game.events,game.elapsed,project);
  }
  aimPreview();
  drawArenaSanta(c,game.flight,game.elapsed,w,h,reduced.matches);
@@ -469,7 +481,7 @@ function updateUI(){
  $('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
  const [a,b]=game.totals();$('blueTotal').textContent=Math.ceil(a);$('greenTotal').textContent=Math.ceil(b);
  const pct=Math.min(100,Math.floor(game.elapsed/DURATION*100));$('snowPercent').textContent=pct+'%';$('snowBar').style.width=pct+'%';
- $('status').textContent=({ready:'대기 중',running:'경기 중',paused:'일시 정지',ended:'경기 종료'})[game.state];
+ $('status').textContent=({ready:'대기 중',countdown:'경기 시작 준비',running:'경기 중',paused:'일시 정지',ended:'경기 종료'})[game.state];
  $('pause').disabled=!['running','paused'].includes(game.state);$('pause').textContent=game.state==='paused'?'▶ 계속하기':'Ⅱ 일시 정지';
  const chosen=game.players[game.selected];$('selectedInfo').textContent='선택 · '+chosen.name+(chosen.ammo?' · 물풍선 보유':'')+(chosen.charged?' · 번개 발사 가능 ⚡':chosen.ammo?'':' · 발사체 없음');
  const health=selectedHealthState(chosen,game.state,previousHealth);previousHealth=health;
@@ -485,7 +497,7 @@ function updateUI(){
  const buffs=[];
  if(chosen.speedUntil>game.elapsed)buffs.push('속도 +30%');
  if(chosen.fistUntil>game.elapsed)buffs.push(Math.min(7,3+chosen.fistStacks)+'×'+(Math.min(7,3+chosen.fistStacks)+1));
- if(chosen.doubleUntil>game.elapsed)buffs.push('3회 투척');
+ if(chosen.doubleUntil>game.elapsed)buffs.push('3회 발차기');
  if(chosen.reverseUntil>game.elapsed)buffs.push('방향 반전');
  if(chosen.slowUntil>game.elapsed)buffs.push('속도 -40%');
  if(buffs.length)$('selectedInfo').textContent+=' · '+buffs.join(' / ');
@@ -517,7 +529,7 @@ function updateUI(){
  if(previousState!==game.state){
   previousState=game.state;
   $('overlay').dataset.state=game.state;
-  $('overlay').hidden=game.state==='running';
+  $('overlay').hidden=['running','countdown'].includes(game.state);
   if(game.state==='ready'){$('overlayTitle').textContent='경기 준비';$('overlayText').textContent='블루 팀의 십이지 캐릭터를 선택하고 물폭탄 경기를 시작하세요.';$('start').textContent='경기 시작';}
   if(game.state==='paused'){$('overlayTitle').textContent='일시 정지';$('overlayText').textContent='준비되면 경기를 계속하세요.';$('start').textContent='계속하기';}
   if(game.state==='ended'){
@@ -533,8 +545,8 @@ const characterPicker=createCharacterPicker($('localCharacters'),character=>{
 });
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
 $('characterClose').onclick=()=>$('characterDialog').close();
-function reset(){lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();keys.clear();touch.clear();updateUI();}
-function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.start();else if(game.state==='paused')game.pause();music.sync(game.state,game.elapsed,game.events);updateUI();}
+function reset(){lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;keys.clear();touch.clear();updateUI();}
+function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.startCountdown();else if(game.state==='paused')game.pause();music.sync(game.state,game.elapsed,game.events);updateUI();}
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;
  cancelCharge();keys.clear();touch.clear();
@@ -619,11 +631,20 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizeField).observe(f
 window.addEventListener('resize',resizeField);
 resizeField();
 function frame(now){
- const dt=last?Math.min(.05,(now-last)/1000):0;last=now;anim+=dt;
+ const dt=last?Math.min(.10,(now-last)/1000):0;last=now;anim+=dt;
+ const wasCountdown=game.state==='countdown';
+ if(online)online.advance(now);
+ else if(wasCountdown)game.step(dt);
+ const go=game.state==='running'&&game.elapsed<.75;
+ const countdown=game.state==='countdown'?String(Math.max(1,Math.ceil(game.countdown-1e-8))):go?'START!!!':'';
+ const countEl=$('matchCountdown');
+ if(game.state==='countdown')$('overlay').hidden=true;
+ if(countEl.textContent!==countdown){countEl.textContent=countdown;countEl.classList.toggle('go',go);}
+ countEl.hidden=!countdown;
  music.sync(game.state,game.elapsed,game.events);
  if(game.state==='running'){
   const dir=[...keys].filter(k=>k in dirs).map(k=>dirs[k]).at(-1)??[...touch].at(-1);
-  if(online)online.input(dir);else game.step(dt,{dir});
+  if(online)online.input(dir);else if(!wasCountdown)game.step(dt,{dir});
   const player=game.players[game.selected];
   const hit=player?.hp>0&&game.water.get(key(player.x,player.y))?.electric?player.id:null;
   // React to entering electrified water, not repeatedly while standing in it.
@@ -633,7 +654,7 @@ function frame(now){
   if(!online&&game.players[game.selected].hp<=0){const next=game.players.find(p=>p.team===0&&p.hp>0);if(next){cancelCharge();game.select(next.id);}}
  }
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,field.width,field.height);
- c.setTransform(scaleX,0,0,scaleY,scaleX*FIELD_PAD_X,scaleY*FIELD_PAD_TOP);updatePower();
+ c.setTransform(scaleX,0,0,scaleY,scaleX*FIELD_PAD_X,scaleY*FIELD_PAD_TOP);powerClock+=dt;if(powerClock>=.032){updatePower();powerClock=0;}
  // Field snow uses the same scene coordinates as the sky.
  render(dt);
  if(game.map!=='glacier')scenery();uiClock+=dt;if(uiClock>=.12){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);

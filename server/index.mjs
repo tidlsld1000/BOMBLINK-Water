@@ -115,7 +115,12 @@ export function createServer(){
   server.close(()=>process.exit(0));
   setTimeout(()=>process.exit(0),1500).unref();
  };
- const tick=setInterval(()=>{rooms.tick(.05);for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room);},50);
+ let previousTick=performance.now();
+ const tick=setInterval(()=>{
+  const now=performance.now(),dt=Math.min(.25,Math.max(.001,(now-previousTick)/1000));previousTick=now;
+  rooms.tick(dt);
+  for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room);
+ },50);
  const heartbeat=setInterval(()=>{for(const ws of wss.clients)ws.heartbeat?.();},15000);
  tick.unref();heartbeat.unref();
  server.on('close',()=>{clearInterval(tick);clearInterval(heartbeat);wss.close();});

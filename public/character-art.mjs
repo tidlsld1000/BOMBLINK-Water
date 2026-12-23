@@ -1,6 +1,7 @@
 import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=057';
 import { PLAYER_MOTION_BOUNDS } from './arena-assets-v057.mjs';
-import { spriteFrame, paintMotionFrame } from './arena-motion-v057.mjs';
+import { spriteFrame } from './arena-motion-v057.mjs?v=070';
+import { paintRiggedFrame } from './guardian-rig.mjs?v=070';
 
 // Keep the original four winter sprites and their original motion atlas.
 export const ORIGINAL_COLUMNS=Object.freeze({1:0,3:1,2:2,7:3});
@@ -26,22 +27,47 @@ function baseFrame(character){
  }
  return crop(extra,EXTRA_BOUNDS[EXTRA_IDS.indexOf(character)]);
 }
-export function paintCharacter(c,p,x,y,h,pose,throwAngle=0){
- const col=ORIGINAL_COLUMNS[p.character];
- // The original ox and rabbit face right; tiger and sheep face left.
- const nativeLeft=col!==undefined&&col>=2;
- const flip=Boolean(pose.flip)!==(nativeLeft!==Boolean(p.team));
- if(col!==undefined&&pose.row>=0){
-  const frame=spriteFrame(motion,PLAYER_MOTION_BOUNDS,4,3,col,pose.row);
-  if(paintMotionFrame(c,frame,x,y,h,{...pose,flip,angle:pose.angle+throwAngle}))return true;
+// Cache the few textured gait / kick phases so a 6v6 frame does not have to
+// redraw hundreds of raster strips. Smooth position, lean and bob remain per-frame.
+const rigCache=new Map(),CACHE_LIMIT=192,CACHE_HEIGHT=192;
+function paintCachedRig(c,frame,character,h,pose,nativeLeft,kick){
+ const moving=pose.state==='walk'||pose.state==='run';
+ if((!moving&&!kick?.active)||typeof document==='undefined'){
+  paintRiggedFrame(c,frame,character,h,pose,{nativeLeft,kick});return;
  }
- const frame=baseFrame(p.character);
+ const extension=Math.round((kick?.extension??0)*8)/8,windup=kick?.windup??0;
+ const leg=extension>0?0:Math.round((pose.leg??0)*5)/5;
+ const cacheKey=[character,moving?1:0,leg,extension,windup,kick?.active?1:0].join(':');
+ let entry=rigCache.get(cacheKey);
+ if(!entry){
+  const height=CACHE_HEIGHT,width=height*frame.sw/frame.sh,pad=height*.30,bottom=height*.10;
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.ceil(width+2*pad);canvas.height=Math.ceil(height+bottom+3);
+  const ctx=canvas.getContext('2d'),cx=canvas.width/2,cy=height+2;
+  ctx.translate(cx,cy);
+  paintRiggedFrame(ctx,frame,character,height,{...pose,leg},{nativeLeft,kick:kick?{...kick,extension,windup}:null});
+  entry={canvas,cx,cy};rigCache.set(cacheKey,entry);
+  if(rigCache.size>CACHE_LIMIT)rigCache.delete(rigCache.keys().next().value);
+ }else{rigCache.delete(cacheKey);rigCache.set(cacheKey,entry);}
+ const k=h/CACHE_HEIGHT;c.drawImage(entry.canvas,-entry.cx*k,-entry.cy*k,entry.canvas.width*k,entry.canvas.height*k);
+}
+export function paintCharacter(c,p,x,y,h,pose,kick=null){
+ const col=ORIGINAL_COLUMNS[p.character];
+ // Native left-facing artworks are mirrored to whichever direction is needed.
+ const nativeLeft=col!==undefined&&col>=2;
+ const facingLeft=kick?.active?Boolean(p.team):Boolean(p.team)!==Boolean(pose.flip);
+ const flip=nativeLeft!==facingLeft;
+ // Use the original motion atlas for shock, but the rigged original artwork
+ // for all twelve runs and kicks, avoiding abrupt changes of sprite silhouette.
+ const shock=col!==undefined&&pose.state==='shock';
+ const frame=(shock?spriteFrame(motion,PLAYER_MOTION_BOUNDS,4,3,col,2):null)||baseFrame(p.character);
  if(!frame)return false;
- const w=h*frame.sw/frame.sh;
- c.save();c.translate(x+pose.shake,y-pose.bob);c.rotate(pose.angle+throwAngle);
+ const attacking=kick?.active&&pose.state!=='shock';
+ c.save();c.translate(x+pose.shake+(attacking?(p.team?-1:1)*h*.035*kick.extension:0),y-pose.bob);
+ c.rotate(pose.angle+(attacking?(p.team?-1:1)*kick.lean:0));
  c.scale((flip?-1:1)*pose.sx,pose.sy);
- c.drawImage(frame.sheet,frame.sx,frame.sy,frame.sw,frame.sh,-w/2,-h,w,h);c.restore();
- return true;
+ paintCachedRig(c,frame,p.character,h,pose,nativeLeft,attacking?kick:null);
+ c.restore();return true;
 }
 export function portrait(canvas,character){
  if(canvas.dataset.character===String(character))return;

@@ -12,8 +12,11 @@ test('room permissions, readiness, balanced slots and bot takeover',()=>{
  rooms.ready(r,host,true);rooms.ready(r,guest,true);
  assert.throws(()=>rooms.start(r,host,false));rooms.start(r,host,true);
  assert.equal(r.bots.length,2);
- const x=r.game.players[0].x;rooms.input(r,host,{type:'input',dir:0});rooms.tick(.05);
- assert.notEqual(r.game.players[0].y,9);assert.equal(r.game.players[0].x,x);
+ assert.equal(r.game.state,'countdown');
+ const x=r.game.players[0].x,y=r.game.players[0].y;
+ rooms.input(r,host,{type:'input',dir:0});rooms.tick(.05);assert.equal(r.game.players[0].y,y);
+ for(let i=0;i<59;i++)rooms.tick(.05);assert.equal(r.game.state,'running');
+ rooms.input(r,host,{type:'input',dir:0});rooms.tick(.05);assert.ok(r.game.players[0].y<y);assert.equal(r.game.players[0].x,x);
  rooms.disconnect(r,guest);const c=fake();rooms.resume(c,{code:r.code,token:guest.token});assert.equal(guest.ws,c);
  rooms.leave(r,guest);assert.ok(r.bots.includes(6));
 });
@@ -38,7 +41,11 @@ test('two live websocket clients play a server-authoritative match',async()=>{
   b.send({type:'join',name:'Beta',code:welcome.code,character:5});const other=await b.wait('welcome');assert.equal(other.id,6);
   b.send({type:'start',fillBots:true});assert.match((await b.wait('error')).message,/방장/);
   a.send({type:'ready',value:true});b.send({type:'ready',value:true});
-  await new Promise(r=>setTimeout(r,50));a.send({type:'start'});const state=await a.wait('state');assert.equal(state.state.state,'running');assert.equal(state.state.players[0].character,8);assert.equal(state.state.players[6].character,5);
+  await new Promise(r=>setTimeout(r,50));a.send({type:'start'});let state=await a.wait('state');assert.equal(state.state.state,'countdown');assert.equal(state.state.elapsed,0);
+  assert.equal(state.state.players[0].character,8);assert.equal(state.state.players[6].character,5);
+  const peer=await b.wait('state');assert.equal(peer.state.countdown,state.state.countdown);
+  while(state.state.state==='countdown')state=await a.wait('state');
+  assert.equal(state.state.state,'running');assert.ok(state.state.elapsed<.1);
   b.send({type:'input',dir:0});await new Promise(r=>setTimeout(r,150));
   assert.ok(app.rooms.rooms.get(welcome.code).game.players[6].y<9);
   const res=await fetch(origin+'/health');assert.equal((await res.json()).ok,true);

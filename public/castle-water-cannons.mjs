@@ -23,6 +23,26 @@ export function drawCastleWarnings(c,shots,tile,isWall){
   }
  }
 }
+// A black iron cannonball, four times the old visual diameter. Its gameplay
+// landing square, travel time and damage are deliberately unchanged.
+export const CANNONBALL_SCALE=4;
+export function drawIronBall(c,x,y,baseRadius=12){
+ const r=baseRadius*CANNONBALL_SCALE;
+ c.save();
+ const g=c.createRadialGradient(x-r*.35,y-r*.40,r*.08,x,y,r);
+ g.addColorStop(0,'#59616a');g.addColorStop(.38,'#262b32');g.addColorStop(.82,'#090b0f');g.addColorStop(1,'#020305');
+ c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+ c.strokeStyle='#080a0d';c.lineWidth=2;c.stroke();
+ c.fillStyle='#70778099';c.beginPath();c.ellipse(x-r*.32,y-r*.43,r*.20,r*.085,-.55,0,Math.PI*2);c.fill();c.restore();
+}
+export function drawItemCannonProjectiles(c,events,time,project){
+ for(const e of events){
+  if(e.type!=='cannon')continue;
+  const f=(time-e.at)/.8;if(f<0||f>=1)continue;
+  const a=project(e.team?22:2,9),b=project(e.team?4:20,9);
+  drawIronBall(c,a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f-Math.sin(Math.PI*f)*80,14);
+ }
+}
 export function drawCastleProjectiles(c,shots,time,project){
  for(const shot of shots??[]){
   const f=Math.min(1,Math.max(0,(time-shot.start)/CASTLE_FLIGHT));
@@ -30,8 +50,7 @@ export function drawCastleProjectiles(c,shots,time,project){
   if(!shot.landed){
    const a=project(shot.team?23:1,9),b=project(tx,ty);
    const px=a.x+(b.x-a.x)*f,py=a.y+(b.y-a.y)*f-Math.sin(Math.PI*f)*110-65*(1-f);
-   c.save();c.shadowColor='#72dfff';c.shadowBlur=12;c.fillStyle='#bdf3ff';c.beginPath();c.arc(px,py,12,0,Math.PI*2);c.fill();
-   c.fillStyle='#fff';c.beginPath();c.arc(px-3,py-4,4,0,Math.PI*2);c.fill();c.restore();
+   drawIronBall(c,px,py,12);
   }else{
    const age=time-shot.start-CASTLE_FLIGHT;if(age<0||age>=.8)continue;
    const p=project(tx,ty);c.save();c.globalAlpha=1-age/.8;c.strokeStyle='#ff5454';c.lineWidth=5;

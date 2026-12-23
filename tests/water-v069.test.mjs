@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {APP_VERSION} from '../public/version.mjs';
 import {createServer} from '../server/index.mjs';
 import {Rooms} from '../server/rooms.mjs';
 import WebSocket from '../vendor/ws/wrapper.mjs';
@@ -36,7 +37,7 @@ test('real websocket 3v3 host can add three green AI, remove, auto-fill and star
  try{
   await new Promise((r,j)=>{ws.once('open',r);ws.once('error',j);});
   send({type:'create',name:'Host',size:3,team:0});
-  const welcome=await receive('welcome');let l=await receive('lobby');assert.equal(l.version,'0.6.9');
+  const welcome=await receive('welcome');let l=await receive('lobby');assert.equal(l.version,APP_VERSION);
   // Rapid clicks must accumulate, rather than repeatedly sending the same stale count.
   for(let i=0;i<3;i++)send({type:'aiDelta',team:1,delta:1});
   for(let i=1;i<=3;i++){l=await receive('lobby');assert.equal(l.ai.filter(b=>b.team===1).length,i);}
@@ -52,7 +53,7 @@ test('MP3 server supports full response, partial byte ranges, HEAD and health ve
  const app=createServer();await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+app.server.address().port;
  try{
-  let r=await fetch(base+'/health');assert.equal((await r.json()).version,'0.6.9');
+  let r=await fetch(base+'/health');assert.equal((await r.json()).version,APP_VERSION);
   r=await fetch(base+'/christmas-memories.mp3',{method:'HEAD'});assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'audio/mpeg');assert.equal(r.headers.get('accept-ranges'),'bytes');const length=Number(r.headers.get('content-length'));assert.ok(length>1e6);
   r=await fetch(base+'/christmas-memories.mp3',{headers:{Range:'bytes=0-99'}});assert.equal(r.status,206);assert.equal(r.headers.get('content-range'),'bytes 0-99/'+length);assert.equal((await r.arrayBuffer()).byteLength,100);
   r=await fetch(base+'/christmas-memories.mp3',{headers:{Range:'bytes='+length+'-'}});assert.equal(r.status,416);

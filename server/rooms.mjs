@@ -57,7 +57,7 @@ export class Rooms {
   members:room.members.map(({id,team,name,character,ready,ws})=>({id,team,name,character,ready,online:!!ws})),
   ai:this.effectiveBots(room).map(({id,team,character,name,auto})=>({id,team,character,name,auto:!!auto}))};}
  broadcastLobby(room){this.broadcast(room,this.lobby(room));}
- broadcast(room,data){for(const m of room.members)send(m.ws,data);}
+ broadcast(room,data){const payload=JSON.stringify(data);for(const m of room.members){const ws=m.ws;if(ws?.readyState===1&&ws.bufferedAmount<256000)ws.send(payload);}}
  teamSlot(room,team){
   return Array.from({length:room.size},(_,i)=>team*6+i).find(id=>![...room.members,...room.lobbyBots].some(m=>m.id===id));
  }
@@ -140,7 +140,7 @@ export class Rooms {
   for(const p of room.game.players){const member=room.members.find(m=>m.id===p.id);p.displayName=member?.name??bots.find(b=>b.id===p.id)?.name??p.name;}
   room.resultsSeen=new Set();
   room.bots=room.game.players.filter(p=>p.active&&!ids.has(p.id)).map(p=>p.id);
-  room.phase='playing';room.game.start();
+  room.phase='playing';room.game.startCountdown();
   for(const x of room.members){x.dir=null;x.lastInput=0;}
   this.broadcastLobby(room);this.snapshot(room);
  }
@@ -151,8 +151,8 @@ export class Rooms {
  }
  snapshot(room){
   const g=room.game;if(!g)return;
-  const {elapsed,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
-  this.broadcast(room,{type:'state',state:{elapsed,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,water:[...g.water]}});
+  const {elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
+  this.broadcast(room,{type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,water:[...g.water]}});
  }
  tick(dt){
   const now=Date.now();

@@ -28,6 +28,8 @@ test('online room returns to lobby after connected members close results',()=>{
  rooms.join(socket(),{code:room.code,name:'B'});
  for(const m of room.members)rooms.ready(room,m,true);
  rooms.start(room,room.members[0],false);
+ for(let i=0;i<60;i++)rooms.tick(.05);
+ assert.equal(room.game.state,'running');
  room.game.elapsed=DURATION;rooms.tick(.05);assert.equal(room.phase,'ended');
  rooms.resultsClosed(room,room.members[0]);assert.equal(room.phase,'ended');
  rooms.resultsClosed(room,room.members[1]);assert.equal(room.phase,'lobby');

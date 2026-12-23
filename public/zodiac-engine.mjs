@@ -1,6 +1,7 @@
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
 export { GUARDIANS };
 // Local water arena simulation.
+export const COUNTDOWN_DURATION=3;
 export const WIDTH=24, HEIGHT=16, DURATION=116, MAX_HP=700, WATER_LIFE=15, ELECTRIC_LIFE=5, ELECTRIC_DPS=30;
 export const SUPPLY_INTERVAL=4/1.5, THROW_COOLDOWN=1.25/1.5, MAX_SUPPLIES=8;
 // Interpolate between reserved grid positions at a constant speed for rendering.
@@ -84,7 +85,7 @@ export class ZodiacGame {
  setTeamSize(n){if(this.state!=='ready'&&this.state!=='ended')return false;this.teamSize=this.validSize(n);this.reset();return true;}
  setCharacter(character){if(!['ready','ended'].includes(this.state)||!validCharacter(character))return false;this.characterChoices[0]=character;this.reset();return true;}
  reset(){
-  this.elapsed=0;this.state='ready';this.reason=null;this.winner=null;this.selected=0;
+  this.elapsed=0;this.countdown=0;this.state='ready';this.reason=null;this.winner=null;this.selected=0;
   this.players=assignCharacters(this.teamSize,this.characterChoices).map((character,id)=>{
    const [name,english]=GUARDIANS[character];
    const team=id<6?0:1,slot=id%6,active=slot<this.teamSize;
@@ -96,7 +97,8 @@ export class ZodiacGame {
   this.castleShots=[];this.nextCastleShot=CASTLE_INTERVAL;this.items=[];this.flight=null;this.nextSanta=SANTA_INTERVAL;this.monster=null;this.nextMonster=MONSTER_INTERVAL;this.monsterCount=0;this.monsterOffset=Math.min(MONSTER_COUNT-1,Math.floor(this.random()*MONSTER_COUNT));this.actions=[];this.supplyZones=[[],[]];
   for(let i=0;i<this.teamSize;i++){this.spawnSupply(0);this.spawnSupply(1);}
  }
- start(){if(this.state==='ready')this.state='running';}
+ start(){if(this.state==='ready'){this.state='running';this.countdown=0;}}
+ startCountdown(){if(this.state==='ready'){this.countdown=COUNTDOWN_DURATION;this.state='countdown';return true;}return false;}
  pause(){if(this.state==='running')this.state='paused';else if(this.state==='paused')this.state='running';}
  select(id){if(id>=0&&id<6&&this.players[id].active&&this.players[id].hp>0)this.selected=id;}
  event(type,x,y){this.events.push({type,x,y,at:this.elapsed});}
@@ -180,11 +182,11 @@ export class ZodiacGame {
   if(p.reverseUntil>this.elapsed)dir=(dir+2)%4;
   p.dir=dir;const [dx,dy]=DIRECTIONS[dir],x=p.x+dx,y=p.y+dy;
   if(this.isWall(x,y)){p.moveCd=.1;return false;}
-  const origin=visualPosition(p,this.elapsed);
+  const carry=p.moveCarry??0,at=this.elapsed+carry,origin=visualPosition(p,at);
   const duration=BASE_MOVE_SECONDS/(p.speedUntil>this.elapsed?1.3:1)/(p.slowUntil>this.elapsed ? .6 : 1);
   // Carry the frame remainder so held movement has the same speed at different refresh rates.
-  p.x=x;p.y=y;p.moveCd=Math.max(0,duration+(p.moveCarry??0));p.moveCarry=0;
-  p.motion={x0:origin.x,y0:origin.y,x1:x,y1:y,at:this.elapsed,duration:p.moveCd};
+  p.x=x;p.y=y;p.moveCd=Math.max(0,duration+carry);p.moveCarry=0;
+  p.motion={x0:origin.x,y0:origin.y,x1:x,y1:y,at,duration};
   this.collect(p);return true;
  }
  spawnLightning(){
@@ -291,10 +293,17 @@ export class ZodiacGame {
   if(d!==null)this.move(p.id,d);
  }
  step(dt,control={}){
-  if(this.state!=='running'||!Number.isFinite(dt)||dt<=0)return;
+  if(!Number.isFinite(dt)||dt<=0)return;
+  if(this.state==='countdown'){
+   const used=Math.min(this.countdown,Math.min(dt,.25));
+   this.countdown=Math.max(0,this.countdown-used);
+   if(this.countdown>1e-8)return;
+   this.countdown=0;this.state='running';dt-=used;
+  }
+  if(this.state!=='running'||dt<=1e-8)return;
   let remaining=Math.min(dt,.25);
   while(remaining>1e-8&&this.state==='running'){
-   const t=Math.min(.05,remaining);remaining-=t;this.elapsed=Math.min(DURATION,this.elapsed+t);
+   const t=Math.min(.025,remaining);remaining-=t;this.elapsed=Math.min(DURATION,this.elapsed+t);
    for(const p of this.players){
     const previousMoveCd=p.moveCd;
     p.moveCd=Math.max(0,previousMoveCd-t);

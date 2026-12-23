@@ -192,3 +192,8 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
 .online-card button:disabled{opacity:.45;cursor:not-allowed}
 #audioStatus{font-size:.76rem;margin:5px 0;max-width:190px}
 #musicUnlock{background:#ebc85e;color:#222;font-weight:700}
+
+/* Countdown sits above the arena without blocking movement or mobile controls. */
+.match-countdown{position:absolute;inset:0;display:grid;place-items:center;z-index:15;pointer-events:none;font:1000 clamp(85px,19vmin,260px)/1 system-ui,sans-serif;color:#fff1bd;letter-spacing:-.035em;text-shadow:0 4px 0 #102c55,0 8px 0 #133b67,0 0 32px #2c9ee8,0 0 60px #fff; -webkit-text-stroke:2px #173c64}
+.match-countdown[hidden]{display:none}
+.match-countdown.go{font-size:clamp(46px,10vmin,145px);color:#ffed58;text-shadow:0 4px 0 #573b04,0 8px 0 #462d00,0 0 34px #ffd54a}

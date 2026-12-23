@@ -1,15 +1,16 @@
 // Camera-space animation. Simulation time rather than refresh time drives all poses.
 export const MONSTER_DANCES=Object.freeze(['zero-two','shuffle','bounce']);
-export function guardianMotion(p,time,shocked=false,reduced=false){
- const m=p.motion,moving=!!m&&time>=m.at&&time-m.at<=m.duration+.035;
+export function guardianMotion(p,time,shocked=false,reduced=false,visual=null){
+ const m=p.motion,moving=visual?.moving??(!!m&&time>=m.at&&time-m.at<=m.duration+.035);
+ const dir=visual?.dir??p.dir;
  const running=p.speedUntil>time,phase=(time*(running?5.8:4.1)+p.id*.193)%1,cycle=phase*Math.PI*2;
- const flip=(p.dir===3&&p.team===0)||(p.dir===1&&p.team===1);
+ const flip=(dir===3&&p.team===0)||(dir===1&&p.team===1);
  if(shocked){
   const shockPhase=time*7.5+p.id*.91;
   return {state:'shock',row:2,flip,angle:reduced?0:Math.sin(shockPhase*5)*.12,bob:reduced?0:2+Math.abs(Math.sin(shockPhase))*11,shake:reduced?0:Math.sin(shockPhase*8)*5,sx:1,sy:reduced?1:1+.06*Math.sin(shockPhase*4)};
  }
- if(!moving||reduced)return {state:'idle',row:-1,flip:false,angle:0,bob:0,shake:0,sx:1,sy:1};
- const sign=p.dir===3?-1:p.dir===1?1:p.team?-1:1;
+ if(!moving||reduced)return {state:'idle',row:-1,flip,angle:0,bob:0,shake:0,sx:1,sy:1};
+ const sign=dir===3?-1:dir===1?1:p.team?-1:1;
  return {state:running?'run':'walk',row:phase<.5?0:1,leg:Math.sin(cycle),flip,angle:sign*(running?.10:.055)+Math.sin(cycle)*.048,bob:Math.abs(Math.sin(cycle))*(running?9:5),shake:0,sx:1+.025*Math.sin(cycle),sy:1+.045*Math.abs(Math.sin(cycle))};
 }
 export function danceMotion(age,dance='zero-two',reduced=false){
