@@ -112,7 +112,7 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
    const id=kind%5,[a,b,d,e]=REF_MONSTER_BOUNDS[id];
    frame={sheet:atlas,sx:Math.round(id*atlas.naturalWidth/5)+a,sy:b,sw:d-a,sh:e-b};
   }
-  const pose=danceMotion(age,monster.dance??'zero-two',reduced);
+  const pose=danceMotion(age,'zero-two',false);
   paintDanceFrame(c,frame,p.x,p.y-5,hmax*phase.grow,pose);
   // Short, subtle musical beat accents during the two-second dance.
   if(pose.active){
@@ -165,3 +165,4 @@ export function drawReferenceWater(c,water,time,reduced=false){
  }
  c.restore();
 }
+

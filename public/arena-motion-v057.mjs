@@ -13,8 +13,9 @@ export function guardianMotion(p,time,shocked=false,reduced=false){
  return {state:running?'run':'walk',row:phase<.5?0:1,leg:Math.sin(cycle),flip,angle:sign*(running?.10:.055)+Math.sin(cycle)*.048,bob:Math.abs(Math.sin(cycle))*(running?9:5),shake:0,sx:1+.025*Math.sin(cycle),sy:1+.045*Math.abs(Math.sin(cycle))};
 }
 export function danceMotion(age,dance='zero-two',reduced=false){
- if(age<2||age>=4||reduced)return {active:false,hip:0,bob:0,angle:0,arm:0,step:0,sx:1,sy:1};
+ if(age<2||age>=4)return {active:false,hip:0,bob:0,angle:0,arm:0,step:0,sx:1,sy:1};
  const t=age-2;
+ if(reduced)return {active:true,hip:4*Math.sin(t*Math.PI*4),bob:0,angle:0,arm:0,step:0,sx:1,sy:1};
  const fade=Math.min(1,t*10,(2-t)*10);
  if(dance==='zero-two'){
   // Alternating hip sway and raised elbows, paired with alternating weight transfer.
@@ -78,3 +79,4 @@ export function drawCrescent(c,x,y,r){
  c.bezierCurveTo(-r*.44,r*.36,-r*.37,-r*.37,r*.40,-r*.92);
  c.closePath();c.fill();c.restore();
 }
+

@@ -1,15 +1,19 @@
+import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs';
+import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles} from './castle-water-cannons.mjs';
+import {paintCharacter,portrait as drawPortrait} from './character-art.mjs';
+import {createCharacterPicker} from './character-picker.mjs';
 import {createMultiplayer} from './multiplayer.mjs';
+import {createResultsUI} from './results-ui.mjs';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
-import {guardianMotion,spriteFrame,paintMotionFrame,drawCrescent} from './arena-motion-v057.mjs';
-import {PLAYER_MOTION_BOUNDS} from './arena-assets-v057.mjs';
+import {guardianMotion,drawCrescent} from './arena-motion-v057.mjs';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,REF_PLAYER_BOUNDS,referencePoint,referenceFit,projectReferenceSurface,drawReferenceSprite,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater} from './reference-arena.mjs?v=057';
+import {REF_WIDTH,REF_HEIGHT,referencePoint,referenceFit,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater} from './reference-arena.mjs?v=057';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,DURATION,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition} from './zodiac-engine.mjs?v=057';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,DURATION,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition} from './zodiac-engine.mjs?v=064';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
-import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase,poseTransform,drawThrowGesture} from './zodiac-animation.mjs?v=058';
+import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase,drawThrowGesture} from './zodiac-animation.mjs?v=058';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
@@ -23,12 +27,10 @@ let c=fieldContext;
 const villageImage=document.querySelector('.scene img'),skyImage=document.querySelector('.scene .sky');
 let sceneUnits=1200,villageLayout=createVillageLayout();
 const FIELD_PAD_X=105,FIELD_PAD_TOP=145,FIELD_PAD_BOTTOM=30;
-const T=48,PLAYER_DISPLAY_SCALE=2*PLAYER_ART_SCALE,atlas=new Image();atlas.src='zodiac-guardians.webp';
+const T=48,PLAYER_DISPLAY_SCALE=2*PLAYER_ART_SCALE;
 const iceFloor=new Image();iceFloor.src='ice-floor-v053.png';
-const winterAtlas=new Image();winterAtlas.src='winter-characters.png';
 const winterMonsters=new Image();winterMonsters.src='winter-monsters-v050.png';
 const extraMonsters=new Image();extraMonsters.src='winter-monsters-extra-v057.png';
-const playerMotionAtlas=new Image();playerMotionAtlas.src='winter-player-motion-v057.png';
 const winterVillage=new Image();winterVillage.src='winter-village-v049.png';
 const referenceArena=new Image();referenceArena.src='winter-reference-arena-v057.png';
 const frontWallDecor=new Image();frontWallDecor.src='winter-front-wall-v058.png';
@@ -38,10 +40,10 @@ const referenceSnow=document.createElement('canvas');referenceSnow.width=REF_WID
 const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width=REF_WIDTH;referenceSideSnow.height=REF_HEIGHT;
 let referenceSnowStep=-1,previousHealth=null;
 const winterCastles=['castle-winter-blue.png','castle-winter-green.png'].map(src=>{const image=new Image();image.src=src;return image;});
-const winterName=p=>(p.team?['호랑이','양']:['소','토끼'])[p.id%6%2];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const keys=new Set(),touch=new Set(),music=createWinterMusic();
 const sizeButtons=[...document.querySelectorAll('[data-team-size]')];
+const resultsUI=createResultsUI({isSoundEnabled:()=>sound,onClose:()=>{if(online)online.closeResults();reset();}});
 let sound=true,last=0,anim=0,previousState='',uiClock=0,charging=null,lastShockSpeech=-10;
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
@@ -113,15 +115,9 @@ function guardian(p,t){
  const shocked=game.water.get(key(p.x,p.y))?.electric;
  const pose=guardianMotion(p,game.elapsed,!!shocked,reduced.matches);
  const bob=-pose.bob*.43,shake=pose.shake*.6;
- if(game.map==='glacier'&&winterAtlas.complete&&winterAtlas.naturalWidth){
-  const cw=winterAtlas.naturalWidth/4,ch=winterAtlas.naturalHeight,idx=(p.team?2:0)+(p.id%6%2);
-  c.save();c.translate(x+shake,y+5+bob);poseTransform(c,p.id,phase);
-  c.drawImage(winterAtlas,idx*cw,0,cw,ch,-37,-71,74,76);c.restore();
- }else if(atlas.complete&&atlas.naturalWidth){
-  const cw=atlas.naturalWidth/4,ch=atlas.naturalHeight/3;
-  c.save();c.translate(x+shake,y+5+bob);c.rotate(pose.angle);c.scale(pose.sx,pose.sy);poseTransform(c,p.id,phase);if(p.team)c.scale(-1,1);
-  c.drawImage(atlas,(p.id%4)*cw,Math.floor(p.id/4)*ch,cw,ch,-32,-58,64,58);c.restore();
- }else{ellipse(c,x,y-10,16,16,p.team?'#26996a':'#297dbf');}
+ const throwAngle=phase===null||shocked?0:Math.sin(phase*Math.PI)*.13*(p.team?-1:1);
+ if(!paintCharacter(c,p,x,y+5,70,{...pose,bob:pose.bob*.43,shake:pose.shake*.6},throwAngle))
+  ellipse(c,x,y-10,16,16,p.team?'#26996a':'#297dbf');
  drawThrowGesture(c,p,x,y,phase);
  if(shocked){
   c.save();c.shadowColor='#62e7ff';c.shadowBlur=12;
@@ -237,6 +233,12 @@ function gardenLayers(){
  }
  return gardenRows.map((row,y)=>({depth:y+1,draw:()=>c.drawImage(row,0,y*T)}));
 }
+function castleEquipment(project,scale=1){
+ for(const team of [0,1]){
+  const p=project(team?23:1,9);
+  drawWaterCannon(c,p.x,p.y-90*scale,scale,team);
+ }
+}
 function winterCastle(team){
  const image=winterCastles[team],area=castleArea(team),x=area.x*T,y=area.y*T;
  if(!image.complete||!image.naturalWidth){drawCastle3D(c,area,team,T,0,0);return;}
@@ -251,11 +253,11 @@ function drawMonster(){
  if(!burst&&winterMonsters.complete&&winterMonsters.naturalWidth){
   const sheet=m.kind>=5&&extraMonsters.complete&&extraMonsters.naturalWidth?extraMonsters:winterMonsters;
   const id=sheet===extraMonsters?m.kind-5:m.kind%5,cw=sheet.naturalWidth/(sheet===extraMonsters?4:5),ch=sheet.naturalHeight;
-  const dance=age>=2&&!reduced.matches?Math.sin((age-2)*13)*.12:0;
-  c.save();c.rotate(dance);c.scale(grow,grow);
+  const dance=danceMotion(age,'zero-two',reduced.matches);
+  c.save();c.scale(grow,grow);
   // Five times the original sprite: 5/6 of its previous size.
   c.shadowColor='#294f7899';c.shadowBlur=22;c.shadowOffsetY=12;
-  c.drawImage(sheet,id*cw,0,cw,ch,-330,-320,660,640);c.restore();
+  paintDanceFrame(c,{sheet,sx:id*cw,sy:0,sw:cw,sh:ch},0,320,640,dance);c.restore();
  }
  if(burst){
   const f=Math.min(1,(age-4)/.7);c.globalAlpha=1-f;
@@ -279,14 +281,11 @@ function referencePlayer(p,dt){
  const phase=actionPhase(game.actions,p.id,game.elapsed),shocked=game.water.get(key(p.x,p.y))?.electric;
  const pose=guardianMotion(p,game.elapsed,!!shocked,reduced.matches);
  softShadow(c,x,y+2,h*.43,h*.10,.45);
- const idx=(p.team?2:0)+(p.id%6%2);
- const frame=pose.row>=0?spriteFrame(playerMotionAtlas,PLAYER_MOTION_BOUNDS,4,3,idx,pose.row):null;
+ // A team ring remains readable even when both players pick the same animal.
+ c.save();c.strokeStyle=p.team?'#38d56a':'#40a9ff';c.lineWidth=3*q.scale;c.beginPath();c.ellipse(x,y+2,h*.31,h*.085,0,0,Math.PI*2);c.stroke();c.restore();
  const throwAngle=phase===null||shocked?0:Math.sin(phase*Math.PI)*.13*(p.team?-1:1);
- if(!paintMotionFrame(c,frame,x,y,h,{...pose,angle:pose.angle+throwAngle})){
-  if(winterAtlas.complete&&winterAtlas.naturalWidth)
-   drawReferenceSprite(c,winterAtlas,REF_PLAYER_BOUNDS,4,idx,x+pose.shake,y-pose.bob,h,pose.angle+throwAngle);
-  else ellipse(c,x,y-h*.35,h*.31,h*.35,p.team?'#4aaf55':'#287bda');
- }
+ if(!paintCharacter(c,p,x,y,h,pose,throwAngle))
+  ellipse(c,x,y-h*.35,h*.31,h*.35,p.team?'#4aaf55':'#287bda');
  if(p.ammo)teamBalloon(c,x+(p.team?-1:1)*h*.42,y-h*.43,14*q.scale,p.team,false);
  if(p.charged){c.save();c.shadowColor='#fff5a0';c.shadowBlur=10;bolt(c,x+h*.36,y-h*.72,13,'#ffde59');c.restore();}
  const barW=61*q.scale,barY=y-h-10-pose.bob;
@@ -360,8 +359,10 @@ function renderReference(dt){
  }
  c.save();c.globalAlpha=1;c.drawImage(referenceSnow,0,0);c.drawImage(referenceSideSnow,0,0);c.restore();
  drawShootingStar(c,anim,REF_WIDTH,reduced.matches);
- c=surfaceCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,WIDTH*T,HEIGHT*T);effects();
+ c=surfaceCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,WIDTH*T,HEIGHT*T);drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));effects();
  c=fieldContext;drawReferenceWater(c,game.water,anim,reduced.matches);projectReferenceSurface(c,surfaceLayer,T);referenceObjects();
+ castleEquipment(referencePoint,.95);
+ drawCastleProjectiles(c,game.castleShots,game.elapsed,referencePoint);
  const actors=game.players.filter(p=>p.hp>0).sort((a,b)=>visualPosition(a,game.elapsed).y-visualPosition(b,game.elapsed).y);
  if(game.monster){
   const row=game.monster.row??game.monsterRow??9;
@@ -412,9 +413,16 @@ function render(dt){
  }else{
   c.drawImage(groundLayer,0,0);
   for(const team of [0,1])drawCastle3D(c,castleArea(team),team,T,0,0);
-  water();objects();
+  water();objects();drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));
   const layers=[...gardenLayers(),...game.players.filter(p=>p.hp>0).map(p=>({depth:visualPosition(p,game.elapsed).y+.68,draw:()=>guardian(p,dt)}))];
   layers.sort((a,b)=>a.depth-b.depth).forEach(layer=>layer.draw());effects();
+ }
+ if(game.map==='garden'){
+  const project=(x,y)=>({x:x*T,y:y*T});
+  castleEquipment(project,.75);drawCastleProjectiles(c,game.castleShots,game.elapsed,project);
+ }else{
+  const project=(x,y)=>projectPoint(x*T,y*T,w,h);
+  castleEquipment(project,scaleY||1);drawCastleProjectiles(c,game.castleShots,game.elapsed,project);
  }
  aimPreview();
  drawArenaSanta(c,game.flight,game.elapsed,w,h,reduced.matches);
@@ -446,7 +454,7 @@ function scenery(){
 const roster=[];
 for(const [id,[name,english]] of GUARDIANS.entries()){
  const button=document.createElement('button');button.className='member'+(id>=6?' green':'');button.type='button';
- const portrait=document.createElement('span');portrait.className='portrait';portrait.style.backgroundPosition=(id%4)*100/3+'% '+Math.floor(id/4)*50+'%';
+ const portrait=document.createElement('canvas');portrait.className='portrait character-portrait';portrait.width=96;portrait.height=96;
  const data=document.createElement('span');data.className='member-data';
  const title=document.createElement('b');title.textContent=name+' · '+english;
  const value=document.createElement('small');const bar=document.createElement('span');bar.className='health';const fill=document.createElement('i');bar.append(fill);
@@ -462,9 +470,9 @@ function updateUI(){
  const pct=Math.min(100,Math.floor(game.elapsed/DURATION*100));$('snowPercent').textContent=pct+'%';$('snowBar').style.width=pct+'%';
  $('status').textContent=({ready:'대기 중',running:'경기 중',paused:'일시 정지',ended:'경기 종료'})[game.state];
  $('pause').disabled=!['running','paused'].includes(game.state);$('pause').textContent=game.state==='paused'?'▶ 계속하기':'Ⅱ 일시 정지';
- const chosen=game.players[game.selected];$('selectedInfo').textContent='선택 · '+(game.map==='glacier'?winterName(chosen):chosen.name)+(chosen.ammo?' · 물풍선 보유':'')+(chosen.charged?' · 번개 발사 가능 ⚡':chosen.ammo?'':' · 발사체 없음');
+ const chosen=game.players[game.selected];$('selectedInfo').textContent='선택 · '+chosen.name+(chosen.ammo?' · 물풍선 보유':'')+(chosen.charged?' · 번개 발사 가능 ⚡':chosen.ammo?'':' · 발사체 없음');
  const health=selectedHealthState(chosen,game.state,previousHealth);previousHealth=health;
- $('myHpName').textContent=game.map==='glacier'?winterName(chosen):chosen.name;
+ $('myHpName').textContent=chosen.name;
  $('myHpValue').textContent=health.display+' / '+MAX_HP;
  $('myHpTrack').setAttribute('aria-valuenow',String(health.display));
  $('myHpFill').style.width=health.percent+'%';
@@ -481,6 +489,9 @@ function updateUI(){
  if(chosen.slowUntil>game.elapsed)buffs.push('속도 -40%');
  if(buffs.length)$('selectedInfo').textContent+=' · '+buffs.join(' / ');
  const canChoose=['ready','ended'].includes(game.state);
+ $('chooseCharacter').hidden=!!online||!canChoose;
+ $('chooseCharacter').textContent='캐릭터 · '+game.players[0].name;
+ characterPicker.setSelected(game.players[0].character);
  document.body.classList.toggle('reference-glacier',game.map==='glacier');
  $('monsterPosition').disabled=!canChoose||game.map!=='glacier';$('monsterPosition').value=String(game.monsterRow);
  $('hudSnow').textContent=pct+'%';
@@ -496,28 +507,33 @@ function updateUI(){
   $(team?'greenSupply':'blueSupply').textContent=(team?'그린 성 ←':'블루 성 →')+' · 물풍선 '+count+'개 · '+(count>=8*game.teamSize?'오래된 물풍선 교체':seconds+'초 후 보급');
  }
  for(const p of game.players){
-  const r=roster[p.id];r.title.textContent=game.map==='glacier'?winterName(p):p.name+' · '+p.english;
-  if(game.map==='glacier'){r.portrait.style.backgroundImage='url(winter-characters.png)';r.portrait.style.backgroundSize='400% 100%';r.portrait.style.backgroundPosition=((p.team?2:0)+(p.id%6%2))*100/3+'% 50%';}
-  else{r.portrait.style.backgroundImage='';r.portrait.style.backgroundSize='';r.portrait.style.backgroundPosition=(p.id%4)*100/3+'% '+Math.floor(p.id/4)*50+'%';}
+  const r=roster[p.id];r.title.textContent=p.name+' · '+p.english;
+  drawPortrait(r.portrait,p.character);
   r.button.hidden=!p.active;r.value.textContent=Math.ceil(p.hp)+' / '+MAX_HP+(p.ammo?' ●':'')+(p.charged?' ⚡':'');r.fill.style.width=p.hp/MAX_HP*100+'%';
   r.button.classList.toggle('selected',p.id===game.selected);r.button.classList.toggle('dead',p.hp<=0);
-  if(p.id<6)r.button.disabled=p.hp<=0;
+  if(p.id<6)r.button.disabled=!!online||p.hp<=0;
  }
  if(previousState!==game.state){
   previousState=game.state;
   $('overlay').dataset.state=game.state;
   $('overlay').hidden=game.state==='running';
-  if(game.state==='ready'){$('overlayTitle').textContent='경기 준비';$('overlayText').textContent='블루 팀의 십이지 수호자를 조종하세요.';$('start').textContent='경기 시작';}
+  if(game.state==='ready'){$('overlayTitle').textContent='경기 준비';$('overlayText').textContent='블루 팀의 십이지 캐릭터를 선택하고 물폭탄 경기를 시작하세요.';$('start').textContent='경기 시작';}
   if(game.state==='paused'){$('overlayTitle').textContent='일시 정지';$('overlayText').textContent='준비되면 경기를 계속하세요.';$('start').textContent='계속하기';}
   if(game.state==='ended'){
+   resultsUI.show(game);
    $('overlayTitle').textContent=game.winner===null?'무승부':game.winner===0?'블루 팀 승리':'그린 팀 승리';
    $('overlayText').textContent=game.reason==='snowfall'?'마을이 눈에 덮여 경기가 종료되었습니다.':'상대 팀의 모든 수호자가 쓰러졌습니다.';
    $('start').textContent='다시 경기';
   }
  }
 }
+const characterPicker=createCharacterPicker($('localCharacters'),character=>{
+ if(!online&&game.setCharacter(character)){cancelCharge();keys.clear();touch.clear();updateUI();$('characterDialog').close();}
+});
+$('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
+$('characterClose').onclick=()=>$('characterDialog').close();
 function reset(){lastShockSpeech=-10;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();keys.clear();touch.clear();updateUI();}
-function start(){if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.start();else if(game.state==='paused')game.pause();music.sync(game.state,sound);updateUI();}
+function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.start();else if(game.state==='paused')game.pause();music.sync(game.state,sound);updateUI();}
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;
  cancelCharge();keys.clear();touch.clear();
@@ -600,3 +616,4 @@ function frame(now){
 }
 document.addEventListener?.('visibilitychange',()=>music.sync(game.state,sound));
 updateUI();requestAnimationFrame(frame);
+

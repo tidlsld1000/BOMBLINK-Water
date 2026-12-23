@@ -12,8 +12,8 @@ function git(args,cwd,quiet=false){
  return (r.stdout||'').trim();
 }
 try{
- console.log('Uploading BOMBLINK V0.6.1 to '+remote+' main');
- const test=spawnSync(process.execPath,['--test','tests/multiplayer.test.mjs','tests/desktop.test.mjs'],{cwd:root,stdio:'inherit'});
+ console.log('Uploading BOMBLINK V0.6.4 to '+remote+' main');
+ const test=spawnSync(process.execPath,['--test','tests/multiplayer.test.mjs','tests/desktop.test.mjs','tests/connection-health.test.mjs','tests/characters.test.mjs','tests/castle-cannons.test.mjs'],{cwd:root,stdio:'inherit'});
  if(test.status!==0)throw Error('Tests failed. Upload cancelled.');
  const work=await mkdtemp(path.join(os.tmpdir(),'bomblink-github-'));
  const repo=path.join(work,'repo');
@@ -36,9 +36,10 @@ try{
  const diff=spawnSync('git',['diff','--cached','--quiet'],{cwd:repo});
  if(diff.status===0)console.log('No changes to upload.');
  else if(diff.status===1){
-  git(['commit','-m','V0.6.1 Add Windows background startup and watchdog'],repo);
+  git(['commit','-m','V0.6.4 Add unique zodiac selection and castle water cannons'],repo);
   git(['push','origin','HEAD:main'],repo);
   console.log('GitHub update completed.');
  }else throw Error('Could not inspect changes.');
  console.log('Working copy: '+repo);
 }catch(e){console.error(e.message);process.exitCode=1;}
+

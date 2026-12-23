@@ -66,13 +66,20 @@ export function createServer(){
    try{
     const msg=JSON.parse(raw.toString());
     if(!msg||typeof msg!=='object'||Array.isArray(msg))throw Error('잘못된 요청입니다.');
+    if(msg.type==='ping'){
+     if(Number.isSafeInteger(msg.id)&&msg.id>=0)ws.send(JSON.stringify({type:'pong',id:msg.id}));
+     return;
+    }
     if(['create','join','resume'].includes(msg.type)){
      if(room)throw Error('먼저 방에서 나가세요.');
      room=rooms[msg.type](ws,msg);member=room.members.find(m=>m.ws===ws);return;
     }
     if(!room||!member||member.ws!==ws)throw Error('먼저 방에 참가하세요.');
-    if(msg.type==='ready')rooms.ready(room,member,msg.value);
+    if(msg.type==='team')rooms.chooseTeam(room,member,msg.team);
+    else if(msg.type==='character')rooms.chooseCharacter(room,member,msg.character);
+    else if(msg.type==='ready')rooms.ready(room,member,msg.value);
     else if(msg.type==='start')rooms.start(room,member,msg.fillBots===true);
+    else if(msg.type==='resultsClosed')rooms.resultsClosed(room,member);
     else if(msg.type==='rematch')rooms.rematch(room,member);
     else if(msg.type==='leave'){rooms.leave(room,member);room=null;member=null;ws.send(JSON.stringify({type:'left'}));}
     else if(msg.type==='input'||msg.type==='throw')rooms.input(room,member,msg);
@@ -96,3 +103,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  const port=Number(process.env.PORT||3000),host=process.env.HOST||'0.0.0.0';
  createServer().server.listen(port,host,()=>console.log('BOMBLINK multiplayer listening on http://localhost:'+port));
 }
+

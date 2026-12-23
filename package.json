@@ -1,6 +1,6 @@
 {
   "name": "bomblink-multiplayer",
-  "version": "0.6.1",
+  "version": "0.6.6",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,3 +11,4 @@
     "test": "node --test tests/*.test.mjs"
   }
 }
+

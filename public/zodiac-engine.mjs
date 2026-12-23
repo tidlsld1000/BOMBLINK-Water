@@ -1,3 +1,5 @@
+import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
+export { GUARDIANS };
 // Local water arena simulation.
 export const WIDTH=24, HEIGHT=16, DURATION=90, MAX_HP=700, WATER_LIFE=15, ELECTRIC_LIFE=5, ELECTRIC_DPS=30;
 export const SUPPLY_INTERVAL=4/1.5, THROW_COOLDOWN=1.25/1.5, MAX_SUPPLIES=8;
@@ -6,6 +8,13 @@ export function visualPosition(p,time){
  const m=p.motion;if(!m)return {x:p.x,y:p.y};
  const f=Math.max(0,Math.min(1,(time-m.at)/m.duration));
  return {x:m.x0+(m.x1-m.x0)*f,y:m.y0+(m.y1-m.y0)*f};
+}
+export const CASTLE_INTERVAL=20, CASTLE_FLIGHT=1.5, CASTLE_SIZE=6, CASTLE_DAMAGE=150;
+// Select a complete 6-by-6 square inside the opposing half of the game board.
+export function castleTarget(team,random=Math.random){
+ const lo=team===0?13:2,hi=team===0?WIDTH-2-CASTLE_SIZE:11-CASTLE_SIZE;
+ const sample=(a,b)=>a+Math.min(b-a,Math.floor(Math.max(0,random())*(b-a+1)));
+ return {x:sample(lo,hi),y:sample(0,HEIGHT-CASTLE_SIZE),size:CASTLE_SIZE};
 }
 export const SANTA_INTERVAL=10, SANTA_DURATION=4, MONSTER_INTERVAL=15, MONSTER_DURATION=4.7;
 export const MONSTER_ORDER=Object.freeze([0,5,1,6,2,7,3,8,4]);
@@ -24,10 +33,6 @@ export const BASE_BLAST_SIZE=2,MAX_BLAST_SIZE=7,BASE_MOVE_SECONDS=.11;
 export const blastSize=(p,time)=>p.fistUntil>time?Math.min(MAX_BLAST_SIZE,3+p.fistStacks):BASE_BLAST_SIZE;
 export const waterLife=size=>WATER_LIFE+5*Math.max(0,Math.min(4,size-3));
 export const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
-export const GUARDIANS=[
- ['쥐','Rat'],['소','Ox'],['호랑이','Tiger'],['토끼','Rabbit'],['용','Dragon'],['뱀','Snake'],
- ['말','Horse'],['양','Goat'],['원숭이','Monkey'],['닭','Rooster'],['개','Dog'],['돼지','Pig']
-];
 export const key=(x,y)=>x+','+y;
 // The preview and the released shot must use exactly the same target rounding.
 export function targetForPower(targets,power){
@@ -71,22 +76,24 @@ export function chargePower(seconds){
 const inThrowLine=(p,q,map)=>p.y===q.y&&enemyTerritory(p.team,q.x,map)&&(q.x-p.x)*(p.team===0?1:-1)>0;
 const neighbors=(x,y)=>DIRECTIONS.map(([dx,dy])=>[x+dx,y+dy]);
 export class ZodiacGame {
- constructor({random=Math.random,teamSize=1,map='glacier',monsterRow=9}={}){this.monsterRow=monsterRow===3?3:9;this.random=random;this.teamSize=this.validSize(teamSize);this.map=ARENA_MAPS.includes(map)?map:'glacier';this.reset();}
+ constructor({random=Math.random,teamSize=1,map='glacier',monsterRow=9,characterChoices={}}={}){this.characterChoices={...characterChoices};this.monsterRow=monsterRow===3?3:9;this.random=random;this.teamSize=this.validSize(teamSize);this.map=ARENA_MAPS.includes(map)?map:'glacier';this.reset();}
  isWall(x,y){return wall(x,y,this.elapsed,this.map);}
  setMap(map){if(!ARENA_MAPS.includes(map)||!['ready','ended'].includes(this.state))return false;this.map=map;this.reset();return true;}
  setMonsterRow(row){if(!['ready','ended'].includes(this.state)||![3,9].includes(row))return false;this.monsterRow=row;return true;}
  validSize(n){return Number.isInteger(n)&&n>=1&&n<=6?n:1;}
  setTeamSize(n){if(this.state!=='ready'&&this.state!=='ended')return false;this.teamSize=this.validSize(n);this.reset();return true;}
+ setCharacter(character){if(!['ready','ended'].includes(this.state)||!validCharacter(character))return false;this.characterChoices[0]=character;this.reset();return true;}
  reset(){
   this.elapsed=0;this.state='ready';this.reason=null;this.winner=null;this.selected=0;
-  this.players=GUARDIANS.map(([name,english],id)=>{
+  this.players=assignCharacters(this.teamSize,this.characterChoices).map((character,id)=>{
+   const [name,english]=GUARDIANS[character];
    const team=id<6?0:1,slot=id%6,active=slot<this.teamSize;
    const y=this.teamSize===1?9:Math.round(4+slot*10/(this.teamSize-1));
-   return {id,name,english,team,active,x:team?20:3,y,hp:active?MAX_HP:0,dir:team?3:1,moveCd:0,throwCd:0,charged:false,ammo:0,speedUntil:0,fistUntil:0,fistStacks:0,doubleUntil:0,reverseUntil:0,slowUntil:0};
+   return {id,character,name,english,team,active,x:team?20:3,y,hp:active?MAX_HP:0,damageDealt:0,dir:team?3:1,moveCd:0,throwCd:0,charged:false,ammo:0,speedUntil:0,fistUntil:0,fistStacks:0,doubleUntil:0,reverseUntil:0,slowUntil:0};
   });
   this.water=new Map();this.lightning=[];this.shots=[];this.supplies=[];this.events=[];
   this.nextLightning=6;this.nextSupply=[SUPPLY_INTERVAL/this.teamSize,SUPPLY_INTERVAL/this.teamSize];this.serial=0;
-  this.items=[];this.flight=null;this.nextSanta=SANTA_INTERVAL;this.monster=null;this.nextMonster=MONSTER_INTERVAL;this.monsterCount=0;this.monsterOffset=Math.min(MONSTER_COUNT-1,Math.floor(this.random()*MONSTER_COUNT));this.actions=[];this.supplyZones=[[],[]];
+  this.castleShots=[];this.nextCastleShot=CASTLE_INTERVAL;this.items=[];this.flight=null;this.nextSanta=SANTA_INTERVAL;this.monster=null;this.nextMonster=MONSTER_INTERVAL;this.monsterCount=0;this.monsterOffset=Math.min(MONSTER_COUNT-1,Math.floor(this.random()*MONSTER_COUNT));this.actions=[];this.supplyZones=[[],[]];
   for(let i=0;i<this.teamSize;i++){this.spawnSupply(0);this.spawnSupply(1);}
  }
  start(){if(this.state==='ready')this.state='running';}
@@ -138,7 +145,7 @@ export class ZodiacGame {
   if(type==='cannon'||type==='hammer'){
    this.events.push({type:'cannon',team:p.team,at:now,x:p.team?22:1,y:9});
    for(const enemy of this.players.filter(q=>q.team!==p.team&&q.hp>0)){
-    enemy.hp=Math.max(0,enemy.hp-150);this.event('cannonHit',enemy.x,enemy.y);
+    this.damage(enemy,150,p.id);this.event('cannonHit',enemy.x,enemy.y);
     if(!enemy.hp)this.event('down',enemy.x,enemy.y);
    }
   }
@@ -217,21 +224,21 @@ export class ZodiacGame {
    this.water.set(k,{x:a,y:b,expires:Math.max(old?.expires??0,this.elapsed+waterLife(size)),electricUntil:old?.electricUntil??0,electric:(old?.electricUntil??0)>this.elapsed});
   }
   // New water touching a live electric tile inherits its remaining time.
-  this.energize(cells,shot.charge?this.elapsed+ELECTRIC_LIFE:0);
+  this.energize(cells,shot.charge?this.elapsed+ELECTRIC_LIFE:0,shot.owner);
   this.events.push({type:shot.charge?'shock':'splash',x,y,at:this.elapsed,cells,size,height});
  }
- energize(cells,until=this.elapsed+ELECTRIC_LIFE){
+ energize(cells,until=this.elapsed+ELECTRIC_LIFE,owner=null){
   const queue=cells.map(([x,y])=>[x,y]),seen=new Set(),connected=[];
   // Process each connected component separately so dry gaps cannot conduct.
   for(const seed of queue){
-   const pending=[seed],component=[];let deadline=until;
+   const pending=[seed],component=[];let deadline=until,source=until>this.elapsed?owner:null;
    while(pending.length){
     const [x,y]=pending.pop(),k=key(x,y);if(seen.has(k))continue;seen.add(k);
     const w=this.water.get(k);if(!w||w.expires<=this.elapsed||this.isWall(x,y))continue;
-    component.push(w);deadline=Math.max(deadline,w.electricUntil??0);
+    component.push(w);if((w.electricUntil??0)>deadline){deadline=w.electricUntil;source=w.electricOwner??null;}
     for(const n of neighbors(x,y))pending.push(n);
    }
-   if(deadline>this.elapsed)for(const w of component){w.electricUntil=deadline;w.electric=true;connected.push(w);}
+   if(deadline>this.elapsed)for(const w of component){w.electricUntil=deadline;w.electricOwner=source;w.electric=true;connected.push(w);}
   }
   return connected;
  }
@@ -301,7 +308,7 @@ export class ZodiacGame {
    }
    if(this.map==='glacier'){
     if(this.elapsed+1e-8>=this.nextMonster&&this.nextMonster<DURATION){
-     this.monster={start:this.nextMonster,kind:MONSTER_ORDER[(this.monsterOffset+this.monsterCount)%MONSTER_COUNT],dance:['zero-two','shuffle','bounce'][this.monsterCount%3],dropped:false,row:this.monsterRow};
+     this.monster={start:this.nextMonster,kind:MONSTER_ORDER[(this.monsterOffset+this.monsterCount)%MONSTER_COUNT],dance:'zero-two',dropped:false,row:this.monsterRow};
      this.monsterCount++;this.nextMonster+=MONSTER_INTERVAL;
     }
     if(this.monster){
@@ -318,6 +325,25 @@ export class ZodiacGame {
      if(progress>=1)this.flight=null;
     }
    }
+   while(this.elapsed+1e-8>=this.nextCastleShot&&this.nextCastleShot<DURATION){
+    for(const team of [0,1]){
+     this.castleShots.push({team,start:this.nextCastleShot,target:castleTarget(team,this.random),landed:false});
+    }
+    this.nextCastleShot+=CASTLE_INTERVAL;
+   }
+   for(const shot of this.castleShots){
+    if(!shot.landed&&this.elapsed+1e-8>=shot.start+CASTLE_FLIGHT){
+     shot.landed=true;
+     const {x,y,size}=shot.target;
+     for(const p of this.players){
+      if(p.hp>0&&p.team!==shot.team&&p.x>=x&&p.x<x+size&&p.y>=y&&p.y<y+size){
+       this.damage(p,CASTLE_DAMAGE,null);this.event('cannonHit',p.x,p.y);
+       if(!p.hp)this.event('down',p.x,p.y);
+      }
+     }
+    }
+   }
+   this.castleShots=this.castleShots.filter(s=>this.elapsed-s.start<CASTLE_FLIGHT+.8);
    this.actions=this.actions.filter(a=>this.elapsed-a.at<.7);
    for(const p of this.players)if(p.doubleUntil<=this.elapsed&&p.ammo>1)p.ammo=1;
    for(let team=0;team<2;team++)while(this.elapsed+1e-8>=this.nextSupply[team]){this.spawnSupply(team);this.nextSupply[team]+=SUPPLY_INTERVAL/this.teamSize;}
@@ -339,7 +365,7 @@ export class ZodiacGame {
    for(const p of this.players){
     if(p.hp<=0)continue;
     if(this.water.get(key(p.x,p.y))?.electric){
-     const before=p.hp;p.hp=Math.max(0,p.hp-ELECTRIC_DPS*t);
+     const before=p.hp;this.damage(p,ELECTRIC_DPS*t,this.water.get(key(p.x,p.y))?.electricOwner);
      if(before>0&&p.hp===0)this.event('down',p.x,p.y);
     }
    }
@@ -352,5 +378,13 @@ export class ZodiacGame {
    }
   }
  }
+ damage(target,amount,owner=null){
+  if(!target||target.hp<=0||!Number.isFinite(amount)||amount<=0)return 0;
+  const actual=Math.min(target.hp,amount);target.hp=Math.max(0,target.hp-actual);
+  const source=Number.isInteger(owner)?this.players[owner]:null;
+  if(source&&source.team!==target.team)source.damageDealt+=actual;
+  return actual;
+ }
  totals(){return [0,1].map(t=>this.players.filter(p=>p.team===t).reduce((s,p)=>s+p.hp,0));}
 }
+

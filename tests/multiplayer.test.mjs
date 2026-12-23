@@ -34,14 +34,50 @@ test('two live websocket clients play a server-authoritative match',async()=>{
  }
  try{
   const a=client(),b=client();await Promise.all([a.open,b.open]);
-  a.send({type:'create',name:'Alpha',size:1});const welcome=await a.wait('welcome');
-  b.send({type:'join',name:'Beta',code:welcome.code});const other=await b.wait('welcome');assert.equal(other.id,6);
+  a.send({type:'create',name:'Alpha',size:1,character:8});const welcome=await a.wait('welcome');
+  b.send({type:'join',name:'Beta',code:welcome.code,character:5});const other=await b.wait('welcome');assert.equal(other.id,6);
   b.send({type:'start',fillBots:true});assert.match((await b.wait('error')).message,/방장/);
   a.send({type:'ready',value:true});b.send({type:'ready',value:true});
-  await new Promise(r=>setTimeout(r,50));a.send({type:'start'});const state=await a.wait('state');assert.equal(state.state.state,'running');
+  await new Promise(r=>setTimeout(r,50));a.send({type:'start'});const state=await a.wait('state');assert.equal(state.state.state,'running');assert.equal(state.state.players[0].character,8);assert.equal(state.state.players[6].character,5);
   b.send({type:'input',dir:0});await new Promise(r=>setTimeout(r,150));
   assert.ok(app.rooms.rooms.get(welcome.code).game.players[6].y<9);
   const res=await fetch(origin+'/health');assert.equal((await res.json()).ok,true);
   assert.equal((await fetch(origin+'/')).status,200);
+ }finally{for(const ws of clients)ws.terminate();app.close();}
+});
+
+test('authenticated resume replaces a half-open socket without losing membership',()=>{
+ const rooms=new Rooms(),old=fake(),replacement=fake();
+ let closeArgs;old.close=(...args)=>{closeArgs=args;};
+ const room=rooms.create(old,{name:'Host',size:1}),member=room.members[0];
+ member.dir=2;member.lastInput=123;
+ assert.equal(rooms.resume(replacement,{code:room.code,token:member.token}),room);
+ assert.equal(member.ws,replacement);assert.equal(member.dir,null);assert.equal(member.lastInput,0);
+ assert.equal(closeArgs[0],4001);assert.equal(room.members.length,1);
+});
+test('expired disconnected sessions cannot resume',()=>{
+ const rooms=new Rooms(),room=rooms.create(fake(),{name:'Host'}),member=room.members[0];
+ rooms.disconnect(room,member);member.disconnected=Date.now()-31000;
+ assert.throws(()=>rooms.resume(fake(),{code:room.code,token:member.token}));
+});
+test('live ping and resume replace the previous connection',async()=>{
+ const app=createServer();await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
+ const port=app.server.address().port,origin='http://127.0.0.1:'+port,clients=[];
+ const open=async()=>{
+  const ws=new WebSocket('ws://127.0.0.1:'+port+'/socket',{origin});clients.push(ws);
+  const messages=[],waiters=[];
+  ws.on('message',raw=>{const m=JSON.parse(raw);const i=waiters.findIndex(w=>w.type===m.type);if(i<0)messages.push(m);else{const [w]=waiters.splice(i,1);clearTimeout(w.timer);w.resolve(m);}});
+  const wait=type=>{const i=messages.findIndex(m=>m.type===type);if(i>=0)return Promise.resolve(messages.splice(i,1)[0]);return new Promise((resolve,reject)=>{const w={type,resolve,timer:setTimeout(()=>reject(Error('timeout '+type)),3000)};waiters.push(w);});};
+  await new Promise((r,j)=>{ws.once('open',r);ws.once('error',j);});
+  return {ws,wait,send:m=>ws.send(JSON.stringify(m))};
+ };
+ try{
+  const a=await open();a.send({type:'ping',id:123});assert.equal((await a.wait('pong')).id,123);
+  a.send({type:'create',name:'Host'});const welcome=await a.wait('welcome');
+  const closed=new Promise(r=>a.ws.once('close',code=>r(code)));
+  const b=await open();b.send({type:'resume',code:welcome.code,token:welcome.token});
+  assert.equal((await b.wait('welcome')).id,welcome.id);assert.equal(await closed,4001);
+  assert.equal(app.rooms.rooms.get(welcome.code).members[0].ws.readyState,1);
+  b.send({type:'ready',value:true});
  }finally{for(const ws of clients)ws.terminate();app.close();}
 });
