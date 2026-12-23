@@ -126,3 +126,15 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
 @keyframes low-hp-shake{0%,100%{transform:translate(0,0)}15%{transform:translate(-5px,2px)}30%{transform:translate(6px,-3px)}45%{transform:translate(-5px,-1px)}60%{transform:translate(4px,2px)}75%{transform:translate(-2px,0)}}
 @media(prefers-reduced-motion:reduce){.field.hp-shake canvas{animation:none}.my-hp-track i{transition:none}}
 @media(max-width:760px){.my-hp-panel{grid-template-columns:max-content minmax(100px,1fr);gap:3px 8px;padding:4px 7px}.my-hp-label{gap:4px;font-size:.72rem}.my-hp-label b{font-size:.74rem}.my-hp-label span{font-size:.66rem}.my-hp-alert{grid-column:1/-1;min-height:0;text-align:center}.my-hp-alert:has(#myHpWarning[hidden]){display:none}.my-hp-track{height:12px}.my-hp-ticks{font-size:.6rem}}
+
+/* Online lobby */
+.online-panel[hidden],.online-panel [hidden]{display:none!important}
+.online-panel{position:fixed;inset:0;z-index:1000;background:rgba(8,17,34,.92);display:grid;place-items:center;padding:16px;overflow:auto;color:#edf5ff}
+.online-card{width:min(540px,100%);max-height:92vh;overflow:auto;background:#182942;border:1px solid #506987;border-radius:18px;padding:22px;box-shadow:0 18px 70px #0008}
+.online-heading,.net-invite,.net-actions,.net-settings{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.online-heading h1{margin:4px 0;font-size:1.8rem}.online-heading small{color:#8ddcff;letter-spacing:.12em}
+.online-card a{color:#a8ddff}.online-card label{display:block;margin:12px 0}.online-card input:not([type=checkbox]),.online-card select{display:block;width:100%;padding:9px;border:1px solid #607895;border-radius:7px;background:#102037;color:white;box-sizing:border-box}
+.net-settings label{flex:1}.online-card button{cursor:pointer;padding:9px 13px;border-radius:8px}.net-team{padding:10px;margin:8px 0;background:#213651;border-radius:8px}
+#netError{color:#ffd09a;min-height:1em}.online-mode .match-settings,.online-mode .map-setting,.online-mode #pause,.online-mode #reset{display:none}
+.net-exit{position:fixed;right:12px;bottom:12px;z-index:50;padding:8px 12px;border-radius:8px;cursor:pointer;background:#213651;color:white}
+.online-mode #rosterPanel .roster button{cursor:default}

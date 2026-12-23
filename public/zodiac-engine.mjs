@@ -290,7 +290,11 @@ export class ZodiacGame {
     p.throwCd=Math.max(0,p.throwCd-t);
     if(p.hp<=0)continue;
     this.collect(p);
-    if(p.id===this.selected){
+    if(control.multiplayer){
+     const input=control.players[p.id];
+     if(input&&Number.isInteger(input.dir))this.move(p.id,input.dir);
+     if(control.bots.includes(p.id))this.ai(p);
+    }else if(p.id===this.selected){
      if(Number.isInteger(control.dir))this.move(p.id,control.dir);
      if(control.throw||control.kick)this.throwBall(p.id,control.power??.5);
     }else this.ai(p);

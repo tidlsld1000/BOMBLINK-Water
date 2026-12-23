@@ -1,0 +1,98 @@
+import http from 'node:http';
+import os from 'node:os';
+import { timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from '../vendor/ws/wrapper.mjs';
+import { Rooms } from './rooms.mjs';
+const root=fileURLToPath(new URL('../public/',import.meta.url));
+const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon'};
+export function createServer(){
+ const rooms=new Rooms();
+ let requestDesktopStop=()=>{};
+ const desktopToken=process.env.BOMBLINK_DESKTOP_TOKEN||'';
+ function desktopAuthorized(req){
+  const address=req.socket.remoteAddress;
+  if(!desktopToken||!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address))return false;
+  const expected=Buffer.from('Bearer '+desktopToken),actual=Buffer.from(req.headers.authorization||'');
+  return expected.length===actual.length&&timingSafeEqual(expected,actual);
+ }
+ const server=http.createServer(async(req,res)=>{
+  try{
+   if(req.url==='/_desktop/status'||req.url==='/_desktop/stop'){
+    if(!desktopAuthorized(req)){res.writeHead(403).end();return;}
+    if(req.url==='/_desktop/status'&&req.method==='GET'){
+     res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end('{"running":true}');return;
+    }
+    if(req.url==='/_desktop/stop'&&req.method==='POST'){
+     res.writeHead(200).end('stopping');setImmediate(requestDesktopStop);return;
+    }
+    res.writeHead(405).end();return;
+   }
+   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return;}
+   const url=new URL(req.url,'http://localhost');
+   if(url.pathname==='/network'){
+    if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)||! /^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/i.test(req.headers.host||'')){res.writeHead(403).end();return;}
+    const addresses=[...new Set(Object.values(os.networkInterfaces()).flat().filter(a=>a&&!a.internal&&(a.family==='IPv4'||a.family===4)&&!a.address.startsWith('169.254.')).map(a=>a.address))];
+    res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({addresses}));return;
+   }
+   if(url.pathname==='/health'){res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify({ok:true,rooms:rooms.rooms.size}));return;}
+   const relative=decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname);
+   const file=path.resolve(root,'.'+relative);
+   if(!file.startsWith(root)||!mime[path.extname(file)]){res.writeHead(404).end();return;}
+   const body=await readFile(file);
+   res.writeHead(200,{'content-type':mime[path.extname(file)],'x-content-type-options':'nosniff','cache-control':'no-cache'});
+   res.end(req.method==='HEAD'?undefined:body);
+  }catch{res.writeHead(404).end();}
+ });
+ const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
+ server.on('upgrade',(req,socket,head)=>{
+  try{
+   const origin=new URL(req.headers.origin);
+   const host=req.headers.host;
+   // Reverse proxies should preserve the public Host header.
+   if(new URL(req.url,'http://localhost').pathname!=='/socket'||origin.host!==host){socket.destroy();return;}
+   wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req));
+  }catch{socket.destroy();}
+ });
+ wss.on('connection',ws=>{
+  let room=null,member=null,count=0,windowStart=Date.now(),alive=true;
+  ws.on('pong',()=>{alive=true;});
+  ws.on('error',()=>{});
+  ws.on('message',raw=>{
+   const now=Date.now();if(now-windowStart>1000){count=0;windowStart=now;}
+   if(++count>80){ws.close(1008,'Rate limit');return;}
+   try{
+    const msg=JSON.parse(raw.toString());
+    if(!msg||typeof msg!=='object'||Array.isArray(msg))throw Error('잘못된 요청입니다.');
+    if(['create','join','resume'].includes(msg.type)){
+     if(room)throw Error('먼저 방에서 나가세요.');
+     room=rooms[msg.type](ws,msg);member=room.members.find(m=>m.ws===ws);return;
+    }
+    if(!room||!member||member.ws!==ws)throw Error('먼저 방에 참가하세요.');
+    if(msg.type==='ready')rooms.ready(room,member,msg.value);
+    else if(msg.type==='start')rooms.start(room,member,msg.fillBots===true);
+    else if(msg.type==='rematch')rooms.rematch(room,member);
+    else if(msg.type==='leave'){rooms.leave(room,member);room=null;member=null;ws.send(JSON.stringify({type:'left'}));}
+    else if(msg.type==='input'||msg.type==='throw')rooms.input(room,member,msg);
+   }catch(e){ws.send(JSON.stringify({type:'error',message:e instanceof SyntaxError?'잘못된 요청입니다.':e.message}));}
+  });
+  ws.on('close',()=>{if(room&&member?.ws===ws)rooms.disconnect(room,member);});
+  ws.heartbeat=()=>{if(!alive){ws.terminate();return;}alive=false;ws.ping();};
+ });
+ requestDesktopStop=()=>{
+  for(const ws of wss.clients)ws.terminate();
+  server.close(()=>process.exit(0));
+  setTimeout(()=>process.exit(0),1500).unref();
+ };
+ const tick=setInterval(()=>{rooms.tick(.05);for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room);},50);
+ const heartbeat=setInterval(()=>{for(const ws of wss.clients)ws.heartbeat?.();},15000);
+ tick.unref();heartbeat.unref();
+ server.on('close',()=>{clearInterval(tick);clearInterval(heartbeat);wss.close();});
+ return {server,rooms,wss,close:()=>{for(const ws of wss.clients)ws.terminate();server.close();}};
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const port=Number(process.env.PORT||3000),host=process.env.HOST||'0.0.0.0';
+ createServer().server.listen(port,host,()=>console.log('BOMBLINK multiplayer listening on http://localhost:'+port));
+}
