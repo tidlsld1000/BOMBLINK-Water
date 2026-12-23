@@ -186,3 +186,9 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
 .audio-settings[open] label{display:flex;align-items:center;gap:.45rem;background:#17364d;color:#fff;padding:.5rem;border-radius:6px}
 .audio-settings input{width:100px;accent-color:#67d9f5}
 .audio-settings output{min-width:3em}
+
+.net-ai-member{color:#9ce6bf;padding:4px 0}.net-empty-slot{color:#91a1b6;opacity:.8;padding:3px 0}
+#netBotStatus{font-size:.9rem;color:#b7dff8}.net-audio{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}.net-audio small{color:#b7dff8}
+.online-card button:disabled{opacity:.45;cursor:not-allowed}
+#audioStatus{font-size:.76rem;margin:5px 0;max-width:190px}
+#musicUnlock{background:#ebc85e;color:#222;font-weight:700}

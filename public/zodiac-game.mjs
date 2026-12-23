@@ -2,16 +2,16 @@ import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs';
 import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles} from './castle-water-cannons.mjs';
 import {paintCharacter,portrait as drawPortrait} from './character-art.mjs';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs';
+import {createMultiplayer} from './multiplayer.mjs?v=069';
 import {createResultsUI} from './results-ui.mjs';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent} from './arena-motion-v057.mjs';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
 import {REF_WIDTH,REF_HEIGHT,referencePoint,referenceFit,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater} from './reference-arena.mjs?v=057';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
-import {speakShock} from './shock-voice.mjs';
+import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,DURATION,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition} from './zodiac-engine.mjs?v=064';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,DURATION,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition} from './zodiac-engine.mjs?v=069';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
 import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase,drawThrowGesture} from './zodiac-animation.mjs?v=058';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
@@ -19,10 +19,11 @@ import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044
 import {drawCastle3D} from './castle.mjs?v=052';
 import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=058';
 import {drawGardenBlock,drawGardenTree} from './garden-arena.mjs';
-import {createGameAudio} from './game-audio.mjs';
+import {createGameAudio} from './game-audio.mjs?v=069';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
-const online=createMultiplayer(game,{onMapChange:()=>{c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
+const music=createGameAudio();
+const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onMapChange:()=>{c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
 let c=fieldContext;
 const villageImage=document.querySelector('.scene img'),skyImage=document.querySelector('.scene .sky');
 let sceneUnits=1200,villageLayout=createVillageLayout();
@@ -41,10 +42,10 @@ const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width
 let referenceSnowStep=-1,previousHealth=null;
 const winterCastles=['castle-winter-blue.png','castle-winter-green.png'].map(src=>{const image=new Image();image.src=src;return image;});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const keys=new Set(),touch=new Set(),music=createGameAudio();
+const keys=new Set(),touch=new Set();
 const sizeButtons=[...document.querySelectorAll('[data-team-size]')];
 const resultsUI=createResultsUI({isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,onClose:()=>{if(online)online.closeResults();reset();}});
-let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,charging=null,lastShockSpeech=-10;
+let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,charging=null,lastShockSpeech=-10,shockedId=null;
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
 function ellipse(ctx,x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
@@ -532,7 +533,7 @@ const characterPicker=createCharacterPicker($('localCharacters'),character=>{
 });
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
 $('characterClose').onclick=()=>$('characterDialog').close();
-function reset(){lastShockSpeech=-10;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();keys.clear();touch.clear();updateUI();}
+function reset(){lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();keys.clear();touch.clear();updateUI();}
 function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.start();else if(game.state==='paused')game.pause();music.sync(game.state,game.elapsed,game.events);updateUI();}
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;
@@ -549,9 +550,22 @@ $('sound').onclick=()=>{
  sound=!sound;music.setEnabled(sound);if(sound)music.unlock();else globalThis.speechSynthesis?.cancel();music.sync(game.state,game.elapsed,game.events);
  $('sound').textContent=sound?'♪ 사운드 끄기':'♪ 사운드 켜기';$('sound').setAttribute('aria-pressed',String(sound));
 };
+function enableMusic(){
+ sound=true;music.setEnabled(true);
+ if(music.musicVolume===0){music.setVolumes(.65,music.effectsVolume);$('musicVolume').value=65;$('musicLevel').textContent='65%';}
+ music.unlock();music.sync(game.state,game.elapsed,game.events);
+ $('sound').textContent='♪ 사운드 끄기';$('sound').setAttribute('aria-pressed','true');updateAudioStatus();
+}
+function updateAudioStatus(){
+ $('audioStatus').textContent=music.status;
+ $('musicUnlock').hidden=!(game.state==='running'&&music.needsGesture);
+ online?.updateAudioStatus?.();
+}
+$('musicUnlock').onclick=enableMusic;
+$('musicPrepare').onclick=enableMusic;
 function updateVolumes(){
  const m=Number($('musicVolume').value),e=Number($('effectsVolume').value);
- music.setVolumes(m/100,e/100);$('musicLevel').textContent=m+'%';$('effectsLevel').textContent=e+'%';
+ music.setVolumes(m/100,e/100);$('musicLevel').textContent=m+'%';$('effectsLevel').textContent=e+'%';updateAudioStatus();
 }
 $('musicVolume').value=Math.round(music.musicVolume*100);$('effectsVolume').value=Math.round(music.effectsVolume*100);
 $('musicVolume').addEventListener('input',updateVolumes);$('effectsVolume').addEventListener('input',updateVolumes);updateVolumes();
@@ -610,16 +624,19 @@ function frame(now){
  if(game.state==='running'){
   const dir=[...keys].filter(k=>k in dirs).map(k=>dirs[k]).at(-1)??[...touch].at(-1);
   if(online)online.input(dir);else game.step(dt,{dir});
-  lastShockSpeech=speakShock({synth:globalThis.speechSynthesis,Utterance:globalThis.SpeechSynthesisUtterance,
-   enabled:sound&&music.effectsVolume>0,volume:music.effectsVolume,now:game.elapsed,last:lastShockSpeech,
-   active:game.players.some(p=>p.hp>0&&game.water.get(key(p.x,p.y))?.electric)});
+  const player=game.players[game.selected];
+  const hit=player?.hp>0&&game.water.get(key(player.x,player.y))?.electric?player.id:null;
+  // React to entering electrified water, not repeatedly while standing in it.
+  if(hit!==null&&hit!==shockedId)lastShockSpeech=speakShock({synth:globalThis.speechSynthesis,Utterance:globalThis.SpeechSynthesisUtterance,
+   enabled:sound&&music.effectsVolume>0,volume:music.effectsVolume,now:game.elapsed,last:lastShockSpeech,active:true});
+  shockedId=hit;
   if(!online&&game.players[game.selected].hp<=0){const next=game.players.find(p=>p.team===0&&p.hp>0);if(next){cancelCharge();game.select(next.id);}}
  }
  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,field.width,field.height);
  c.setTransform(scaleX,0,0,scaleY,scaleX*FIELD_PAD_X,scaleY*FIELD_PAD_TOP);updatePower();
  // Field snow uses the same scene coordinates as the sky.
  render(dt);
- if(game.map!=='glacier')scenery();uiClock+=dt;if(uiClock>=.12){updateUI();uiClock=0;}requestAnimationFrame(frame);
+ if(game.map!=='glacier')scenery();uiClock+=dt;if(uiClock>=.12){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
 }
 document.addEventListener?.('visibilitychange',()=>music.sync(game.state,game.elapsed,game.events));
 updateUI();requestAnimationFrame(frame);

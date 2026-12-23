@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from '../vendor/ws/wrapper.mjs';
 import { Rooms } from './rooms.mjs';
+import { APP_VERSION } from '../public/version.mjs';
 const root=fileURLToPath(new URL('../public/',import.meta.url));
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg'};
 export function createServer(){
@@ -37,13 +38,30 @@ export function createServer(){
     const addresses=[...new Set(Object.values(os.networkInterfaces()).flat().filter(a=>a&&!a.internal&&(a.family==='IPv4'||a.family===4)&&!a.address.startsWith('169.254.')).map(a=>a.address))];
     res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({addresses}));return;
    }
-   if(url.pathname==='/health'){res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify({ok:true,rooms:rooms.rooms.size}));return;}
+   if(url.pathname==='/health'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({ok:true,version:APP_VERSION,rooms:rooms.rooms.size}));return;}
    const relative=decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname);
    const file=path.resolve(root,'.'+relative);
    if(!file.startsWith(root)||!mime[path.extname(file)]){res.writeHead(404).end();return;}
    const body=await readFile(file);
-   res.writeHead(200,{'content-type':mime[path.extname(file)],'x-content-type-options':'nosniff','cache-control':'no-cache'});
-   res.end(req.method==='HEAD'?undefined:body);
+   const headers={'content-type':mime[path.extname(file)],'x-content-type-options':'nosniff','cache-control':'no-cache','content-length':body.length};
+   if(path.extname(file)==='.mp3'){
+    headers['accept-ranges']='bytes';
+    if(req.headers.range){
+     const match=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+     let start=0,end=body.length-1;
+     if(match&&(match[1]||match[2])){
+      if(match[1]){start=Number(match[1]);if(match[2])end=Math.min(end,Number(match[2]));}
+      else start=Math.max(0,body.length-Number(match[2]));
+     }else start=body.length;
+     if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||start>=body.length){
+      res.writeHead(416,{'content-range':'bytes */'+body.length,'accept-ranges':'bytes'}).end();return;
+     }
+     headers['content-range']='bytes '+start+'-'+end+'/'+body.length;
+     headers['content-length']=end-start+1;
+     res.writeHead(206,headers).end(req.method==='HEAD'?undefined:body.subarray(start,end+1));return;
+    }
+   }
+   res.writeHead(200,headers);res.end(req.method==='HEAD'?undefined:body);
   }catch{res.writeHead(404).end();}
  });
  const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
@@ -78,12 +96,15 @@ export function createServer(){
     if(msg.type==='team')rooms.chooseTeam(room,member,msg.team);
     else if(msg.type==='character')rooms.chooseCharacter(room,member,msg.character);
     else if(msg.type==='ai')rooms.setAI(room,member,msg.team,msg.count);
+    else if(msg.type==='aiDelta')rooms.changeAI(room,member,msg.team,msg.delta);
+    else if(msg.type==='fillBots')rooms.setFillBots(room,member,msg.value);
     else if(msg.type==='ready')rooms.ready(room,member,msg.value);
     else if(msg.type==='start')rooms.start(room,member,msg.fillBots===true);
     else if(msg.type==='resultsClosed')rooms.resultsClosed(room,member);
     else if(msg.type==='rematch')rooms.rematch(room,member);
     else if(msg.type==='leave'){rooms.leave(room,member);room=null;member=null;ws.send(JSON.stringify({type:'left'}));}
     else if(msg.type==='input'||msg.type==='throw')rooms.input(room,member,msg);
+    else throw Error('지원하지 않는 요청입니다. 서버와 화면 버전을 확인하세요.');
    }catch(e){ws.send(JSON.stringify({type:'error',message:e instanceof SyntaxError?'잘못된 요청입니다.':e.message}));}
   });
   ws.on('close',()=>{if(room&&member?.ws===ws)rooms.disconnect(room,member);});

@@ -13,9 +13,9 @@ test('music plays once per match and resumes without restarting',async()=>{
  globalThis.localStorage={getItem(){return null;},setItem(){}};
  try{
   const music=createGameAudio();assert.equal(audio.loop,false);
-  music.sync('ready',0);music.sync('running',0);await Promise.resolve();
+  music.sync('ready',0);music.sync('running',0);await new Promise(resolve=>setImmediate(resolve));
   audio.currentTime=30;music.sync('paused',30);assert.equal(audio.paused,true);
-  music.sync('running',30);await Promise.resolve();assert.equal(audio.currentTime,30);
+  music.sync('running',30);await new Promise(resolve=>setImmediate(resolve));assert.equal(audio.currentTime,30);
   audio.ended=true;audio.paused=true;const plays=audio.plays;
   music.sync('running',115.99);assert.equal(audio.plays,plays);
   music.sync('ended',116);audio.ended=false;
