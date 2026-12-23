@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101a30">
+<title>BOMBLINK · 물폭탄 게임</title>
+<link rel="stylesheet" href="zodiac.css?v=058">
+</head>
+<body class="water-game">
+<header class="water-toolbar">
+ <a class="water-brand" href="./">BOMB<span>LINK</span></a>
+ <nav class="quick-nav" aria-label="게임 선택"><a href="water.html" aria-current="page">물폭탄</a></nav>
+ <label class="map-setting">경기장
+  <select id="arenaMap" aria-label="물폭탄 경기장 선택">
+   <option value="glacier">빙하 경기장</option>
+   <option value="garden">황금 정원 경기장</option>
+  </select>
+ </label>
+ <label class="map-setting monster-setting">몬스터
+  <select id="monsterPosition" aria-label="몬스터 등장 위치"><option value="9">중앙 빙벽</option><option value="3">윗쪽 네 번째 빙벽</option></select>
+ </label>
+ <section class="match-settings" aria-label="경기 인원 설정">
+  <strong>경기 인원</strong>
+  <div class="size-options" role="group" aria-label="양 팀 경기 인원">
+   <button type="button" data-team-size="1" aria-pressed="true">1 vs 1</button>
+   <button type="button" data-team-size="2" aria-pressed="false">2 vs 2</button>
+   <button type="button" data-team-size="3" aria-pressed="false">3 vs 3</button>
+   <button type="button" data-team-size="4" aria-pressed="false">4 vs 4</button>
+   <button type="button" data-team-size="5" aria-pressed="false">5 vs 5</button>
+   <button type="button" data-team-size="6" aria-pressed="false">6 vs 6</button>
+  </div>
+  <span id="sizeStatus" class="sr-only">현재 1 vs 1</span>
+ </section>
+ <div class="toolbar-actions"><button id="rosterToggle" aria-controls="rosterPanel" aria-expanded="false">수호자</button><button id="sound" aria-pressed="true">♪ 사운드 끄기</button><button id="helpOpen" aria-haspopup="dialog">도움말</button></div>
+</header>
+<main class="water-screen">
+<section class="arena" aria-label="물폭탄 경기장">
+ <div class="arena-head">
+  <span class="blue-hud">● 블루 팀 체력 합계 <b id="blueTotal">700</b></span>
+  <span class="match-clock"><b id="timer">01:30</b> <small id="status">대기 중</small></span>
+  <span class="green-hud">● 그린 팀 체력 합계 <b id="greenTotal">700</b> <small class="hud-snow">적설 <b id="hudSnow">0%</b></small></span>
+ </div>
+ <div class="scene">
+  <img src="winter-glacier-village.webp" alt="눈 덮인 산골 마을"><img hidden class="sky" src="winter-sky.svg?v=039" alt="">
+  <canvas id="villageSnow" width="1200" height="440" aria-label="마을 적설 배경"></canvas>
+  <div class="scene-label"><b>십이지 수전</b> <span>V0.5.8</span></div>
+  <div class="snow-label">마을 적설 <b id="snowPercent">0%</b><span class="meter"><i id="snowBar"></i></span></div>
+ </div>
+ <div class="field" id="arenaField">
+  <canvas id="field" width="1152" height="768" aria-label="십이지 물폭탄 경기장"></canvas>
+  <div class="castle-label blue-castle" aria-hidden="true">블루 성 →</div>
+  <div class="castle-label green-castle" aria-hidden="true">← 그린 성</div>
+  <div id="overlay" class="overlay"><div><p class="eyebrow">ZODIAC WATER ARENA</p><h1 id="overlayTitle">경기 준비</h1><p id="overlayText">성에서 물풍선을 받아 상대 진영으로 던지세요.</p><button id="start" class="primary">경기 시작</button></div></div>
+ </div>
+ <div class="supply-status"><span id="blueSupply">블루 성 → 물풍선 준비</span><span id="greenSupply">그린 성 ← 물풍선 준비</span></div>
+ <section id="myHpPanel" class="my-hp-panel" aria-label="내 수호자 체력">
+  <div class="my-hp-label"><strong>내 체력</strong><span id="myHpName">소</span><b id="myHpValue">700 / 700</b></div>
+  <div class="my-hp-gauge">
+   <div id="myHpTrack" class="my-hp-track" role="meter" aria-label="내 체력" aria-valuemin="0" aria-valuemax="700" aria-valuenow="700"><i id="myHpFill"></i></div>
+   <div class="my-hp-ticks" aria-hidden="true"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span><span>600</span><span>700</span></div>
+  </div>
+  <div class="my-hp-alert"><span id="myHpWarning" role="status" aria-live="polite" hidden>⚠ 체력 위험! 300 이하</span></div>
+ </section>
+ <footer class="water-controls">
+  <div class="control-actions"><button id="pause" disabled>Ⅱ 정지</button><button id="reset">↻ 다시 시작</button></div>
+  <div class="power-control">
+   <div class="power-caption"><strong>투척 거리</strong><span id="powerText">스페이스바를 누르고 떼세요</span></div>
+   <div id="powerTrack" class="power-track" role="meter" aria-label="투척 힘" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="powerFill"></i><b id="powerNeedle"></b></div>
+   <div class="power-ends"><span>짧게</span><span>멀리</span></div>
+  </div>
+  <div class="control-info"><span id="selectedInfo">선택 · 쥐</span><button id="touchKick" class="primary">누르고 떼기</button></div>
+ </footer>
+</section>
+
+<aside id="rosterPanel" class="roster-panel" hidden>
+ <div class="panel-head"><strong>수호자 선택</strong><button id="rosterClose" aria-label="수호자 목록 닫기">✕</button></div>
+ <h2>블루 팀</h2><p>숫자 1–6 또는 수호자를 눌러 선택</p><div id="blueRoster" class="roster"></div>
+ <h2 class="green-title">그린 팀</h2><div id="greenRoster" class="roster"></div>
+</aside>
+<div class="touch" aria-label="터치 이동"><button data-dir="0">↑</button><div><button data-dir="3">←</button><button data-dir="2">↓</button><button data-dir="1">→</button></div></div>
+</main>
+<dialog id="helpDialog"><div class="panel-head"><h2>게임 방법</h2><button id="helpClose" aria-label="도움말 닫기">✕</button></div>
+ <p>방향키로 이동하고 아군 진영에 보급된 물풍선을 받으세요. 블루 팀은 오른쪽, 그린 팀은 왼쪽 상대 진영으로 던집니다.</p>
+ <p>스페이스바를 누르면 거리 바늘과 경기장의 역삼각형 착탄 표시가 함께 움직입니다. 원하는 거리에 바늘이 왔을 때 떼면 즉시 던집니다. 터치 화면에서는 ‘누르고 떼기’ 버튼을 사용하세요.</p>
+ <p>물은 기본 가로 2×세로 3칸에 15초 남습니다. 빙하 경기장에서는 몬스터가 15초마다 얼음판을 깨고 올라와 양 팀에 보급품을 떨어뜨리고 현재 팀별 남은 체력을 표시합니다. 산타도 10초마다 양 팀에 보급품을 떨어뜨립니다. 번개만 주워도 발사할 수 있으며, 물풍선을 함께 들고 있으면 둘을 함께 발사합니다. 착탄 지점과 연결된 물에 5초간 전기가 흐르고, 위의 수호자는 초당 30 피해를 받습니다.</p>
+ <p>신발은 15초간 속도 +30%, 물약은 20초간 범위를 4×5부터 최대 7×8까지 늘립니다. 물폭탄은 10초간 물풍선 하나로 세 번 던집니다.</p>
+ <p>대포는 상대 전원에게 150 피해를 줍니다. 파란 캡슐은 10초간 방향 반전 또는 속도 -40%를 적용합니다. 빨간 캡슐은 신발, 물약, 물폭탄 중 서로 다른 두 효과를 적용합니다.</p>
+ <p>양쪽 성은 팀 인원에 비례해 물풍선을 더 자주 보급합니다. 중앙 빙하벽은 90초에 걸쳐 녹으며 경기 중에는 건널 수 없습니다. 자기 팀 물풍선을 주워 던지세요. 경기는 90초이며 눈이 산기슭까지 쌓이면 남은 체력으로 승패를 판정합니다. 내 체력은 경기장 하단에 표시되며 300 이하에서는 경고가 표시됩니다. P 키로 일시 정지합니다.</p>
+</dialog>
+<script type="module" src="zodiac-game.mjs?v=058"></script>
+</body></html>
