@@ -186,8 +186,9 @@ export function drawVillageAccumulation(c,progress,width=1200,height=440,finalSu
  for(let x=0;x<width;x+=30){const end=Math.min(width,x+30),mid=(x+end)/2;c.quadraticCurveTo(mid,surface(mid),end,surface(end));}
  c.strokeStyle='#ffffffbd';c.lineWidth=4;c.stroke();c.restore();
 }
-export function drawSceneSnowfall(c,t,reduced,width,fieldHeight,region){
- const {skyHeight,flakes}=sceneSnowflakes(t,reduced,width,fieldHeight);
+export function drawSceneSnowfall(c,t,reduced,width,fieldHeight,region,low=false){
+ const {skyHeight,flakes:all}=sceneSnowflakes(t,reduced,width,fieldHeight);
+ const flakes=low?all.filter((_,i)=>i%2===0):all;
  if(region==='sky')paintSnowflakes(c,flakes,0,skyHeight);
  else paintSnowflakes(c,flakes,skyHeight,fieldHeight);
 }

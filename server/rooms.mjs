@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { ZodiacGame, ARENA_MAPS } from '../public/zodiac-engine.mjs';
 import { validCharacter, DEFAULT_CHARACTERS, assignCharacters } from '../public/characters.mjs';
+import { packWater } from '../public/snapshot-water.mjs';
 import { APP_VERSION } from '../public/version.mjs';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const token=()=>randomBytes(24).toString('hex');
@@ -149,10 +150,13 @@ export class Rooms {
   if(msg.type==='input'){m.dir=Number.isInteger(msg.dir)&&msg.dir>=0&&msg.dir<4?msg.dir:null;m.lastInput=Date.now();}
   if(msg.type==='throw'&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=1)room.game.throwBall(m.id,msg.power);
  }
- snapshot(room){
+ snapshot(room,{periodic=false}={}){
   const g=room.game;if(!g)return;
   const {elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
-  this.broadcast(room,{type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,water:[...g.water]}});
+  const payload=JSON.stringify({type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
+  // Never pile obsolete positions behind a slow connection. Full independent
+  // snapshots make this safe; initial and final states are not skipped.
+  for(const m of room.members){const ws=m.ws;if(ws?.readyState===1&&(!periodic||ws.bufferedAmount<32768))ws.send(payload);}
  }
  tick(dt){
   const now=Date.now();

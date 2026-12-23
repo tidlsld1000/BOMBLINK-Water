@@ -11,9 +11,9 @@ const EXTRA_BOUNDS=[
  [37,459,408,881],[457,450,856,876],[895,453,1297,881],[1391,462,1730,881]
 ];
 const image=src=>{const i=new Image();i.src=new URL(src,import.meta.url).href;return i;};
-const original=image('./winter-characters.png');
-const extra=image('./winter-zodiac-extra-v063.png');
-const motion=image('./winter-player-motion-v057.png');
+const original=image('./winter-characters.webp');
+const extra=image('./winter-zodiac-extra-v063.webp');
+const motion=image('./winter-player-motion-v057.webp');
 function crop(sheet,b){
  if(!sheet.complete||!sheet.naturalWidth||!b)return null;
  return {sheet,sx:b[0],sy:b[1],sw:b[2]-b[0],sh:b[3]-b[1]};

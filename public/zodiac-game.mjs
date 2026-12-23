@@ -1,14 +1,16 @@
+import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=071';
 import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=070';
 import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=070';
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=070';
-import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=070';
+import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=071';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=070';
-import {createResultsUI} from './results-ui.mjs';
+import {createMultiplayer} from './multiplayer.mjs?v=072';
+import {createResultsUI} from './results-ui.mjs?v=072';
+import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent} from './arena-motion-v057.mjs?v=070';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,referencePoint,referenceFit,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater} from './reference-arena.mjs?v=070';
+import {REF_WIDTH,REF_HEIGHT,referencePoint,referenceFit,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater} from './reference-arena.mjs?v=071';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
@@ -18,9 +20,9 @@ import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-an
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
-import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=058';
+import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=071';
 import {drawGardenBlock,drawGardenTree} from './garden-arena.mjs';
-import {createGameAudio} from './game-audio.mjs?v=069';
+import {createGameAudio} from './game-audio.mjs?v=071';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio();
@@ -30,27 +32,37 @@ const villageImage=document.querySelector('.scene img'),skyImage=document.queryS
 let sceneUnits=1200,villageLayout=createVillageLayout();
 const FIELD_PAD_X=105,FIELD_PAD_TOP=145,FIELD_PAD_BOTTOM=30;
 const T=48,PLAYER_DISPLAY_SCALE=2*PLAYER_ART_SCALE;
-const iceFloor=new Image();iceFloor.src='ice-floor-v053.png';
-const winterMonsters=new Image();winterMonsters.src='winter-monsters-v050.png';
-const extraMonsters=new Image();extraMonsters.src='winter-monsters-extra-v057.png';
-const winterVillage=new Image();winterVillage.src='winter-village-v049.png';
-const referenceArena=new Image();referenceArena.src='winter-reference-arena-v057.png';
-const frontWallDecor=new Image();frontWallDecor.src='winter-front-wall-v058.png';
-const referenceFloor=new Image();referenceFloor.src='winter-reference-floor.png';
-const referenceCrater=new Image();referenceCrater.src='winter-reference-crater.png';
+const renderBudget=createRenderBudget();
+let appliedLow=false;
+const referenceArena=new Image();referenceArena.fetchPriority='high';referenceArena.src='winter-reference-arena-v057.webp';
+const staticReference=document.createElement('canvas');staticReference.width=REF_WIDTH;staticReference.height=REF_HEIGHT;
+let staticReferenceKey='';
+const iceFloor=new Image();iceFloor.src='ice-floor-v053.webp';
+const winterMonsters=new Image();winterMonsters.src='winter-monsters-v050.webp';
+const extraMonsters=new Image();extraMonsters.src='winter-monsters-extra-v057.webp';
+const winterVillage=new Image();winterVillage.src='winter-village-v049.webp';
+const frontWallDecor=new Image();frontWallDecor.src='winter-front-wall-v058.webp';
+const referenceFloor=new Image();referenceFloor.src='winter-reference-floor.webp';
+const referenceCrater=new Image();referenceCrater.src='winter-reference-crater.webp';
 const referenceSnow=document.createElement('canvas');referenceSnow.width=REF_WIDTH;referenceSnow.height=310;
 const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width=REF_WIDTH;referenceSideSnow.height=REF_HEIGHT;
 let referenceSnowStep=-1,previousHealth=null;
 const referenceEffectLayer=document.createElement('canvas');
 referenceEffectLayer.width=REF_WIDTH;referenceEffectLayer.height=REF_HEIGHT;
 const referenceEffectCtx=referenceEffectLayer.getContext('2d');
-let effectFrameTime=-1,effectState=null,effectMap=null;
+let effectFrameTime=-1,effectState=null,effectMap=null,effectLow=null;
 
-const winterCastles=['castle-winter-blue.png','castle-winter-green.png'].map(src=>{const image=new Image();image.src=src;return image;});
+const winterCastles=['castle-winter-blue.webp','castle-winter-green.webp'].map(src=>{const image=new Image();image.src=src;return image;});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const keys=new Set(),touch=new Set();
 const sizeButtons=[...document.querySelectorAll('[data-team-size]')];
-const resultsUI=createResultsUI({isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,onClose:()=>{if(online)online.closeResults();reset();}});
+const resultsUI=createResultsUI({
+ isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,
+ closeLabel:online?'방 대기실로 돌아가기':'온라인 대기실로 돌아가기',
+ onClose:()=>returnFromResults({online,reset,location:window.location,stop:()=>{
+  cancelCharge();keys.clear();touch.clear();globalThis.speechSynthesis?.cancel();music.sync('ready',0,[]);
+ }})
+});
 let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,charging=null,lastShockSpeech=-10,shockedId=null;
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
@@ -341,13 +353,19 @@ function referenceObjects(){
 function renderReference(dt){
  const fit=referenceFit(field.width,field.height);
  c=fieldContext;c.setTransform(fit.scale,0,0,fit.scale,fit.x,fit.y);
- c.drawImage(referenceArena,0,0,REF_WIDTH,REF_HEIGHT);
- // The decorative front wall is artwork only, never a collision object.
- if(frontWallDecor.complete&&frontWallDecor.naturalWidth){
-  const cut=830,sy=frontWallDecor.naturalHeight*cut/REF_HEIGHT;
-  c.drawImage(frontWallDecor,0,sy,frontWallDecor.naturalWidth,frontWallDecor.naturalHeight-sy,0,cut,REF_WIDTH,REF_HEIGHT-cut);
+ // Combine static artwork once instead of resampling both source images on every frame.
+ const readyFront=frontWallDecor.complete&&frontWallDecor.naturalWidth;
+ const bgKey=String(!!readyFront);
+ if(staticReferenceKey!==bgKey){
+  const bg=staticReference.getContext('2d');
+  bg.drawImage(referenceArena,0,0,REF_WIDTH,REF_HEIGHT);
+  if(readyFront){
+   const cut=830,sy=frontWallDecor.naturalHeight*cut/REF_HEIGHT;
+   bg.drawImage(frontWallDecor,0,sy,frontWallDecor.naturalWidth,frontWallDecor.naturalHeight-sy,0,cut,REF_WIDTH,REF_HEIGHT-cut);
+  }
+  drawCrescent(bg,1075,41,26);staticReferenceKey=bgKey;
  }
- drawCrescent(c,1075,41,26);
+ c.drawImage(staticReference,0,0);
  // The illustrated divider progressively melts into a matching clean ice lane.
  const strength=Math.max(0,1-game.elapsed/DURATION);
  if(referenceFloor.complete&&referenceFloor.naturalWidth&&strength<1){
@@ -362,17 +380,26 @@ function renderReference(dt){
  }
  c.save();c.globalAlpha=1;c.drawImage(referenceSnow,0,0);c.drawImage(referenceSideSnow,0,0);c.restore();
  drawShootingStar(c,anim,REF_WIDTH,reduced.matches);
- if(anim-effectFrameTime>=1/30||effectState!==game.state||effectMap!==game.map){
+ const low=renderBudget.low;
+ if(effectLow!==low){
+  const ratio=low?.65:1;
+  referenceEffectLayer.width=Math.round(REF_WIDTH*ratio);
+  referenceEffectLayer.height=Math.round(REF_HEIGHT*ratio);
+  effectLow=low;effectFrameTime=-1;
+ }
+ if(anim-effectFrameTime>=1/(low?15:24)||effectState!==game.state||effectMap!==game.map){
   effectFrameTime=anim;effectState=game.state;effectMap=game.map;
-  referenceEffectCtx.clearRect(0,0,REF_WIDTH,REF_HEIGHT);
-  c=referenceEffectCtx;drawReferenceWater(c,game.water,anim,reduced.matches);
+  referenceEffectCtx.setTransform(1,0,0,1,0,0);
+  referenceEffectCtx.clearRect(0,0,referenceEffectLayer.width,referenceEffectLayer.height);
+  referenceEffectCtx.setTransform(referenceEffectLayer.width/REF_WIDTH,0,0,referenceEffectLayer.height/REF_HEIGHT,0,0);
+  c=referenceEffectCtx;drawReferenceWater(c,game.water,anim,reduced.matches,low);
   if(game.castleShots.some(s=>!s.landed)||game.events.some(e=>['cannonHit','item','splash','shock'].includes(e.type))){
    c=surfaceCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,WIDTH*T,HEIGHT*T);
    drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));effects();
-   c=referenceEffectCtx;projectReferenceSurface(c,surfaceLayer,T,12);
+   c=referenceEffectCtx;projectReferenceSurface(c,surfaceLayer,T,low?24:12);
   }
  }
- c=fieldContext;c.drawImage(referenceEffectLayer,0,0);referenceObjects();
+ c=fieldContext;c.drawImage(referenceEffectLayer,0,0,REF_WIDTH,REF_HEIGHT);referenceObjects();
  castleEquipment(referencePoint,.95);
  drawCastleProjectiles(c,game.castleShots,game.elapsed,referencePoint);
  drawItemCannonProjectiles(c,game.events,game.elapsed,referencePoint);
@@ -381,7 +408,7 @@ function renderReference(dt){
   const row=game.monster.row??game.monsterRow??9;
   const behind=actors.filter(p=>playerPosition(p).y<row),front=actors.filter(p=>!behind.includes(p));
   behind.forEach(p=>referencePlayer(p,dt));
-  drawReferenceMonster(c,{monster:game.monster,elapsed:game.elapsed,atlas:winterMonsters,extraAtlas:extraMonsters,crater:referenceCrater,totals:game.totals(),row,reduced:reduced.matches});
+  drawReferenceMonster(c,{monster:game.monster,elapsed:game.elapsed,atlas:winterMonsters,extraAtlas:extraMonsters,crater:referenceCrater,totals:game.totals(),row,reduced:reduced.matches||low});
   // A player behind the decorative monster remains visible as a translucent silhouette.
   if(game.elapsed-game.monster.start<4){
    const anchor=referencePoint(11.5,row+.5),age=game.elapsed-game.monster.start;
@@ -399,7 +426,7 @@ function renderReference(dt){
   const f=Math.min(1,Math.max(0,(game.elapsed-game.flight.start)/SANTA_DURATION)),p=flightPoint(game.flight,f),q=referencePoint(p.x,p.y);
   c.save();c.translate(q.x,q.y-p.z*80);c.scale(game.flight.direction*q.scale*SANTA_ART_SCALE,q.scale*SANTA_ART_SCALE);drawSantaSleigh(c,reduced.matches?0:game.elapsed*9);c.restore();
  }
- c.save();c.scale(REF_WIDTH/1200,REF_HEIGHT/1112);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'sky');c.translate(0,-440);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'field');c.restore();
+ c.save();c.scale(REF_WIDTH/1200,REF_HEIGHT/1112);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'sky',low);c.translate(0,-440);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'field',low);c.restore();
 }
 
 function render(dt){
@@ -619,7 +646,7 @@ $('helpOpen').onclick=()=>{cancelCharge();if(!online&&game.state==='running'){ga
 $('helpClose').onclick=()=>$('helpDialog').close();
 function resizeField(){
  const rect=field.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
- const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
+ const {width:w,height:h}=renderDimensions(rect.width,rect.height,dpr,renderBudget.low);
  const sceneCanvas=sky.canvas,sceneRect=sceneCanvas.getBoundingClientRect();
  const sw=Math.max(1,Math.round(sceneRect.width*dpr)),sh=Math.max(1,Math.round(sceneRect.height*dpr));
  if(sceneCanvas.width!==sw||sceneCanvas.height!==sh){sceneCanvas.width=sw;sceneCanvas.height=sh;}
@@ -653,11 +680,21 @@ function frame(now){
   shockedId=hit;
   if(!online&&game.players[game.selected].hp<=0){const next=game.players.find(p=>p.team===0&&p.hp>0);if(next){cancelCharge();game.select(next.id);}}
  }
- c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,field.width,field.height);
- c.setTransform(scaleX,0,0,scaleY,scaleX*FIELD_PAD_X,scaleY*FIELD_PAD_TOP);powerClock+=dt;if(powerClock>=.032){updatePower();powerClock=0;}
- // Field snow uses the same scene coordinates as the sky.
- render(dt);
- if(game.map!=='glacier')scenery();uiClock+=dt;if(uiClock>=.12){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
+ const artLoading=game.map==='glacier'&&!referenceArena.complete;
+ $('assetStatus').hidden=!artLoading;
+ const active=['running','countdown'].includes(game.state);
+ const draw=renderBudget.begin(now,active,!document.hidden);
+ if(appliedLow!==renderBudget.low){appliedLow=renderBudget.low;resizeField();}
+ powerClock+=dt;if(powerClock>=(charging?.032:.20)){updatePower();powerClock=0;}
+ if(draw){
+  const paintStart=performance.now();
+  c=fieldContext;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,field.width,field.height);
+  c.setTransform(scaleX,0,0,scaleY,scaleX*FIELD_PAD_X,scaleY*FIELD_PAD_TOP);
+  render(dt);
+  if(game.map!=='glacier')scenery();
+  renderBudget.record(performance.now()-paintStart);
+ }
+ uiClock+=dt;if(uiClock>=.15){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
 }
 document.addEventListener?.('visibilitychange',()=>music.sync(game.state,game.elapsed,game.events));
 updateUI();requestAnimationFrame(frame);

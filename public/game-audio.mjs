@@ -7,8 +7,9 @@ export function createGameAudio(){
  const audio=new Audio(url);audio.loop=false;audio.preload=AudioContextClass?'none':'auto';
  let musicVolume=.65,effectsVolume=.55,enabled=true,context=null,active=false,started=false,blocked=false,pending=false,seen=new Set(),lastTime=-1;
  let buffer=null,decodeStarted=false,webFailed=false,webSource=null,webGain=null,gainConnected=false,offset=0,sourceStart=0,finished=false;
- // Download while the lobby is open so decoding can begin as soon as audio is unlocked.
- const bytes=AudioContextClass?fetch(url).then(r=>{if(!r.ok)throw Error('Audio HTTP '+r.status);return r.arrayBuffer();}).catch(()=>null):null;
+ // Start the music download on the first real interaction, not while the
+ // initial arena and character images are competing to appear.
+ let bytes=null;
  try{
   const saved=JSON.parse(localStorage.getItem('bomblink-audio')||'{}');
   if(Number.isFinite(saved.music))musicVolume=clampVolume(saved.music);
@@ -31,6 +32,7 @@ export function createGameAudio(){
  function prepareBuffer(){
   if(decodeStarted||!context||!usesWebAudio())return;
   decodeStarted=true;
+  bytes??=fetch(url).then(r=>{if(!r.ok)throw Error('Audio HTTP '+r.status);return r.arrayBuffer();}).catch(()=>null);
   bytes.then(data=>{
    if(!data)throw Error('Music download failed');
    return context.decodeAudioData(data);

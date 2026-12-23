@@ -138,7 +138,7 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
 }
 
 // The water map still occupies exact engine tiles. Draw connected surfaces without interior grid edges.
-export function drawReferenceWater(c,water,time,reduced=false){
+export function drawReferenceWater(c,water,time,reduced=false,low=false){
  const cells=[...water.values()];if(!cells.length)return;
  const corners=w=>[referencePoint(w.x,w.y),referencePoint(w.x+1,w.y),referencePoint(w.x+1,w.y+1),referencePoint(w.x,w.y+1)];
  const trace=(q)=>{c.moveTo(q[0].x,q[0].y);q.slice(1).forEach(p=>c.lineTo(p.x,p.y));c.closePath();};
@@ -147,20 +147,27 @@ export function drawReferenceWater(c,water,time,reduced=false){
  const electrified=cells.filter(w=>w.electric);
  if(electrified.length){
   const pulse=electricPulse(time,reduced);c.beginPath();for(const w of electrified)trace(corners(w));
-  c.fillStyle='rgba(255,213,25,'+pulse+')';c.shadowColor='#ffe12c';c.shadowBlur=9+8*pulse;c.fill();c.shadowBlur=0;
+  c.fillStyle='rgba(255,213,25,'+pulse+')';c.shadowColor='#ffe12c';c.shadowBlur=low?0:9+8*pulse;c.fill();c.shadowBlur=0;
+ }
+ for(const electric of [false,true]){
+  c.beginPath();
+  for(const w of cells){
+   if(!!w.electric!==electric)continue;
+   const q=corners(w),adj=[[0,-1],[1,0],[0,1],[-1,0]];
+   for(let i=0;i<4;i++){
+    const [dx,dy]=adj[i];const near=water.get((w.x+dx)+','+(w.y+dy));
+    if(near&&(!electric||near.electric))continue;
+    const a=q[i],b=q[(i+1)%4];c.moveTo(a.x,a.y);
+    c.quadraticCurveTo((a.x+b.x)/2+(i===1?1.8:i===3?-1.8:0),(a.y+b.y)/2+(i===0?-1.5:i===2?1.5:0),b.x,b.y);
+   }
+  }
+  c.strokeStyle=electric?'#fff39b':'#c7f2ff80';c.lineWidth=electric?2.5:1.3;c.stroke();
  }
  for(const w of cells){
-  const q=corners(w),adj=[[0,-1],[1,0],[0,1],[-1,0]];
-  for(let i=0;i<4;i++){
-   const [dx,dy]=adj[i];const near=water.get((w.x+dx)+','+(w.y+dy));if(near&&(!w.electric||near.electric))continue;
-   const a=q[i],b=q[(i+1)%4];c.beginPath();c.moveTo(a.x,a.y);
-   c.quadraticCurveTo((a.x+b.x)/2+(i===1?1.8:i===3?-1.8:0),(a.y+b.y)/2+(i===0?-1.5:i===2?1.5:0),b.x,b.y);
-   c.strokeStyle=w.electric?'#fff39b':'#c7f2ff80';c.lineWidth=w.electric?2.5:1.3;c.stroke();
-  }
   const p=referencePoint(w.x+.5,w.y+.5),f=reduced?.35:(time*.22+(w.x*19+w.y*31)*.017)%1;
-  if((w.x+w.y)%2===0){c.beginPath();c.ellipse(p.x,p.y,3+f*13,(3+f*13)*.30,0,0,Math.PI*2);c.strokeStyle='rgba(220,250,255,'+(1-f)*.38+')';c.lineWidth=1.1;c.stroke();}
+  if((w.x+w.y)%(low?4:2)===0){c.beginPath();c.ellipse(p.x,p.y,3+f*13,(3+f*13)*.30,0,0,Math.PI*2);c.strokeStyle='rgba(220,250,255,'+(1-f)*.38+')';c.lineWidth=1.1;c.stroke();}
   if(w.electric){
-   const flick=reduced?0:Math.sin(time*13+w.x+w.y)*4;c.beginPath();c.moveTo(p.x-15,p.y+5);c.lineTo(p.x-5,p.y-4+flick);c.lineTo(p.x+2,p.y+4);c.lineTo(p.x+15,p.y-7);c.strokeStyle='#fffce0';c.shadowColor='#ffd018';c.shadowBlur=electrified.length>48?0:9;c.lineWidth=2.7;c.stroke();c.shadowBlur=0;
+   const flick=reduced?0:Math.sin(time*13+w.x+w.y)*4;c.beginPath();c.moveTo(p.x-15,p.y+5);c.lineTo(p.x-5,p.y-4+flick);c.lineTo(p.x+2,p.y+4);c.lineTo(p.x+15,p.y-7);c.strokeStyle='#fffce0';c.shadowColor='#ffd018';c.shadowBlur=low||electrified.length>48?0:9;c.lineWidth=2.7;c.stroke();c.shadowBlur=0;
   }
  }
  c.restore();

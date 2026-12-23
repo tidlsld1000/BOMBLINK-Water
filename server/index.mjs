@@ -1,7 +1,7 @@
 import http from 'node:http';
 import os from 'node:os';
 import { timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from '../vendor/ws/wrapper.mjs';
@@ -42,21 +42,26 @@ export function createServer(){
    const relative=decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname);
    const file=path.resolve(root,'.'+relative);
    if(!file.startsWith(root)||!mime[path.extname(file)]){res.writeHead(404).end();return;}
-   const body=await readFile(file);
-   const headers={'content-type':mime[path.extname(file)],'x-content-type-options':'nosniff','cache-control':'no-cache','content-length':body.length};
+   const info=await stat(file),ext=path.extname(file);
+   if(!info.isFile()){res.writeHead(404).end();return;}
+   const etag='"'+info.size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'"';
+   const cache=/\.(webp|png|svg|mp3)$/.test(file)?'public, max-age=86400':'no-cache';
+   const headers={'content-type':mime[ext],'x-content-type-options':'nosniff','cache-control':cache,'etag':etag,'content-length':info.size};
+   if(!req.headers.range&&req.headers['if-none-match']===etag){delete headers['content-length'];res.writeHead(304,headers).end();return;}
+   const body=req.method==='HEAD'?null:await readFile(file);
    if(path.extname(file)==='.mp3'){
     headers['accept-ranges']='bytes';
     if(req.headers.range){
      const match=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
-     let start=0,end=body.length-1;
+     let start=0,end=info.size-1;
      if(match&&(match[1]||match[2])){
       if(match[1]){start=Number(match[1]);if(match[2])end=Math.min(end,Number(match[2]));}
-      else start=Math.max(0,body.length-Number(match[2]));
-     }else start=body.length;
-     if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||start>=body.length){
-      res.writeHead(416,{'content-range':'bytes */'+body.length,'accept-ranges':'bytes'}).end();return;
+      else start=Math.max(0,info.size-Number(match[2]));
+     }else start=info.size;
+     if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||start>=info.size){
+      res.writeHead(416,{'content-range':'bytes */'+info.size,'accept-ranges':'bytes'}).end();return;
      }
-     headers['content-range']='bytes '+start+'-'+end+'/'+body.length;
+     headers['content-range']='bytes '+start+'-'+end+'/'+info.size;
      headers['content-length']=end-start+1;
      res.writeHead(206,headers).end(req.method==='HEAD'?undefined:body.subarray(start,end+1));return;
     }
@@ -119,7 +124,7 @@ export function createServer(){
  const tick=setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,Math.max(.001,(now-previousTick)/1000));previousTick=now;
   rooms.tick(dt);
-  for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room);
+  for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
  },50);
  const heartbeat=setInterval(()=>{for(const ws of wss.clients)ws.heartbeat?.();},15000);
  tick.unref();heartbeat.unref();
