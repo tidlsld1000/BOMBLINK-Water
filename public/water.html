@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101a30">
 <title>BOMBLINK · 물폭탄 게임</title>
-<link rel="stylesheet" href="zodiac.css?v=066">
+<link rel="stylesheet" href="zodiac.css?v=068">
 </head>
 <body class="water-game">
 <header class="water-toolbar">
@@ -31,13 +31,16 @@
   </div>
   <span id="sizeStatus" class="sr-only">현재 1 vs 1</span>
  </section>
- <div class="toolbar-actions"><button id="rosterToggle" aria-controls="rosterPanel" aria-expanded="false">수호자</button><button id="sound" aria-pressed="true">♪ 사운드 끄기</button><button id="helpOpen" aria-haspopup="dialog">도움말</button></div>
+ <div class="toolbar-actions"><button id="rosterToggle" aria-controls="rosterPanel" aria-expanded="false">수호자</button><button id="sound" aria-pressed="true">♪ 사운드 끄기</button><details class="audio-settings"><summary>볼륨 설정</summary>
+ <label>배경음악 <input id="musicVolume" type="range" min="0" max="100" step="1"><output id="musicLevel"></output></label>
+ <label>효과음 <input id="effectsVolume" type="range" min="0" max="100" step="1"><output id="effectsLevel"></output></label>
+ </details><button id="helpOpen" aria-haspopup="dialog">도움말</button></div>
 </header>
 <main class="water-screen">
 <section class="arena" aria-label="물폭탄 경기장">
  <div class="arena-head">
   <span class="blue-hud">● 블루 팀 체력 합계 <b id="blueTotal">700</b></span>
-  <span class="match-clock"><b id="timer">01:30</b> <small id="status">대기 중</small></span>
+  <span class="match-clock"><b id="timer">01:56</b> <small id="status">대기 중</small></span>
   <span class="green-hud">● 그린 팀 체력 합계 <b id="greenTotal">700</b> <small class="hud-snow">적설 <b id="hudSnow">0%</b></small></span>
  </div>
  <div class="scene">
@@ -85,11 +88,11 @@
  <p>방향키로 이동하고 아군 진영에 보급된 물풍선을 받으세요. 블루 팀은 오른쪽, 그린 팀은 왼쪽 상대 진영으로 던집니다.</p>
  <p>스페이스바를 누르면 거리 바늘과 경기장의 역삼각형 착탄 표시가 함께 움직입니다. 원하는 거리에 바늘이 왔을 때 떼면 즉시 던집니다. 터치 화면에서는 ‘누르고 떼기’ 버튼을 사용하세요.</p>
  <p>양쪽 성의 물 대포는 20초마다 상대 진영의 빨간 6×6 범위에 발사합니다. 대포알이 도착하면 범위 안 상대에게 150 피해를 줍니다.</p>
- <p>물은 기본 가로 2×세로 3칸에 15초 남습니다. 빙하 경기장에서는 몬스터가 15초마다 얼음판을 깨고 올라와 양 팀에 보급품을 떨어뜨리고 현재 팀별 남은 체력을 표시합니다. 산타도 10초마다 양 팀에 보급품을 떨어뜨립니다. 번개만 주워도 발사할 수 있으며, 물풍선을 함께 들고 있으면 둘을 함께 발사합니다. 착탄 지점과 연결된 물에 5초간 전기가 흐르고, 위의 수호자는 초당 30 피해를 받습니다.</p>
+ <p>물은 기본 가로 2×세로 3칸에 15초 남습니다. 빙하 경기장에서는 몬스터가 15초마다 얼음판을 깨고 올라와 각 팀에 아이템 3개씩을 떨어뜨리고 현재 팀별 남은 체력을 표시합니다. 산타도 10초마다 양 팀에 보급품을 떨어뜨립니다. 번개만 주워도 발사할 수 있으며, 물풍선을 함께 들고 있으면 둘을 함께 발사합니다. 착탄 지점과 연결된 물에 5초간 전기가 흐르고, 위의 수호자는 초당 30 피해를 받습니다.</p>
  <p>신발은 15초간 속도 +30%, 물약은 20초간 범위를 4×5부터 최대 7×8까지 늘립니다. 물폭탄은 10초간 물풍선 하나로 세 번 던집니다.</p>
  <p>대포는 상대 전원에게 150 피해를 줍니다. 파란 캡슐은 10초간 방향 반전 또는 속도 -40%를 적용합니다. 빨간 캡슐은 신발, 물약, 물폭탄 중 서로 다른 두 효과를 적용합니다.</p>
- <p>양쪽 성은 팀 인원에 비례해 물풍선을 더 자주 보급합니다. 중앙 빙하벽은 90초에 걸쳐 녹으며 경기 중에는 건널 수 없습니다. 자기 팀 물풍선을 주워 던지세요. 경기는 90초이며 눈이 산기슭까지 쌓이면 남은 체력으로 승패를 판정합니다. 내 체력은 경기장 하단에 표시되며 300 이하에서는 경고가 표시됩니다. P 키로 일시 정지합니다.</p>
+ <p>양쪽 성은 팀 인원에 비례해 물풍선을 더 자주 보급합니다. 중앙 빙하벽은 116초에 걸쳐 녹으며 경기 중에는 건널 수 없습니다. 자기 팀 물풍선을 주워 던지세요. 경기는 116초이며 눈이 산기슭까지 쌓이면 남은 체력으로 승패를 판정합니다. 내 체력은 경기장 하단에 표시되며 300 이하에서는 경고가 표시됩니다. P 키로 일시 정지합니다.</p>
 </dialog>
-<script type="module" src="zodiac-game.mjs?v=066"></script>
+<script type="module" src="zodiac-game.mjs?v=068"></script>
 </body></html>
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ZodiacGame,MAX_HP} from '../public/zodiac-engine.mjs';
+import {ZodiacGame,MAX_HP,DURATION} from '../public/zodiac-engine.mjs';
 import {rankResults} from '../public/match-results.mjs';
 import {Rooms} from '../server/rooms.mjs';
 test('damage credits actual enemy HP removed and excludes environment and allies',()=>{
@@ -28,7 +28,7 @@ test('online room returns to lobby after connected members close results',()=>{
  rooms.join(socket(),{code:room.code,name:'B'});
  for(const m of room.members)rooms.ready(room,m,true);
  rooms.start(room,room.members[0],false);
- room.game.elapsed=90;rooms.tick(.05);assert.equal(room.phase,'ended');
+ room.game.elapsed=DURATION;rooms.tick(.05);assert.equal(room.phase,'ended');
  rooms.resultsClosed(room,room.members[0]);assert.equal(room.phase,'ended');
  rooms.resultsClosed(room,room.members[1]);assert.equal(room.phase,'lobby');
  assert.equal(room.game,null);assert.ok(room.members.every(m=>!m.ready));

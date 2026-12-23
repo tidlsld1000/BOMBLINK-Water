@@ -27,7 +27,10 @@ export function createMultiplayer(game,{onMapChange=()=>{}}={}){
  <button type="button" data-team="0">블루팀</button><button type="button" data-team="1">그린팀</button>
  </div><p>빈자리가 있는 팀으로 이동할 수 있습니다. 팀을 바꾸면 준비가 취소됩니다.</p></section>
  <div id="netMembers"></div><p id="netResult"></p>
- <label id="netBotLabel"><input type="checkbox" id="netBots"> 빈자리를 AI로 채우기</label>
+ <section id="netBotLabel"><h3>팀별 AI 참가</h3>
+ <div class="net-actions"><button type="button" data-ai="0" data-delta="-1">블루 −</button><button type="button" data-ai="0" data-delta="1">블루 +</button>
+ <button type="button" data-ai="1" data-delta="-1">그린 −</button><button type="button" data-ai="1" data-delta="1">그린 +</button></div>
+ <label><input type="checkbox" id="netBots"> 시작할 때 남은 자리도 AI로 채우기</label></section>
  <div class="net-actions"><button id="netReady" class="primary">준비</button><button id="netStart">경기 시작</button><button id="netLeave">방 나가기</button></div>
  </div><p id="netError" role="alert"></p></div>`;
  document.body.append(panel);
@@ -84,13 +87,13 @@ export function createMultiplayer(game,{onMapChange=()=>{}}={}){
   $('netChoiceSection').hidden=!!lobby&&lobby.phase!=='lobby';
   const me=lobby?.members.find(m=>m.id===myId);
   picker.setSelected(me?.character??entryCharacter);
-  picker.setUnavailable(lobby?lobby.members.filter(m=>m.id!==myId).map(m=>m.character):[]);
+  picker.setUnavailable(lobby?[...lobby.members.filter(m=>m.id!==myId),...(lobby.ai??[])].map(m=>m.character):[]);
   picker.setEnabled(!lobby||lobby.phase==='lobby'&&socket?.readyState===WebSocket.OPEN);
   if(!lobby)return;
   const host=lobby.host===myId;
   $('netTeamPicker').hidden=lobby.phase!=='lobby';
   for(const button of teamButtons){
-   const team=Number(button.dataset.team),count=lobby.members.filter(m=>m.team===team).length;
+   const team=Number(button.dataset.team),count=lobby.members.filter(m=>m.team===team).length+(lobby.ai??[]).filter(m=>m.team===team).length;
    const selected=me?.team===team;
    button.textContent=(team?'그린팀':'블루팀')+' '+count+'/'+lobby.size+(selected?' · 내 팀':count>=lobby.size?' · 정원 초과':'');
    button.setAttribute('aria-pressed',String(selected));
@@ -104,6 +107,9 @@ export function createMultiplayer(game,{onMapChange=()=>{}}={}){
    const title=document.createElement('b');title.textContent=team?'그린 팀':'블루 팀';group.append(title);
    for(const m of lobby.members.filter(m=>m.team===team)){
     const row=document.createElement('div');row.textContent=m.name+' · '+(GUARDIANS[m.character]?.[0]??'캐릭터 미선택')+(m.id===myId?' (나)':'')+(m.id===lobby.host?' · 방장':'')+' · '+(!m.online?'연결 끊김':m.ready?'준비 완료':'대기');group.append(row);
+   }
+   for(const bot of (lobby.ai??[]).filter(b=>b.team===team)){
+    const row=document.createElement('div');row.textContent=bot.name+' · '+GUARDIANS[bot.character][0]+' · 준비 완료';group.append(row);
    }
    members.append(group);
   }
@@ -166,6 +172,11 @@ export function createMultiplayer(game,{onMapChange=()=>{}}={}){
  }
  for(const button of teamButtons)button.onclick=()=>{
   if(!send({type:'team',team:Number(button.dataset.team)}))error('서버에 연결되지 않았습니다.');else error('');
+ };
+ for(const button of panel.querySelectorAll('[data-ai]'))button.onclick=()=>{
+  if(!lobby)return;
+  const team=Number(button.dataset.ai),count=(lobby.ai??[]).filter(b=>b.team===team).length+Number(button.dataset.delta);
+  if(count>=0)send({type:'ai',team,count});
  };
  $('netCreate').onclick=()=>enter('create');$('netJoin').onclick=()=>enter('join');
  $('netReady').onclick=()=>send({type:'ready',value:!lobby?.members.find(m=>m.id===myId)?.ready});

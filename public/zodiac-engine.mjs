@@ -1,7 +1,7 @@
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
 export { GUARDIANS };
 // Local water arena simulation.
-export const WIDTH=24, HEIGHT=16, DURATION=90, MAX_HP=700, WATER_LIFE=15, ELECTRIC_LIFE=5, ELECTRIC_DPS=30;
+export const WIDTH=24, HEIGHT=16, DURATION=116, MAX_HP=700, WATER_LIFE=15, ELECTRIC_LIFE=5, ELECTRIC_DPS=30;
 export const SUPPLY_INTERVAL=4/1.5, THROW_COOLDOWN=1.25/1.5, MAX_SUPPLIES=8;
 // Interpolate between reserved grid positions at a constant speed for rendering.
 export function visualPosition(p,time){
@@ -162,12 +162,17 @@ export class ZodiacGame {
   const direction=this.random()<.5?1:-1;
   this.flight={start:this.elapsed,direction,y0:this.random(),y1:this.random(),z0:this.random(),z1:this.random(),dropped:false};
  }
- dropItems(origin=this.flight?flightPoint(this.flight,.5):{x:11.5,y:9,z:1.2}){
+ dropItems(origin=this.flight?flightPoint(this.flight,.5):{x:11.5,y:9,z:1.2},count=1){
   for(const team of [0,1]){
    const spots=[];
    for(let y=1;y<HEIGHT-1;y++)for(let x=team?13:2;x<=(team?21:10);x++)
     if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.items.some(i=>i.x===x&&i.y===y))spots.push({x,y});
-   if(spots.length){const spot=pick(spots,this.random);this.items.push({...spot,team,type:pick(ITEM_TYPES,this.random),at:this.elapsed,from:origin});}
+   // Place distinct items within each team territory.
+   for(let n=0;n<count&&spots.length;n++){
+    const index=Math.min(spots.length-1,Math.floor(this.random()*spots.length));
+    const [spot]=spots.splice(index,1);
+    this.items.push({...spot,team,type:pick(ITEM_TYPES,this.random),at:this.elapsed,from:origin});
+   }
   }
  }
  move(id,dir){
@@ -313,7 +318,7 @@ export class ZodiacGame {
     }
     if(this.monster){
      const progress=this.elapsed-this.monster.start;
-     if(progress+1e-8>=2&&!this.monster.dropped){this.dropItems({x:11.5,y:this.monster.row??this.monsterRow,z:1.2});this.monster.dropped=true;}
+     if(progress+1e-8>=2&&!this.monster.dropped){this.dropItems({x:11.5,y:this.monster.row??this.monsterRow,z:1.2},3);this.monster.dropped=true;}
      if(progress+1e-8>=MONSTER_DURATION)this.monster=null;
     }
    }

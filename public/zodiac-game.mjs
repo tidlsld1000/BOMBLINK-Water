@@ -19,7 +19,7 @@ import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044
 import {drawCastle3D} from './castle.mjs?v=052';
 import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=058';
 import {drawGardenBlock,drawGardenTree} from './garden-arena.mjs';
-import {createWinterMusic} from './winter-groove.mjs';
+import {createGameAudio} from './game-audio.mjs';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const online=createMultiplayer(game,{onMapChange:()=>{c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
@@ -41,10 +41,10 @@ const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width
 let referenceSnowStep=-1,previousHealth=null;
 const winterCastles=['castle-winter-blue.png','castle-winter-green.png'].map(src=>{const image=new Image();image.src=src;return image;});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const keys=new Set(),touch=new Set(),music=createWinterMusic();
+const keys=new Set(),touch=new Set(),music=createGameAudio();
 const sizeButtons=[...document.querySelectorAll('[data-team-size]')];
-const resultsUI=createResultsUI({isSoundEnabled:()=>sound,onClose:()=>{if(online)online.closeResults();reset();}});
-let sound=true,last=0,anim=0,previousState='',uiClock=0,charging=null,lastShockSpeech=-10;
+const resultsUI=createResultsUI({isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,onClose:()=>{if(online)online.closeResults();reset();}});
+let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,charging=null,lastShockSpeech=-10;
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
 function ellipse(ctx,x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
@@ -533,7 +533,7 @@ const characterPicker=createCharacterPicker($('localCharacters'),character=>{
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
 $('characterClose').onclick=()=>$('characterDialog').close();
 function reset(){lastShockSpeech=-10;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();keys.clear();touch.clear();updateUI();}
-function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.start();else if(game.state==='paused')game.pause();music.sync(game.state,sound);updateUI();}
+function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.start();else if(game.state==='paused')game.pause();music.sync(game.state,game.elapsed,game.events);updateUI();}
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;
  cancelCharge();keys.clear();touch.clear();
@@ -546,9 +546,16 @@ for(const button of sizeButtons)button.addEventListener('click',()=>{
 $('field').addEventListener('animationend',e=>{if(e.animationName==='low-hp-shake')$('arenaField').classList.toggle('hp-shake',false);});
 $('start').onclick=start;$('reset').onclick=reset;$('pause').onclick=()=>{cancelCharge();game.pause();keys.clear();touch.clear();updateUI();};
 $('sound').onclick=()=>{
- sound=!sound;if(sound)music.unlock();else globalThis.speechSynthesis?.cancel();music.sync(game.state,sound);
+ sound=!sound;music.setEnabled(sound);if(sound)music.unlock();else globalThis.speechSynthesis?.cancel();music.sync(game.state,game.elapsed,game.events);
  $('sound').textContent=sound?'♪ 사운드 끄기':'♪ 사운드 켜기';$('sound').setAttribute('aria-pressed',String(sound));
 };
+function updateVolumes(){
+ const m=Number($('musicVolume').value),e=Number($('effectsVolume').value);
+ music.setVolumes(m/100,e/100);$('musicLevel').textContent=m+'%';$('effectsLevel').textContent=e+'%';
+}
+$('musicVolume').value=Math.round(music.musicVolume*100);$('effectsVolume').value=Math.round(music.effectsVolume*100);
+$('musicVolume').addEventListener('input',updateVolumes);$('effectsVolume').addEventListener('input',updateVolumes);updateVolumes();
+$('sound').textContent=sound?'♪ 사운드 끄기':'♪ 사운드 켜기';$('sound').setAttribute('aria-pressed',String(sound));
 const dirs={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3};
 function beginCharge(){
  if(charging||game.state!=='running')return;
@@ -599,12 +606,12 @@ window.addEventListener('resize',resizeField);
 resizeField();
 function frame(now){
  const dt=last?Math.min(.05,(now-last)/1000):0;last=now;anim+=dt;
- music.sync(game.state,sound);
+ music.sync(game.state,game.elapsed,game.events);
  if(game.state==='running'){
   const dir=[...keys].filter(k=>k in dirs).map(k=>dirs[k]).at(-1)??[...touch].at(-1);
   if(online)online.input(dir);else game.step(dt,{dir});
   lastShockSpeech=speakShock({synth:globalThis.speechSynthesis,Utterance:globalThis.SpeechSynthesisUtterance,
-   enabled:sound,now:game.elapsed,last:lastShockSpeech,
+   enabled:sound&&music.effectsVolume>0,volume:music.effectsVolume,now:game.elapsed,last:lastShockSpeech,
    active:game.players.some(p=>p.hp>0&&game.water.get(key(p.x,p.y))?.electric)});
   if(!online&&game.players[game.selected].hp<=0){const next=game.players.find(p=>p.team===0&&p.hp>0);if(next){cancelCharge();game.select(next.id);}}
  }
@@ -614,6 +621,6 @@ function frame(now){
  render(dt);
  if(game.map!=='glacier')scenery();uiClock+=dt;if(uiClock>=.12){updateUI();uiClock=0;}requestAnimationFrame(frame);
 }
-document.addEventListener?.('visibilitychange',()=>music.sync(game.state,sound));
+document.addEventListener?.('visibilitychange',()=>music.sync(game.state,game.elapsed,game.events));
 updateUI();requestAnimationFrame(frame);
 

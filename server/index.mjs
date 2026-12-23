@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from '../vendor/ws/wrapper.mjs';
 import { Rooms } from './rooms.mjs';
 const root=fileURLToPath(new URL('../public/',import.meta.url));
-const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon'};
+const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.mp3':'audio/mpeg'};
 export function createServer(){
  const rooms=new Rooms();
  let requestDesktopStop=()=>{};
@@ -77,6 +77,7 @@ export function createServer(){
     if(!room||!member||member.ws!==ws)throw Error('먼저 방에 참가하세요.');
     if(msg.type==='team')rooms.chooseTeam(room,member,msg.team);
     else if(msg.type==='character')rooms.chooseCharacter(room,member,msg.character);
+    else if(msg.type==='ai')rooms.setAI(room,member,msg.team,msg.count);
     else if(msg.type==='ready')rooms.ready(room,member,msg.value);
     else if(msg.type==='start')rooms.start(room,member,msg.fillBots===true);
     else if(msg.type==='resultsClosed')rooms.resultsClosed(room,member);

@@ -1,5 +1,5 @@
 import {rankResults} from './match-results.mjs';
-export function createResultsUI({onClose,isSoundEnabled}){
+export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1}){
  const dialog=document.createElement('dialog');dialog.className='match-results';dialog.setAttribute('aria-labelledby','resultsTitle');
  dialog.innerHTML='<canvas class="results-fireworks" aria-hidden="true"></canvas><div class="results-content"><p class="results-kicker">BOMBLINK · 경기 결과</p><h1 id="resultsTitle"></h1><p class="results-reason"></p><div class="results-mvp"></div><div class="results-table-wrap"><table><thead><tr><th>순위</th><th>플레이어</th><th>팀</th><th>데미지</th></tr></thead><tbody></tbody></table></div><button type="button" class="primary results-close">닫고 대기실로</button></div>';
  document.body.append(dialog);
@@ -14,7 +14,7 @@ export function createResultsUI({onClose,isSoundEnabled}){
   [523.25,659.25,783.99,1046.5].forEach((freq,i)=>{
    const osc=audio.createOscillator(),gain=audio.createGain(),at=t+i*.14;
    osc.type='triangle';osc.frequency.value=freq;gain.gain.setValueAtTime(0,at);
-   gain.gain.linearRampToValueAtTime(.12,at+.02);gain.gain.exponentialRampToValueAtTime(.001,at+.38);
+   gain.gain.linearRampToValueAtTime(Math.max(.0002,.12*effectsVolume()),at+.02);gain.gain.exponentialRampToValueAtTime(.001,at+.38);
    osc.connect(gain);gain.connect(audio.destination);osc.start(at);osc.stop(at+.4);
   });
  }

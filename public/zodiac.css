@@ -179,3 +179,10 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
 .net-team-options button[data-team="1"]{background:#20543e;border-color:#5eaa83}
 .net-team-options button[aria-pressed="true"]{outline:2px solid #f9d77b;outline-offset:1px;opacity:1}
 .net-team-picker p{font-size:.8rem;color:#b6c9e0;margin:8px 0 0}
+
+.audio-settings{position:relative;color:inherit}
+.audio-settings summary{cursor:pointer;padding:.45rem .7rem;border:1px solid #6387a2;border-radius:8px;list-style:none}
+.audio-settings[open]{z-index:25}
+.audio-settings[open] label{display:flex;align-items:center;gap:.45rem;background:#17364d;color:#fff;padding:.5rem;border-radius:6px}
+.audio-settings input{width:100px;accent-color:#67d9f5}
+.audio-settings output{min-width:3em}
