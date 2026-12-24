@@ -37,8 +37,9 @@ function triangle(c,im,s,d){
 // Enhance the supplied transparent artwork once, keeping the alpha channel.
 const clarityCache=new WeakMap();
 export function clearSupplierFrame(im,generate=true){
- if(!im||!canCanvas()||!(im.naturalWidth||im.width)||im.complete===false)return im;
+ if(!im)return im;
  if(clarityCache.has(im))return clarityCache.get(im);
+ if(!canCanvas()||!(im.naturalWidth||im.width)||im.complete===false)return im;
  if(!generate)return im;
  const canvas=makeCanvas(im.naturalWidth||im.width,im.naturalHeight||im.height);
  const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0);

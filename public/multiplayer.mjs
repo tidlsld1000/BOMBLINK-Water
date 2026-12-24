@@ -1,9 +1,8 @@
-import {createLocalMotion} from './local-motion.mjs?v=088';
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
 import {unpackWater} from './snapshot-water.mjs?v=071';
-import {createSnapshotPlayback} from './network-playback.mjs?v=088';
+import {createSnapshotPlayback} from './network-playback.mjs?v=090';
 import {createCharacterPicker} from './character-picker.mjs';
-import {APP_VERSION} from './version.mjs?v=088';
+import {APP_VERSION} from './version.mjs?v=090';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale } from './connection-health.mjs';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
@@ -73,24 +72,20 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  $('netLan').onchange=refreshInvite;
  let saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false;
  let attempts=0,lastPong=0,entryCharacter=1;
- const playback=createSnapshotPlayback(),localMotion=createLocalMotion();
- let rtt=0;
+ const playback=createSnapshotPlayback();
  const resultsAck=createResultsAcknowledgment();
  let applied=null;
- function clearPlayback(){playback.clear();localMotion.clear();lastDir=undefined;game.localAuthoritative=null;applied=null;game.renderPositions=null;game.renderSnapshotTime=null;}
+ function clearPlayback(){playback.clear();lastDir=undefined;game.localAuthoritative=null;applied=null;game.renderPositions=null;game.renderSnapshotTime=null;}
  function applyState(state){
   const oldMap=game.map;Object.assign(game,state);game.water=unpackWater(state.water,state.waterFormat);game.selected=myId??0;
   if(oldMap!==game.map)onMapChange();
   applied=state;
  }
  function advance(now){
-  const sample=playback.sample(now);if(!sample)return;
+  const sample=playback.sample(now,myId);if(!sample)return;
   if(applied!==sample.state)applyState(sample.state);
   game.elapsed=sample.time;game.renderPositions=sample.positions;game.renderSnapshotTime=sample.state.elapsed;
   game.localAuthoritative=sample.latestState.players.find(p=>p.id===myId)??null;
-  // Local input reacts immediately; remote actors keep their shared buffer.
-  const local=localMotion.sample(sample.latestState,myId,now,sample.latestArrival,rtt);
-  if(local&&game.localAuthoritative?.hp>0&&game.players.find(p=>p.id===myId)?.hp>0)game.renderPositions.set(myId,local);
  }
  const picker=createCharacterPicker($('netCharacters'),character=>{
   if(!lobby){entryCharacter=character;picker.setSelected(character);return;}
@@ -183,12 +178,12 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
     if(Number.isSafeInteger(msg.id)&&msg.id<=now){
      lastPong=now;attempts=0;
      const latency=Math.max(0,Math.round(now-msg.id));
-     rtt=rtt?(.8*rtt+.2*latency):latency;
      $('netLatency').textContent='왕복 지연 '+latency+' ms';
      badge.textContent=latency+' ms';
     }
    }else if(msg.type==='welcome'){myId=msg.id;code=msg.code;saved={code,token:msg.token};save(saved);resuming=false;error('');}
    else if(msg.type==='lobby'){error('');lobby=msg;onLobbyMap(msg.map);resultsAck.onLobby(msg.phase);const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();}
+   else if(msg.type==='motion'){if(game.state==='running'&&!resultsAck.closed)playback.pushLocalMotion(msg,myId);}
    else if(msg.type==='state'){
     const state=msg.state,previousState=game.state;
     // Resuming a socket can replay a finished match. A player who has already
@@ -261,7 +256,8 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
   if(previous&&previous.readyState<2)previous.close();
   connect();
  };
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&socket?.readyState===WebSocket.OPEN){lastPong=performance.now();ping();}});
+ let hiddenAt=null;
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=performance.now();return;}const now=performance.now();if(hiddenAt!==null&&now-hiddenAt>1000)playback.resume(now);hiddenAt=null;if(socket?.readyState===WebSocket.OPEN){lastPong=now;ping();}});
  window.addEventListener('beforeunload',()=>{stopped=true;clearTimeout(retry);clearInterval(heartbeat);socket?.close();});
  connect();
  return {
@@ -274,7 +270,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    display();panel.hidden=false;exit.hidden=true;badge.hidden=true;
    if(!sent)status('재연결 후 대기실로 돌아갑니다.');
   },
-  input(dir){const now=performance.now();if(!this.active||game.state!=='running')return;localMotion.input(dir,now);if(now-lastSend>=50||dir!==lastDir){if(send({type:'input',dir:dir??null})){lastSend=now;lastDir=dir;}}},
+  input(dir){const now=performance.now();if(!this.active||game.state!=='running')return;if(now-lastSend>=50||dir!==lastDir){if(send({type:'input',dir:dir??null})){lastSend=now;lastDir=dir;}}},
   throw(power){if(this.active)send({type:'throw',power});},
  };
 }

@@ -1,4 +1,4 @@
-import { CASTLE_FLIGHT, CASTLE_SIZE, WIDTH, HEIGHT } from './zodiac-engine.mjs?v=088';
+import { CASTLE_FLIGHT, CASTLE_SIZE, WIDTH, HEIGHT } from './zodiac-engine.mjs?v=090';
 
 // Canvas artwork for the two arcade water fountains.
 export function drawWaterCannon(c,x,y,s,team){

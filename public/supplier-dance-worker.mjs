@@ -1,5 +1,5 @@
 // Precompute the original artwork's deformation in an isolated raster worker.
-import {clearSupplierFrame,danceFrame} from './supplier-dance.mjs?v=088';
+import {clearSupplierFrame,danceFrame} from './supplier-dance.mjs?v=090';
 self.onmessage=async({data:{urls,order}})=>{
  try{
   const sources=await Promise.all(urls.map(async url=>{

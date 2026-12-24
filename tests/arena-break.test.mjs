@@ -74,7 +74,8 @@ test('beach companions breach from the water beside the divider; candy pierces t
    const pose=f=>supplierEntryPose(map,{phase:'enter',f},q,i);
    assert.ok(pose(0).dy>SUPPLIER_SPRITE_HEIGHT);
    assert.ok(pose(.5).dy<pose(0).dy);
-   assert.ok(Math.abs(pose(1).dy)<1e-8);
+   if(map==='beach')assert.ok(pose(1).dy*q.scale<=-69);
+   else assert.ok(Math.abs(pose(1).dy)<1e-8);
    assert.equal(centerTiming(map).entry,.8);
   }
  }

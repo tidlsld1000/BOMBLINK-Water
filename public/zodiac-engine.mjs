@@ -1,4 +1,4 @@
-import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=088';
+import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=090';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
 import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=079';
 import {CANDY_FOREST_ORIGIN,itemHasLanded} from './candy-supply.mjs?v=079';
@@ -232,6 +232,11 @@ export class ZodiacGame {
   // Carry the frame remainder so held movement has the same speed at different refresh rates.
   p.x=x;p.y=y;p.moveCd=Math.max(0,duration+carry);p.moveCarry=0;
   p.motion={x0:origin.x,y0:origin.y,x1:x,y1:y,at,duration};
+  // The last confirmed turns survive skipped or delayed network snapshots.
+  // Compact [start ms, duration ms, destination cell, direction] records.
+  const trail=p.motionTrail??(p.motionTrail=[]);
+  trail.push([Math.round(at*1000),Math.round(duration*1000),y*WIDTH+x,dir]);
+  if(trail.length>16)trail.shift();
   this.collect(p);return true;
  }
  spawnLightning(){

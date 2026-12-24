@@ -1,3 +1,4 @@
+import {packMotionTrail} from '../public/motion-trail.mjs';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { ZodiacGame, ARENA_MAPS } from '../public/zodiac-engine.mjs';
 import { validCharacter, DEFAULT_CHARACTERS, assignCharacters } from '../public/characters.mjs';
@@ -49,7 +50,7 @@ export class Rooms {
   if(!m||(!m.ws&&(!m.disconnected||Date.now()-m.disconnected>30000)))throw Error('재접속 시간이 지났습니다.');
   // A valid resume token can replace a half-open connection.
   const previous=m.ws;
-  m.ws=ws;m.disconnected=0;m.dir=null;m.lastInput=0;
+  m.ws=ws;m.disconnected=0;m.dir=null;m.lastInput=0;m.lastMotionSent=null;
   if(previous&&previous!==ws&&previous.readyState===1)previous.close(4001,'Connection replaced');
   this.welcome(room,m);if(room.game)this.snapshot(room);return room;
  }
@@ -151,7 +152,7 @@ export class Rooms {
   room.resultsSeen=new Set();
   room.bots=room.game.players.filter(p=>p.active&&!ids.has(p.id)).map(p=>p.id);
   room.phase='playing';room.game.startCountdown();
-  for(const x of room.members){x.dir=null;x.lastInput=0;}
+  for(const x of room.members){x.dir=null;x.lastInput=0;x.lastMotionSent=null;}
   this.broadcastLobby(room);this.snapshot(room);
  }
  input(room,m,msg){
@@ -162,7 +163,13 @@ export class Rooms {
  snapshot(room,{periodic=false}={}){
   const g=room.game;if(!g)return;
   const {elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
-  const payload=JSON.stringify({type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
+  // Only transmit recent movement records; stationary actors cost no
+  // additional history bytes. Full snapshots remain independently decodable.
+  const wirePlayers=players.map(({motionTrail,...p})=>{
+   const recent=packMotionTrail(motionTrail,elapsed);
+   return recent?{...p,motionTrail:recent}:p;
+  });
+  const payload=JSON.stringify({type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
   for(const m of room.members){const ws=m.ws;if(ws?.readyState===1&&(!periodic||ws.bufferedAmount<32768))ws.send(payload);}
@@ -175,6 +182,16 @@ export class Rooms {
    if(room.phase==='playing'){
     const inputs={};for(const m of room.members)inputs[m.id]={dir:now-m.lastInput<300?m.dir:null};
     room.game.step(dt,{multiplayer:true,players:inputs,bots:room.bots});
+    // A small private acknowledgement lets the local actor begin its real
+    // accepted stride without waiting for the next full 20 Hz world packet.
+    if(room.game.state==='running')for(const m of room.members){
+     const p=room.game.players[m.id],ws=m.ws;
+     if(p?.motion&&p.hp>0&&p.motion.at!==m.lastMotionSent&&ws?.readyState===1&&ws.bufferedAmount<32768){
+      m.lastMotionSent=p.motion.at;
+      const {id,character,active,hp,x,y,dir,motion}=p;
+      ws.send(JSON.stringify({type:'motion',map:room.game.map,elapsed:room.game.elapsed,player:{id,character,active,hp,x,y,dir,motion}}));
+     }
+    }
     if(room.game.state==='ended'){room.phase='ended';this.snapshot(room);this.broadcastLobby(room);}
    }
   }

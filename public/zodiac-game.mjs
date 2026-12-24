@@ -1,13 +1,13 @@
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
-import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=088';
+import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=090';
 import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=088';
 import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=070';
 import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=070';
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=070';
 import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=088';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=088';
+import {createMultiplayer} from './multiplayer.mjs?v=090';
 import {createResultsUI} from './results-ui.mjs?v=072';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -17,7 +17,7 @@ import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,refe
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=088';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=090';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
 import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=070';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
@@ -484,14 +484,14 @@ function renderReference(dt){
    const combatRects=[];
    for(const w of visibleWater.values()){
     const q=referenceCorners(w.x,w.y,game.map);
-    combatRects.push({left:Math.min(...q.map(p=>p.x)),right:Math.max(...q.map(p=>p.x)),top:Math.min(...q.map(p=>p.y)),bottom:Math.max(...q.map(p=>p.y))});
+    combatRects.push({kind:'water',corners:q,left:Math.min(...q.map(p=>p.x)),right:Math.max(...q.map(p=>p.x)),top:Math.min(...q.map(p=>p.y)),bottom:Math.max(...q.map(p=>p.y))});
    }
-   for(const p of actors){
+   if(game.map!=='beach')for(const p of actors){
     const pos=playerPosition(p),q=referencePoint(pos.x+.5,pos.y+.75);
     const h=(game.teamSize>=5?140:game.teamSize>=3?153:182)*q.scale*PLAYER_ART_SCALE;
     combatRects.push({left:q.x-h*.75-10,right:q.x+h*.75+10,top:q.y-h-48,bottom:q.y+14});
    }
-   for(const shot of game.shots){
+   if(game.map!=='beach')for(const shot of game.shots){
     const pos=displayedShot(shot),q=referencePoint(pos.x,pos.y),y=q.y-pos.arc*44-18*q.scale;
     combatRects.push({left:q.x-28,right:q.x+28,top:y-28,bottom:y+28});
    }

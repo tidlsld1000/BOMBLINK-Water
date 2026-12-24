@@ -1,55 +1,102 @@
-// Visual-only local response. The server still owns movement, pickups, damage,
-// collision, and all other game state. Never speculate more than one cell
-// past the newest authoritative position.
-import {BASE_MOVE_SECONDS,DIRECTIONS,visualPosition,wall} from './zodiac-engine.mjs?v=088';
+import {unpackMotionTrail} from './motion-trail.mjs?v=089';
+// Authoritative waypoint presentation, shared by local and remote actors.
+// Every transmitted move is already accepted by the server. Never extrapolate
+// a speculative tile, restart an in-flight stride, or snap to a late snapshot.
+import {BASE_MOVE_SECONDS,DIRECTIONS,WIDTH,HEIGHT,visualPosition,wall} from './zodiac-engine.mjs?v=090';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const step=(a,b,n)=>a+clamp(b-a,-n,n);
-export function predictLocalPosition(state,id,now,arrival,dir,changedAt,rtt=0){
- const p=state?.players.find(p=>p.id===id);if(!p)return null;
- const age=clamp((now-arrival)/1000,0,.3),oneWay=clamp(rtt/2000,0,.10);
- const time=state.elapsed+Math.min(.30,age+oneWay);
- const confirmed=visualPosition(p,time);
- const m=p.motion;
- const moving=p.hp>0&&!!m&&time<m.at+m.duration-1e-6;
- const face=moving?(m.x1>m.x0?1:m.x1<m.x0?3:m.y1>m.y0?2:0):p.dir;
- const result={...confirmed,moving,dir:face,predicted:false,time};
- if(p.hp<=0||!DIRECTIONS[dir]||age>.25||moving)return result;
- const inputTime=state.elapsed+(changedAt-arrival)/1000+oneWay;
- const start=Math.max(state.elapsed+Math.max(0,p.moveCd??0),m?m.at+m.duration:0,inputTime);
- if(time<start)return result;
- const actual=p.reverseUntil>start?(dir+2)%4:dir,[dx,dy]=DIRECTIONS[actual];
- const x=p.x+dx,y=p.y+dy;
- if(wall(x,y,start,state.map))return {...result,dir:actual};
- const duration=BASE_MOVE_SECONDS/(p.speedUntil>start?1.3:1)/(p.slowUntil>start?.6:1);
- const f=clamp((time-start)/duration,0,1);
- return {x:p.x+dx*f,y:p.y+dy*f,moving:f<1,dir:actual,predicted:true,time};
+const EPS=1e-6;
+export const MAX_PRESENTED_STEP=.42;
+function direction(m){return m.x1>m.x0+EPS?1:m.x1<m.x0-EPS?3:m.y1>m.y0+EPS?2:0;}
+function segments(p,elapsed){
+ const byKey=new Map();
+ for(const row of unpackMotionTrail(p.motionTrail,elapsed)){
+  if(!Array.isArray(row)||row.length!==4)continue;
+  const [ms,duration,cell,dir]=row;
+  if(!Number.isFinite(ms)||!Number.isFinite(duration)||duration<=0||!Number.isInteger(cell)||cell<0||cell>=WIDTH*HEIGHT||!DIRECTIONS[dir])continue;
+  const x1=cell%WIDTH,y1=Math.floor(cell/WIDTH),[dx,dy]=DIRECTIONS[dir];
+  byKey.set(ms,{key:ms,at:ms/1000,duration:duration/1000,x0:x1-dx,y0:y1-dy,x1,y1,dir});
+ }
+ if(p.motion){
+  const m=p.motion,key=Math.round(m.at*1000);
+  byKey.set(key,{...m,key,dir:direction(m)});
+ }
+ return [...byKey.values()].sort((a,b)=>a.key-b.key);
 }
-export function createLocalMotion(){
- let dir=null,changedAt=0,last=null,lastNow=null,identity=null;
- return {
-  clear(){dir=null;changedAt=0;last=null;lastNow=null;identity=null;},
-  input(value,now){value=Number.isInteger(value)?value:null;if(dir!==value){dir=value;changedAt=now;}},
-  sample(state,id,now,arrival,rtt){
-   const target=predictLocalPosition(state,id,now,arrival,dir,changedAt,rtt);
-   if(!target)return null;
-   const p=state.players.find(p=>p.id===id),key=state.map+':'+id+':'+p.character;
-   const dt=lastNow===null?0:clamp((now-lastNow)/1000,0,.10);lastNow=now;
-   if(!last||identity!==key||p.hp<=0||Math.hypot(target.x-last.x,target.y-last.y)>1.5){
-    identity=key;last=target;return target;
-   }
-   // Limit correction/reconciliation speed and keep axis-aligned turns.
-   // Actual movement is normal speed; only correction can run slightly faster.
-   const speed=BASE_MOVE_SECONDS/(p.speedUntil>target.time?1.3:1)/(p.slowUntil>target.time?.6:1);
-   let allowance=dt*1.45/speed,x=last.x,y=last.y;
-   // Follow the confirmed/predicted path without blending diagonally.
-   const horizontal=target.dir===1||target.dir===3;
-   for(const axis of horizontal?['y','x']:['x','y']){
-    if(axis==='x'){const nx=step(x,target.x,allowance);allowance-=Math.abs(nx-x);x=nx;}
-    else{const ny=step(y,target.y,allowance);allowance-=Math.abs(ny-y);y=ny;}
-   }
-   if(wall(Math.round(x),Math.round(y),target.time,state.map)){x=target.x;y=target.y;}
-   const moving=Math.hypot(x-last.x,y-last.y)>1e-5;
-   last={...target,x,y,moving:moving||target.moving};return last;
+function same(x,y,a,b){return Math.abs(x-a)<.002&&Math.abs(y-b)<.002;}
+// A connection can be stalled longer than the rolling server history. Only
+// then, use a legal visual correction route between known endpoints. This
+// route cannot alter server-authoritative collision/damage/player state.
+function legalRoute(from,to,map,time){
+ const sx=Math.round(from.x),sy=Math.round(from.y),tx=Math.round(to.x),ty=Math.round(to.y);
+ if(!same(from.x,from.y,sx,sy)||!same(to.x,to.y,tx,ty)||wall(tx,ty,time,map))return null;
+ const start=sy*WIDTH+sx,end=ty*WIDTH+tx,parents=new Map([[start,-1]]),queue=[start];
+ for(let i=0;i<queue.length;i++){
+  const cell=queue[i];if(cell===end)break;
+  const x=cell%WIDTH,y=Math.floor(cell/WIDTH);
+  for(let d=0;d<4;d++){
+   const [dx,dy]=DIRECTIONS[d],nx=x+dx,ny=y+dy,k=ny*WIDTH+nx;
+   if(wall(nx,ny,time,map)||parents.has(k))continue;
+   parents.set(k,cell);queue.push(k);
   }
- };
+ }
+ if(!parents.has(end))return null;
+ const result=[];
+ for(let k=end;k!==start;k=parents.get(k)){
+  const prev=parents.get(k),x0=prev%WIDTH,y0=Math.floor(prev/WIDTH),x1=k%WIDTH,y1=Math.floor(k/WIDTH);
+  result.push({x0,y0,x1,y1,duration:BASE_MOVE_SECONDS,dir:direction({x0,y0,x1,y1})});
+ }
+ result.reverse();
+ for(let i=0;i<result.length;i++)result[i].at=time-(result.length-i)*BASE_MOVE_SECONDS;
+ return result;
+}
+export function createConfirmedPath(p,elapsed,map){
+ const initial=visualPosition(p,elapsed);
+ let x=initial.x,y=initial.y,dir=p.dir,queue=[],head=0,progress=0,lastKey=-Infinity,horizon=elapsed;
+ let segmentTime=elapsed;
+ // On first connection the actor is placed once at its current authoritative
+ // position; subsequent snapshots never reset this presentation origin.
+ const initialMotion=segments(p,elapsed);
+ for(const m of initialMotion){
+  lastKey=Math.max(lastKey,m.key);
+  horizon=Math.max(horizon,m.at+m.duration);
+  if(m.at+m.duration>elapsed+EPS){
+   if(!queue.length)progress=clamp((elapsed-m.at)/m.duration,0,1);
+   queue.push(m);
+  }
+ }
+ function push(player,time){
+  horizon=Math.max(horizon,time);
+  for(const m of segments(player,time)){
+   if(m.key<=lastKey)continue;
+   lastKey=m.key;horizon=Math.max(horizon,m.at+m.duration);
+   const tail=queue.length>head?queue.at(-1):null;
+   const from=tail?{x:tail.x1,y:tail.y1}:{x,y};
+   if(!same(from.x,from.y,m.x0,m.y0)){
+    const correction=legalRoute(from,{x:m.x0,y:m.y0},map,m.at);
+    if(!correction)continue;
+    queue.push(...correction);
+   }
+   queue.push(m);
+  }
+  if(head>48){queue=queue.slice(head);head=0;}
+ }
+ function sample(targetTime,dt){
+  let remaining=Math.min(.045,Math.max(0,dt)),distanceLimit=MAX_PRESENTED_STEP,moving=false;
+  while(head<queue.length&&remaining>EPS&&distanceLimit>EPS){
+   const m=queue[head],goal=clamp((targetTime-m.at)/m.duration,0,1);
+   if(goal<=progress+EPS)break;
+   const length=Math.hypot(m.x1-m.x0,m.y1-m.y0)||1;
+   const lag=Math.max(0,targetTime-(m.at+progress*m.duration));
+   const rate=1+clamp((lag-.035)*.9,0,.24);
+   const advance=Math.min(goal-progress,remaining*rate/m.duration,distanceLimit/length);
+   if(advance<=EPS)break;
+   progress=Math.min(1,progress+advance);remaining-=advance*m.duration/rate;distanceLimit-=advance*length;
+   x=m.x0+(m.x1-m.x0)*progress;y=m.y0+(m.y1-m.y0)*progress;
+   dir=m.dir;segmentTime=m.at+progress*m.duration;moving=true;
+   if(progress>=1-EPS){x=m.x1;y=m.y1;head++;progress=0;}
+  }
+  // No queued movement means no guessed step and no animation running in place.
+  return {x,y,dir,moving,time:moving?segmentTime:Math.min(targetTime,horizon)};
+ }
+ return {push,sample,get horizon(){return horizon;}};
 }
