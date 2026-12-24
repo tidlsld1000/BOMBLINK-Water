@@ -161,7 +161,13 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
  }
 }
 
-const referenceCorners=(x,y,map)=>[referencePoint(x,y,map),referencePoint(x+1,y,map),referencePoint(x+1,y+1,map),referencePoint(x,y+1,map)];
+const cellCorners=new Map();
+export function referenceCorners(x,y,map){
+ const key=map+':'+x+','+y;
+ let q=cellCorners.get(key);
+ if(!q){q=[referencePoint(x,y,map),referencePoint(x+1,y,map),referencePoint(x+1,y+1,map),referencePoint(x,y+1,map)];cellCorners.set(key,q);}
+ return q;
+}
 function traceReferenceCell(c,q){
  c.moveTo(q[0].x,q[0].y);q.slice(1).forEach(p=>c.lineTo(p.x,p.y));c.closePath();
 }

@@ -1,23 +1,23 @@
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
-import {drawVillageAccumulation as drawThemedAccumulation} from './village-accumulation.mjs?v=080';
-import {hasCenterSupplier,drawCenterEvent} from './center-suppliers.mjs?v=086';
-import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=071';
+import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
+import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=088';
+import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=088';
 import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=070';
 import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=070';
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=070';
-import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=071';
+import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=088';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=087';
+import {createMultiplayer} from './multiplayer.mjs?v=088';
 import {createResultsUI} from './results-ui.mjs?v=072';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent} from './arena-motion-v057.mjs?v=070';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=085';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=088';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=085';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=088';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
 import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=070';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
@@ -34,7 +34,8 @@ const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
 const countdownCues=createCountdownCues();
-const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onLobbyMap:map=>music.setMap(map),onMapChange:()=>{music.setMap(game.map);gardenRows=null;mapRowsMap=game.map;c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
+const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onLobbyMap:map=>{music.setMap(map);warmMap(map);},onMapChange:()=>{music.setMap(game.map);warmMap(game.map);gardenRows=null;mapRowsMap=game.map;c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
+function warmMap(map){prepareVillageAccumulation(map);prepareSupplierMap(map,()=>game.state!=='running'||(typeof requestIdleCallback==='function'&&!renderBudget.low));}
 let c=fieldContext;
 const villageImage=document.querySelector('.scene img'),skyImage=document.querySelector('.scene .sky');
 let sceneUnits=1200,villageLayout=createVillageLayout();
@@ -57,6 +58,8 @@ const staticReference=document.createElement('canvas');staticReference.width=REF
 let staticReferenceKey='';
 const candySugarLayer=document.createElement('canvas');candySugarLayer.width=REF_WIDTH;candySugarLayer.height=REF_HEIGHT;
 let candySugarStep=-1;
+const themedLayer=document.createElement('canvas');themedLayer.width=REF_WIDTH;themedLayer.height=310;
+let themedKey='',themedAt=-Infinity;
 const iceFloor=new Image();iceFloor.src='ice-floor-v053.webp';
 const winterMonsters=new Image();winterMonsters.src='winter-monsters-v050.webp';
 const extraMonsters=new Image();extraMonsters.src='winter-monsters-extra-v057.webp';
@@ -70,7 +73,7 @@ let referenceSnowStep=-1,previousHealth=null;
 const referenceEffectLayer=document.createElement('canvas');
 referenceEffectLayer.width=REF_WIDTH;referenceEffectLayer.height=REF_HEIGHT;
 const referenceEffectCtx=referenceEffectLayer.getContext('2d');
-let effectFrameTime=-1,effectState=null,effectMap=null,effectLow=null,effectPriority=null;
+let effectFrameTime=-1,effectState=null,effectMap=null,effectLow=null,effectPriority=null,effectWaterKey=null;
 const centerEventLayer=document.createElement('canvas');
 centerEventLayer.width=REF_WIDTH;centerEventLayer.height=REF_HEIGHT;
 
@@ -91,7 +94,7 @@ let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,ch
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
 const playerPosition=p=>game.renderPositions?.get(p.id)??visualPosition(p,game.elapsed);
-const playerPose=(p,shocked)=>guardianMotion(p,game.elapsed,!!shocked,reduced.matches,game.renderPositions?.get(p.id));
+const playerPose=(p,shocked)=>guardianMotion(p,game.renderPositions?.get(p.id)?.time??game.elapsed,!!shocked,reduced.matches,game.renderPositions?.get(p.id));
 const actionKick=p=>kickMotion(actionPhase(game.actions,p.id,game.elapsed),!!charging&&charging.id===p.id);
 const displayedShot=s=>shotPresentation(s,game.renderSnapshotTime==null?0:game.elapsed-game.renderSnapshotTime);
 
@@ -138,8 +141,10 @@ function water(){
 function chargeAmount(){
  return charging?chargePower((performance.now()-charging.at)/1000):0;
 }
+const localPlayer=()=>game.localAuthoritative??game.players[game.selected];
+const aimTargets=id=>game.throwTargets(id,id===game.selected?localPlayer():game.players[id]);
 function updatePower(){
- const power=chargeAmount(),targets=game.throwTargets(game.selected);
+ const power=chargeAmount(),targets=aimTargets(game.selected);
  const target=targetForPower(targets,power);
  $('powerFill').style.width=power*100+'%';$('powerNeedle').style.left=power*100+'%';
  $('powerTrack').setAttribute('aria-valuenow',String(Math.round(power*100)));
@@ -147,7 +152,7 @@ function updatePower(){
 }
 function aimPreview(){
  if(!charging||game.state!=='running')return;
- const targets=game.throwTargets(charging.id),target=targetForPower(targets,chargeAmount());
+ const targets=aimTargets(charging.id),target=targetForPower(targets,chargeAmount());
  if(!target)return;
  let x=(target.x+.5)*T,y=(target.y+.5)*T;
  if(game.map==='glacier')({x,y}=projectPoint(x,y,WIDTH*T,HEIGHT*T));
@@ -452,8 +457,19 @@ function renderReference(dt){
    drawCandyLaunch(c,game.elapsed,game.flight);
   }
   else {
-   drawThemedAccumulation(c,game.map,level/100,anim,reduced.matches);
-   drawVillageDrift(c,game.map,anim,reduced.matches);
+   const key=game.map+':'+level+':'+renderBudget.low+':'+reduced.matches;
+   // Hundreds of background petals/wave highlights need not be rasterized
+   // each actor frame. The transparent overlay retains the same artwork.
+   if(themedKey!==key||(!reduced.matches&&game.map==='beach'&&anim-themedAt>=.15)){
+    const ratio=renderBudget.low?.65:1,w=Math.round(REF_WIDTH*ratio),h=Math.round(310*ratio);
+    if(themedLayer.width!==w||themedLayer.height!==h){themedLayer.width=w;themedLayer.height=h;}
+    const tc=themedLayer.getContext('2d');tc.setTransform(1,0,0,1,0,0);tc.clearRect(0,0,w,h);
+    tc.setTransform(w/REF_WIDTH,0,0,h/310,0,0);
+    drawThemedAccumulation(tc,game.map,level/100,anim,reduced.matches);
+    themedKey=key;themedAt=anim;
+   }
+   c.drawImage(themedLayer,0,0,REF_WIDTH,310);
+   drawVillageDrift(c,game.map,anim,reduced.matches||renderBudget.low);
   }
  }
  const low=renderBudget.low;
@@ -467,7 +483,7 @@ function renderReference(dt){
   if(hasCenterSupplier(game.map)){
    const combatRects=[];
    for(const w of visibleWater.values()){
-    const q=[referencePoint(w.x,w.y),referencePoint(w.x+1,w.y),referencePoint(w.x+1,w.y+1),referencePoint(w.x,w.y+1)];
+    const q=referenceCorners(w.x,w.y,game.map);
     combatRects.push({left:Math.min(...q.map(p=>p.x)),right:Math.max(...q.map(p=>p.x)),top:Math.min(...q.map(p=>p.y)),bottom:Math.max(...q.map(p=>p.y))});
    }
    for(const p of actors){
@@ -479,7 +495,7 @@ function renderReference(dt){
     const pos=displayedShot(shot),q=referencePoint(pos.x,pos.y),y=q.y-pos.arc*44-18*q.scale;
     combatRects.push({left:q.x-28,right:q.x+28,top:y-28,bottom:y+28});
    }
-   const ratio=low?.75:1,width=Math.round(REF_WIDTH*ratio),height=Math.round(REF_HEIGHT*ratio);
+   const ratio=low?.62:.92,width=Math.round(REF_WIDTH*ratio),height=Math.round(REF_HEIGHT*ratio);
    if(centerEventLayer.width!==width||centerEventLayer.height!==height){centerEventLayer.width=width;centerEventLayer.height=height;}
    drawCenterEvent(c,{layer:centerEventLayer,map:game.map,monster:game.monster,elapsed:game.elapsed,row,project:referencePoint,
     art:villageArenas[game.map],rect:VILLAGE_ART_RECTS[game.map],reduced:reduced.matches,combatRects});
@@ -492,7 +508,9 @@ function renderReference(dt){
   referenceEffectLayer.height=Math.round(REF_HEIGHT*ratio);
   effectLow=low;effectFrameTime=-1;
  }
- if(anim-effectFrameTime>=1/(low?15:24)||effectState!==game.state||effectMap!==game.map||effectPriority!==priority){
+ const waterKey=[...visibleWater].map(([k,w])=>k+':'+Number(!!w.electric)).join(';');
+ if(anim-effectFrameTime>=1/(low?15:24)||effectState!==game.state||effectMap!==game.map||effectPriority!==priority||effectWaterKey!==waterKey){
+  effectWaterKey=waterKey;
   effectFrameTime=anim;effectState=game.state;effectMap=game.map;effectPriority=priority;
   referenceEffectCtx.setTransform(1,0,0,1,0,0);
   referenceEffectCtx.clearRect(0,0,referenceEffectLayer.width,referenceEffectLayer.height);
@@ -513,7 +531,7 @@ function renderReference(dt){
  drawItemCannonProjectiles(c,game.events,game.elapsed,castleProjectPoint);
  actors.forEach(p=>referencePlayer(p,dt));
  if(charging&&game.state==='running'){
-  const target=targetForPower(game.throwTargets(charging.id),chargeAmount());
+  const target=targetForPower(aimTargets(charging.id),chargeAmount());
   if(target){const q=referencePoint(target.x+.5,target.y+.5);c.save();c.shadowColor='#ffe363';c.shadowBlur=11;polygon(c,[[q.x-13,q.y-28],[q.x+13,q.y-28],[q.x,q.y]],'#fff06b');c.strokeStyle='#8c4f14';c.lineWidth=2;c.stroke();c.restore();}
  }
  if(game.flight&&supplyCarrierForMap(game.map)!=='candy-forest'){
@@ -676,11 +694,11 @@ const characterPicker=createCharacterPicker($('localCharacters'),character=>{
 });
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
 $('characterClose').onclick=()=>$('characterDialog').close();
-function reset(){countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;keys.clear();touch.clear();updateUI();}
+function reset(){countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;keys.clear();touch.clear();updateUI();}
 function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.startCountdown();else if(game.state==='paused')game.pause();music.sync(game.state,game.elapsed,game.events);updateUI();}
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;
- music.setMap(game.map);
+ music.setMap(game.map);warmMap(game.map);
  cancelCharge();keys.clear();touch.clear();
  gardenRows=null;mapRowsMap=game.map;
  c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;updateUI();
@@ -716,10 +734,12 @@ $('musicVolume').value=Math.round(music.musicVolume*100);$('effectsVolume').valu
 $('musicVolume').addEventListener('input',updateVolumes);$('effectsVolume').addEventListener('input',updateVolumes);updateVolumes();
 $('sound').textContent=sound?'♪ 사운드 끄기':'♪ 사운드 켜기';$('sound').setAttribute('aria-pressed',String(sound));
 const dirs={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3};
+function currentDirection(){let dir;for(const k of keys)if(k in dirs)dir=dirs[k];if(dir===undefined)for(const d of touch)dir=d;return dir;}
+function sendDirection(){if(online&&game.state==='running')online.input(currentDirection());}
 function beginCharge(){
  if(charging||game.state!=='running')return;
- const p=game.players[game.selected];
- if(p.hp<=0||(!p.ammo&&!p.charged)||p.throwCd>0||!game.throwTargets(p.id).length)return;
+ const p=localPlayer();
+ if(p.hp<=0||(!p.ammo&&!p.charged)||p.throwCd>0||!aimTargets(p.id).length)return;
  charging={id:p.id,at:performance.now()};
 }
 function cancelCharge(){charging=null;}
@@ -730,17 +750,17 @@ function releaseCharge(){
 }
 window.addEventListener('keydown',e=>{
  if(e.target instanceof HTMLElement&&['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
- if(e.code in dirs&&game.state==='running'){e.preventDefault();keys.add(e.code);}
+ if(e.code in dirs&&game.state==='running'){e.preventDefault();keys.add(e.code);sendDirection();}
  if(e.code==='Space'&&game.state==='running'){e.preventDefault();if(!e.repeat)beginCharge();}
  if(!online&&!e.repeat&&/^Digit[1-6]$/.test(e.code)){cancelCharge();game.select(Number(e.code.slice(-1))-1);}
  if(!online&&!e.repeat&&e.code==='KeyP'&&['running','paused'].includes(game.state)){cancelCharge();game.pause();keys.clear();updateUI();}
 });
-window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space'&&charging){e.preventDefault();releaseCharge();}});
-window.addEventListener('blur',()=>{cancelCharge();keys.clear();touch.clear();if(!online&&game.state==='running'){game.pause();updateUI();}});
+window.addEventListener('keyup',e=>{keys.delete(e.code);sendDirection();if(e.code==='Space'&&charging){e.preventDefault();releaseCharge();}});
+window.addEventListener('blur',()=>{cancelCharge();keys.clear();touch.clear();sendDirection();if(!online&&game.state==='running'){game.pause();updateUI();}});
 document.querySelectorAll('[data-dir]').forEach(btn=>{
  const d=Number(btn.dataset.dir);
- btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);touch.add(d);};
- btn.onpointerup=btn.onpointercancel=()=>touch.delete(d);
+ btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);touch.add(d);sendDirection();};
+ btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=()=>{touch.delete(d);sendDirection();};
 });
 const touchThrow=$('touchKick');
 touchThrow.onpointerdown=e=>{e.preventDefault();touchThrow.setPointerCapture(e.pointerId);beginCharge();};
@@ -764,7 +784,7 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizeField).observe(f
 window.addEventListener('resize',resizeField);
 resizeField();
 function frame(now){
- const dt=last?Math.min(.10,(now-last)/1000):0;last=now;anim+=dt;
+ const dt=last?Math.min(.25,(now-last)/1000):0;last=now;anim+=Math.min(.10,dt);
  const wasCountdown=game.state==='countdown';
  if(online)online.advance(now);
  else if(wasCountdown)game.step(dt);
@@ -777,9 +797,9 @@ function frame(now){
  countdownCues.sync(game.state,game.countdown,game.elapsed,sound,music.effectsVolume);
  music.sync(game.state,game.elapsed,game.events);
  if(game.state==='running'){
-  const dir=[...keys].filter(k=>k in dirs).map(k=>dirs[k]).at(-1)??[...touch].at(-1);
+  const dir=currentDirection();
   if(online)online.input(dir);else if(!wasCountdown)game.step(dt,{dir});
-  const player=game.players[game.selected];
+  const player=localPlayer();
   const hit=player?.hp>0&&game.water.get(key(player.x,player.y))?.electric?player.id:null;
   // React to entering electrified water, not repeatedly while standing in it.
   if(hit!==null&&hit!==shockedId)lastShockSpeech=speakShock({synth:globalThis.speechSynthesis,Utterance:globalThis.SpeechSynthesisUtterance,
@@ -803,6 +823,6 @@ function frame(now){
  }
  uiClock+=dt;if(uiClock>=.15){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
 }
-document.addEventListener?.('visibilitychange',()=>music.sync(game.state,game.elapsed,game.events));
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden){keys.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
 updateUI();requestAnimationFrame(frame);
 

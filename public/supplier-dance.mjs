@@ -1,6 +1,11 @@
 // Deform the illustrated limbs in a small textured mesh. Cache a short
 // sequence per image so the game loop only draws a single bitmap per frame.
 const cache=new WeakMap();
+const canCanvas=()=>typeof document!=='undefined'||typeof OffscreenCanvas!=='undefined';
+function makeCanvas(w,h){
+ const canvas=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
+ canvas.width=w;canvas.height=h;return canvas;
+}
 export const SUPPLIER_SCALE=4;
 export const DANCE_FRAMES=16;
 const clamp=v=>Math.max(0,Math.min(1,v));
@@ -31,10 +36,11 @@ function triangle(c,im,s,d){
 }
 // Enhance the supplied transparent artwork once, keeping the alpha channel.
 const clarityCache=new WeakMap();
-export function clearSupplierFrame(im){
- if(!im||typeof document==='undefined'||!im.naturalWidth||im.complete===false)return im;
+export function clearSupplierFrame(im,generate=true){
+ if(!im||!canCanvas()||!(im.naturalWidth||im.width)||im.complete===false)return im;
  if(clarityCache.has(im))return clarityCache.get(im);
- const canvas=document.createElement('canvas');canvas.width=im.naturalWidth;canvas.height=im.naturalHeight;
+ if(!generate)return im;
+ const canvas=makeCanvas(im.naturalWidth||im.width,im.naturalHeight||im.height);
  const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0);
  try{
   const pixels=c.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
@@ -47,13 +53,20 @@ export function clearSupplierFrame(im){
  }catch{clarityCache.set(im,im);return im;}
  clarityCache.set(im,canvas);return canvas;
 }
-export function danceFrame(im,time){
- if(!im||im.complete===false||!(im.naturalWidth||im.width)||typeof document==='undefined')return im;
+export function danceFrame(im,time,generate=true){
+ if(!im||im.complete===false||!(im.naturalWidth||im.width)||!canCanvas())return im;
  let frames=cache.get(im);if(!frames){frames=[];cache.set(im,frames);}
  const index=Math.floor(Math.max(0,time)*14)%DANCE_FRAMES;
  if(frames[index])return frames[index];
- const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,canvas=document.createElement('canvas');
- canvas.width=w;canvas.height=h;const c=canvas.getContext('2d'),cols=8,rows=10;
+ if(!generate){
+  for(let d=1;d<DANCE_FRAMES;d++){
+   const near=frames[(index+d)%DANCE_FRAMES]??frames[(index-d+DANCE_FRAMES)%DANCE_FRAMES];
+   if(near)return near;
+  }
+  return im;
+ }
+ const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,canvas=makeCanvas(w,h);
+ const c=canvas.getContext('2d'),cols=8,rows=10;
  // Leave the source dimensions unchanged for stable placement.
  const point=(i,j)=>[i*w/cols,j*h/rows];
  const dest=(i,j)=>{const [u,v]=danceVertex(i/cols,j/rows,index/DANCE_FRAMES);return [u*w,v*h];};
@@ -62,4 +75,13 @@ export function danceFrame(im,time){
   triangle(c,im,[point(i+1,j),point(i+1,j+1),point(i,j+1)],[dest(i+1,j),dest(i+1,j+1),dest(i,j+1)]);
  }
  frames[index]=canvas;return canvas;
+}
+
+// Install frames produced off the main thread. The existing local cache and
+// low-cost fallback remain available when OffscreenCanvas is unsupported.
+export function installSupplierClear(im,bitmap){clarityCache.set(im,bitmap);}
+export function installSupplierDance(im,index,bitmap){
+ const clear=clarityCache.get(im)??im;
+ let frames=cache.get(clear);if(!frames){frames=[];cache.set(clear,frames);}
+ frames[index]=bitmap;
 }

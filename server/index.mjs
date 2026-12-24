@@ -121,12 +121,14 @@ export function createServer(){
   server.close(()=>process.exit(0));
   setTimeout(()=>process.exit(0),1500).unref();
  };
- let previousTick=performance.now();
+ let previousTick=performance.now(),nextSnapshot=previousTick+50;
  const tick=setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,Math.max(.001,(now-previousTick)/1000));previousTick=now;
   rooms.tick(dt);
-  for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
- },50);
+  if(now>=nextSnapshot-1){nextSnapshot=Math.max(nextSnapshot+50,now+25);
+   for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
+  }
+ },25);
  const heartbeat=setInterval(()=>{for(const ws of wss.clients)ws.heartbeat?.();},15000);
  tick.unref();heartbeat.unref();
  server.on('close',()=>{clearInterval(tick);clearInterval(heartbeat);wss.close();});

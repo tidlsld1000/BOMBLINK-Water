@@ -1,4 +1,4 @@
-import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=086';
+import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=088';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
 import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=079';
 import {CANDY_FOREST_ORIGIN,itemHasLanded} from './candy-supply.mjs?v=079';
@@ -240,8 +240,8 @@ export class ZodiacGame {
    if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.lightning.some(l=>l.x===x&&l.y===y))spots.push({x,y});
   if(spots.length){const s=spots[Math.min(spots.length-1,Math.floor(this.random()*spots.length))];this.lightning.push({...s,expires:this.elapsed+18});}
  }
- throwTargets(id){
-  const p=this.players[id];if(!p||p.hp<=0)return [];
+ throwTargets(id,confirmedPlayer=this.players[id]){
+  const p=confirmedPlayer;if(!p||p.hp<=0)return [];
   const sign=p.team===0?1:-1,targets=[];
   for(let x=p.x+sign;inside(x,p.y);x+=sign){
    if(enemyTerritory(p.team,x,this.map)&&!this.isWall(x,p.y))targets.push({x,y:p.y,distance:Math.abs(x-p.x)});

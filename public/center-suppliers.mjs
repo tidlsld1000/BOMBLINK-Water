@@ -1,5 +1,5 @@
 import {drawArenaBreak} from './arena-break.mjs?v=085';
-import {SUPPLIER_SCALE,danceFrame,clearSupplierFrame} from './supplier-dance.mjs?v=086';
+import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,installSupplierClear,installSupplierDance} from './supplier-dance.mjs?v=088';
 // Shared timing for authoritative supply events and their presentation.
 export const CENTER_MAPS=['beach','candy','blossom'];
 export const hasCenterSupplier=map=>CENTER_MAPS.includes(map);
@@ -25,6 +25,46 @@ export function centerPhase(map,age){
 const sprites={beach:[],candy:[],blossom:[]};
 if(typeof Image!=='undefined')for(const map of CENTER_MAPS)for(let i=0;i<4;i++){
  const im=new Image();const name='supply-'+map+'-'+i+'-v084.png';im.src=globalThis.__bomblinkAsset?.(name)??name;sprites[map].push(im);
+}
+// Prepare the illustration at idle priority, never on a live paint path.
+let warmGeneration=0,prepared=new Set(),warmMap=null,warmWorker=null;
+export function prepareSupplierMap(map,canWarm=()=>true){
+ if(typeof document==='undefined'||warmMap===map)return;
+ warmWorker?.terminate();warmWorker=null;
+ if(!hasCenterSupplier(map)||prepared.has(map)){warmGeneration++;warmMap=null;return;}
+ warmMap=map;const generation=++warmGeneration;
+ const order=[0,4,8,12,2,6,10,14,1,3,5,7,9,11,13,15];
+ function fallback(){
+  if(generation!==warmGeneration)return;
+  let index=0;
+  const schedule=fn=>{if(typeof requestIdleCallback==='function')requestIdleCallback(fn,{timeout:1000});else setTimeout(()=>fn({timeRemaining:()=>12}),20);};
+  function work(deadline){
+   if(generation!==warmGeneration)return;
+   if(!canWarm()||deadline.timeRemaining()<8){setTimeout(()=>schedule(work),100);return;}
+   const im=sprites[map][index%4];
+   if(!im?.complete){setTimeout(()=>schedule(work),100);return;}
+   if(im.naturalWidth){const clear=clearSupplierFrame(im);danceFrame(clear,(order[Math.floor(index/4)]+.01)/14);}
+   if(++index<4*DANCE_FRAMES)schedule(work);else{prepared.add(map);warmMap=null;}
+  }
+  schedule(work);
+ }
+ if(typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
+  try{
+   const worker=new Worker(new URL('./supplier-dance-worker.mjs?v=088',import.meta.url),{type:'module'});warmWorker=worker;
+   const failed=()=>{if(generation!==warmGeneration||warmWorker!==worker)return;worker.terminate();warmWorker=null;fallback();};
+   worker.onerror=failed;
+   worker.onmessage=({data})=>{
+    if(generation!==warmGeneration)return;
+    if(data.type==='error'){failed();return;}
+    if(data.type==='done'){worker.terminate();warmWorker=null;prepared.add(map);warmMap=null;return;}
+    const im=sprites[map][data.id];
+    if(data.type==='clear')installSupplierClear(im,data.bitmap);
+    if(data.type==='frame')installSupplierDance(im,data.index,data.bitmap);
+   };
+   worker.postMessage({urls:sprites[map].map(im=>im.src),order});return;
+  }catch{}
+ }
+ fallback();
 }
 const colors={beach:['#7ceaff','#19a9ea','#d1faff'],candy:['#d58b4c','#f1b763','#ffe3a3'],blossom:['#ffb8d4','#f27cae','#fff0f5']};
 const smooth=f=>f*f*(3-2*f);
@@ -118,8 +158,8 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
     c.drawImage(im,i*sw,j*sh,sw,sh,-w/2+i*w/cols,-h+3+j*h/rows,w/cols+.25,h/rows+.25);c.restore();
    }
   }else {
-   const clear=clearSupplierFrame(im);
-   c.drawImage(stage==='hold'&&!reduced?danceFrame(clear,elapsed*1.55):clear,-w/2,-h+3,w,h);
+   const clear=clearSupplierFrame(im,false);
+   c.drawImage(stage==='hold'&&!reduced?danceFrame(clear,elapsed*1.55,false):clear,-w/2,-h+3,w,h);
   }
  }
  c.restore();c.restore();
@@ -146,9 +186,13 @@ export function cutSupplierForCombat(ctx,rects){
  ctx.save();ctx.globalCompositeOperation='destination-out';
  // The solid center preserves a completely readable player or water tile.
  // A soft edge prevents a hard rectangular hole in the decoration.
- ctx.fillStyle='#000';ctx.shadowColor='#000';ctx.shadowBlur=13;
- for(const r of rects){
-  ctx.beginPath();ctx.roundRect(r.left,r.top,Math.max(1,r.right-r.left),Math.max(1,r.bottom-r.top),8);ctx.fill();
+ // Multiple soft contours approximate the feather without costly blur
+ // passes over the whole supplier layer. Overlapping tiles use one path.
+ ctx.fillStyle='#000';ctx.shadowBlur=0;
+ if(rects.length)for(const [pad,alpha] of [[10,.16],[6,.26],[3,.46],[0,1]]){
+  ctx.globalAlpha=alpha;ctx.beginPath();
+  for(const r of rects)ctx.roundRect(r.left-pad,r.top-pad,Math.max(1,r.right-r.left+2*pad),Math.max(1,r.bottom-r.top+2*pad),8+pad);
+  ctx.fill();
  }
  ctx.restore();
 }

@@ -1,5 +1,5 @@
 import { GUARDIANS, ZODIAC_SIGNS, validCharacter } from './characters.mjs';
-import { portrait } from './character-art.mjs';
+import { portrait } from './character-art.mjs?v=088';
 
 export function createCharacterPicker(container,onChoose){
  container.classList.add('character-grid');container.setAttribute('role','group');
