@@ -1,31 +1,55 @@
 import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs';
 import {EXTRA_MONSTER_BOUNDS} from './arena-assets-v057.mjs';
 import {electricPulse} from './water-visual-style.mjs?v=056';
+import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=079';
 // Camera-aligned reference art. Actors, hit locations and effects all share this mapping.
 export const REF_WIDTH=1672,REF_HEIGHT=941;
+// Use the supplied artwork as-is. Each board has slightly different corners,
+// so fit the image and calibrate its playable surface independently.
+const villageGeometry=VILLAGE_LAYOUTS;
+export const VILLAGE_ART_RECTS=Object.freeze(Object.fromEntries(Object.entries(villageGeometry).map(([map,g])=>{
+ const scale=Math.min(REF_WIDTH/g.width,REF_HEIGHT/g.height),w=g.width*scale,h=g.height*scale;
+ return [map,Object.freeze({x:(REF_WIDTH-w)/2,y:(REF_HEIGHT-h)/2,w,h,scale})];
+})));
+export const CANDY_ART_RECT=VILLAGE_ART_RECTS.candy;
 export const MONSTER_ANCHOR_X=11.5;
-const LEFT=11.5,RIGHT=24-LEFT;
 export const REF_PLAYER_BOUNDS=[[111,142,481,584],[91,91,468,584],[89,150,446,584],[87,175,439,584]];
 export const REF_MONSTER_BOUNDS=[[17,125,431,562],[17,188,434,571],[35,136,413,562],[1,194,434,564],[1,142,424,574]];
-export function referencePoint(x,y){
- const v=Math.max(0,Math.min(1,y/16)),scale=1/(1.20-.20*v);
- const ux=x<=LEFT?(x-LEFT)/LEFT:(x-LEFT)/RIGHT;
- return {x:836+ux*785*scale,y:338+505*v*scale,scale};
+export function referencePoint(x,y,map='glacier'){
+ if(villageGeometry[map]){
+  const rect=VILLAGE_ART_RECTS[map],p=villageSourcePoint(map,x,y);
+  // The physical floor needs a stronger perspective taper than sprite
+  // size; keep the distant guardians readable without shifting their feet.
+  return {x:rect.x+p.x*rect.scale,y:rect.y+p.y*rect.scale,scale:.72+.28*(p.scale-1/villageGeometry[map].perspective)/(1-1/villageGeometry[map].perspective)};
+ }
+ const v=Math.max(0,Math.min(1,y/16)),scale=1/(1.20-.20*v),d=v*scale;
+ // The winter artwork has no painted checkerboard, but its visible ice
+ // boundary and the widening central blocks still calibrate the axes.
+ const left=180-145*d,right=1491+145*d,wallL=810-25*d,wallR=860+13*d;
+ const px=x<=11?left+(wallL-left)*x/11:x>=12?wallR+(right-wallR)*(x-12)/12:wallL+(wallR-wallL)*(x-11);
+ return {x:px,y:338+505*d,scale};
+}
+export function villageCastleLaunch(map,team){
+ const g=villageGeometry[map],r=VILLAGE_ART_RECTS[map];
+ if(!g||!r)return referencePoint(team?23:1,9,map);
+ const [x,y]=g.launch[team];return {x:r.x+x*r.scale,y:r.y+y*r.scale,scale:.9};
 }
 export function referenceFit(width,height){
  const scale=Math.min(width/REF_WIDTH,height/REF_HEIGHT);
  return {scale,x:(width-REF_WIDTH*scale)/2,y:(height-REF_HEIGHT*scale)/2};
 }
 // Render surface effects as perspective-correct strips, including the asymmetric 11-column/12-column territories.
-export function projectReferenceSurface(c,source,tile=48,step=4){
- const cut=LEFT*tile,w=source.width,h=source.height;
- for(let y=0;y<h;y+=step){
-  const yn=Math.min(h,y+step),a=referencePoint(0,y/tile),b=referencePoint(0,yn/tile);
-  const l=referencePoint(0,(y+yn)/2/tile),r=referencePoint(24,(y+yn)/2/tile);
-  const dh=Math.max(.3,b.y-a.y+.5);
-  c.drawImage(source,0,y,cut,yn-y,l.x,a.y,836-l.x,dh);
-  c.drawImage(source,cut,y,w-cut,yn-y,836,a.y,r.x-836,dh);
- }
+export function projectReferenceSurface(c,source,tile=48,step=4,map='glacier'){
+ const h=source.height;
+  // Each painted half and the stone divider have different widths.
+  // Project their strips independently so warnings match the exact cells.
+  for(let y=0;y<h;y+=step){
+   const yn=Math.min(h,y+step),a=referencePoint(11,y/tile,map),b=referencePoint(11,yn/tile,map),mid=(y+yn)/2/tile;
+   for(const [x0,x1] of [[0,11],[11,12],[12,24]]){
+    const l=referencePoint(x0,mid,map),r=referencePoint(x1,mid,map);
+    c.drawImage(source,x0*tile,y,(x1-x0)*tile,yn-y,l.x,a.y,r.x-l.x,Math.max(.3,b.y-a.y+.55));
+   }
+  }
 }
 export function drawReferenceSprite(c,sheet,bounds,n,id,x,y,h,angle=0){
  if(!sheet?.complete||!sheet.naturalWidth||h<=0)return;
@@ -137,13 +161,87 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
  }
 }
 
+const referenceCorners=(x,y,map)=>[referencePoint(x,y,map),referencePoint(x+1,y,map),referencePoint(x+1,y+1,map),referencePoint(x,y+1,map)];
+function traceReferenceCell(c,q){
+ c.moveTo(q[0].x,q[0].y);q.slice(1).forEach(p=>c.lineTo(p.x,p.y));c.closePath();
+}
+// Impact ring, droplets and the wet surface use a single floor projection.
+// Clip the ground effect to the true, possibly nonrectangular splash cells.
+export function drawVillageImpacts(c,events,time,map,isWall,low=false){
+ for(const e of events){
+  const age=time-e.at;
+  if(!['splash','shock'].includes(e.type)||age<0||age>=.75)continue;
+  const cells=(e.cells??[[e.x,e.y]]).filter(([x,y])=>!isWall(x,y));
+  if(!cells.length)continue;
+  const f=age/.75,alpha=1-f,electric=e.type==='shock',cx=e.x+.5,cy=e.y+.5;
+  c.save();c.beginPath();
+  for(const [x,y] of cells)traceReferenceCell(c,referenceCorners(x,y,map));
+  c.clip();c.globalAlpha=alpha;
+  // Trace the outside of the exact wet cell union, not an estimated rectangle.
+  const hit=new Set(cells.map(([x,y])=>x+','+y));
+  c.beginPath();
+  for(const [x,y] of cells){
+   const q=referenceCorners(x,y,map);
+   [[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy],i)=>{
+    if(!hit.has((x+dx)+','+(y+dy))){c.moveTo(q[i].x,q[i].y);c.lineTo(q[(i+1)%4].x,q[(i+1)%4].y);}
+   });
+  }
+  c.strokeStyle=electric?'#fff09a':'#e0fbff';c.lineWidth=3*(1-f)+1;c.stroke();
+  // A circular wave in grid space becomes a shallow, perspective-correct
+  // ellipse on the floor, centered precisely at the balloon's impact tile.
+  for(let ring=0;ring<2;ring++){
+   const r=.14+f*(.7+ring*.55);
+   c.beginPath();
+   for(let i=0;i<=40;i++){
+    const a=i*Math.PI/20,q=referencePoint(cx+Math.cos(a)*r,cy+Math.sin(a)*r,map);
+    if(i)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
+   }
+   c.strokeStyle=electric?'#fff9bc':'#eaffff';c.lineWidth=ring?1.4:3;c.stroke();
+  }
+  c.restore();
+  // A brief rising crown follows the projected impact footprint. Its
+  // height collapses as the expanding ripple settles back onto the floor.
+  const center=referencePoint(cx,cy,map),power=Math.sin(Math.PI*Math.min(1,f*2.4));
+  if(power>0){
+   c.save();c.globalAlpha=Math.min(1,power*1.5);
+   const rim=[];
+   for(let i=0;i<=48;i++){
+    const a=i/48*Math.PI*2,r=.12+f*.72;
+    const q=referencePoint(cx+Math.cos(a)*r,cy+Math.sin(a)*r,map);
+    const height=(12+20*Math.pow(Math.sin(a*6+.4),2))*power*center.scale;
+    rim.push([q.x,q.y-height,q.x,q.y]);
+   }
+   c.beginPath();rim.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+   for(let i=rim.length-1;i>=0;i--)c.lineTo(rim[i][2],rim[i][3]);
+   c.closePath();c.fillStyle=electric?'#ffd96b99':'#59caff99';c.fill();
+   c.beginPath();rim.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+   c.lineWidth=2.3*center.scale;c.strokeStyle=electric?'#fff7be':'#e6fcff';c.stroke();
+   c.restore();
+  }
+  // Droplets may rise above the floor, but their feet start at and return
+  // to the same projected impact coordinates.
+  c.save();c.globalAlpha=alpha;
+  for(let i=0;i<(low?8:14);i++){
+   const a=i*2.399963,r=f*(.38+(i%4)*.16),q=referencePoint(cx+Math.cos(a)*r,cy+Math.sin(a)*r,map);
+   const h=Math.sin(f*Math.PI)*(12+i%4*7)*q.scale;
+   c.fillStyle=electric?(i%2?'#ffd147':'#fff9ba'):(i%2?'#65d3fb':'#e8feff');
+   c.beginPath();c.ellipse(q.x,q.y-h,(3*(1-f)+1)*q.scale,(4*(1-f)+1)*q.scale,0,0,Math.PI*2);c.fill();
+  }
+  c.restore();
+ }
+}
 // The water map still occupies exact engine tiles. Draw connected surfaces without interior grid edges.
-export function drawReferenceWater(c,water,time,reduced=false,low=false){
+export function drawReferenceWater(c,water,time,reduced=false,low=false,map='glacier',priority=false){
  const cells=[...water.values()];if(!cells.length)return;
- const corners=w=>[referencePoint(w.x,w.y),referencePoint(w.x+1,w.y),referencePoint(w.x+1,w.y+1),referencePoint(w.x,w.y+1)];
- const trace=(q)=>{c.moveTo(q[0].x,q[0].y);q.slice(1).forEach(p=>c.lineTo(p.x,p.y));c.closePath();};
+ const corners=w=>referenceCorners(w.x,w.y,map);
+ const trace=q=>traceReferenceCell(c,q);
  c.save();c.beginPath();for(const w of cells)trace(corners(w));
- const g=c.createLinearGradient(0,340,0,840);g.addColorStop(0,'#75e0f14f');g.addColorStop(.6,'#168edb6b');g.addColorStop(1,'#1c80bf80');c.fillStyle=g;c.fill();
+ c.clip();
+ const g=c.createLinearGradient(0,340,0,840);
+ if(priority){g.addColorStop(0,'#48bdf4c0');g.addColorStop(.6,'#1679c9b8');g.addColorStop(1,'#135da6c6');}
+ else if(map==='beach'){g.addColorStop(0,'#3ea6f177');g.addColorStop(.6,'#0959c27e');g.addColorStop(1,'#0b63c18c');}
+ else{g.addColorStop(0,'#75e0f14f');g.addColorStop(.6,'#168edb6b');g.addColorStop(1,'#1c80bf80');}
+ c.fillStyle=g;c.fill();
  const electrified=cells.filter(w=>w.electric);
  if(electrified.length){
   const pulse=electricPulse(time,reduced);c.beginPath();for(const w of electrified)trace(corners(w));
@@ -164,12 +262,35 @@ export function drawReferenceWater(c,water,time,reduced=false,low=false){
   c.strokeStyle=electric?'#fff39b':'#c7f2ff80';c.lineWidth=electric?2.5:1.3;c.stroke();
  }
  for(const w of cells){
-  const p=referencePoint(w.x+.5,w.y+.5),f=reduced?.35:(time*.22+(w.x*19+w.y*31)*.017)%1;
+  const p=referencePoint(w.x+.5,w.y+.5,map),f=reduced?.35:(time*.22+(w.x*19+w.y*31)*.017)%1;
   if((w.x+w.y)%(low?4:2)===0){c.beginPath();c.ellipse(p.x,p.y,3+f*13,(3+f*13)*.30,0,0,Math.PI*2);c.strokeStyle='rgba(220,250,255,'+(1-f)*.38+')';c.lineWidth=1.1;c.stroke();}
   if(w.electric){
    const flick=reduced?0:Math.sin(time*13+w.x+w.y)*4;c.beginPath();c.moveTo(p.x-15,p.y+5);c.lineTo(p.x-5,p.y-4+flick);c.lineTo(p.x+2,p.y+4);c.lineTo(p.x+15,p.y-7);c.strokeStyle='#fffce0';c.shadowColor='#ffd018';c.shadowBlur=low||electrified.length>48?0:9;c.lineWidth=2.7;c.stroke();c.shadowBlur=0;
   }
  }
  c.restore();
+ if(priority)drawPriorityWaterOutline(c,water,map);
 }
-
+export function priorityWaterEdges(water,map){
+ const groups=[[],[]],neighbors=[[0,-1],[1,0],[0,1],[-1,0]];
+ for(const w of water.values()){
+  const q=referenceCorners(w.x,w.y,map);
+  for(let i=0;i<4;i++){
+   const [dx,dy]=neighbors[i],other=water.get((w.x+dx)+','+(w.y+dy));
+   if(!other)groups[0].push([q[i],q[(i+1)%4]]);
+   if(w.electric&&!other?.electric)groups[1].push([q[i],q[(i+1)%4]]);
+  }
+ }
+ return groups;
+}
+export function drawPriorityWaterOutline(c,water,map){
+ const groups=priorityWaterEdges(water,map);
+ c.save();c.lineJoin='round';c.lineCap='round';
+ for(let i=0;i<groups.length;i++){
+  if(!groups[i].length)continue;
+  c.beginPath();for(const [a,b] of groups[i]){c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);}
+  c.strokeStyle=i?'#785008':'#063967';c.lineWidth=i?5.4:4.6;c.stroke();
+  c.strokeStyle=i?'#fff37c':'#d8faff';c.lineWidth=i?2.7:2.1;c.stroke();
+ }
+ c.restore();
+}

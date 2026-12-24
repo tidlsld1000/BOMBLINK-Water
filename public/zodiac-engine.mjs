@@ -1,8 +1,13 @@
+import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=086';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
+import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=079';
+import {CANDY_FOREST_ORIGIN,itemHasLanded} from './candy-supply.mjs?v=079';
 export { GUARDIANS };
 // Local water arena simulation.
 export const COUNTDOWN_DURATION=3;
 export const WIDTH=24, HEIGHT=16, DURATION=116, MAX_HP=700, WATER_LIFE=15, ELECTRIC_LIFE=5, ELECTRIC_DPS=30;
+export const MAP_DURATIONS=Object.freeze({glacier:116,blossom:70,candy:50,beach:80});
+export const durationForMap=map=>MAP_DURATIONS[map]??DURATION;
 export const SUPPLY_INTERVAL=4/1.5, THROW_COOLDOWN=1.25/1.5, MAX_SUPPLIES=8;
 // Interpolate between reserved grid positions at a constant speed for rendering.
 export function visualPosition(p,time){
@@ -18,15 +23,23 @@ export function castleTarget(team,random=Math.random){
  return {x:sample(lo,hi),y:sample(0,HEIGHT-CASTLE_SIZE),size:CASTLE_SIZE};
 }
 export const SANTA_INTERVAL=10, SANTA_DURATION=4, MONSTER_INTERVAL=15, MONSTER_DURATION=4.7;
+export const supplyCarrierForMap=map=>map==='beach'?'monkey':map==='blossom'?'sage':map==='candy'?'candy-forest':'santa';
 export const MONSTER_ORDER=Object.freeze([0,5,1,6,2,7,3,8,4]);
 export const MONSTER_COUNT=MONSTER_ORDER.length;
 export const ITEM_TYPES=['shoes','potion','balloon','cannon','blue','red'];
 const pick=(items,random)=>items[Math.min(items.length-1,Math.floor(random()*items.length))];
 // Project a three-dimensional flight path onto the arena canvas in tile units.
 export function flightPoint(flight,f){
+ if(flight.carrier==='candy-forest')return {...CANDY_FOREST_ORIGIN};
  const ease=f*f*(3-2*f),x=flight.direction>0?-3+ease*(WIDTH+6):WIDTH+3-ease*(WIDTH+6);
  const y0=1+flight.y0*(HEIGHT-2),y1=1+flight.y1*(HEIGHT-2);
  const z=flight.z0+(flight.z1-flight.z0)*f;
+ if(flight.carrier==='monkey'){
+  // A long vine swing swoops low at the center and rises toward either
+  // end. The same 3D point is used for visuals and item origin.
+  return {x,y:y0+(y1-y0)*f,z:2.1+Math.pow(Math.cos(f*Math.PI),2)*1.65};
+ }
+ if(flight.carrier==='sage')return {x,y:y0+(y1-y0)*f,z:2.55+Math.sin(f*Math.PI*2)*.34};
  return {x,y:y0+(y1-y0)*f,z:.5+z*1.6+Math.sin(f*Math.PI)*.45};
 }
 export const BASE_BLAST_SIZE=2,MAX_BLAST_SIZE=7,BASE_MOVE_SECONDS=.11;
@@ -43,13 +56,17 @@ export function targetForPower(targets,power){
 }
 export const inside=(x,y)=>x>=0&&y>=0&&x<WIDTH&&y<HEIGHT;
 export const castleArea=team=>({x:team?22:0,y:7,w:2,h:4});
-export const castleTile=(x,y)=>(x<=1||x>=22)&&y>=7&&y<=10;
+export const castleTile=(x,y,map='glacier')=>isVillageMap(map)?villageCastleTile(map,x,y):(x<=1||x>=22)&&y>=7&&y<=10;
 // The redesigned glacier keeps the play field clear around its central wall.
 export const OBSTACLES=Object.freeze([]);
 export const obstacleAt=(x,y)=>OBSTACLES.find(o=>x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h);
 export const glacierStrength=time=>Math.max(0,Math.min(1,1-time/DURATION));
 export const glacierTile=(x,y)=>inside(x,y)&&x===11;
-export const ARENA_MAPS=Object.freeze(['glacier','garden']);
+export const ARENA_MAPS=Object.freeze(['glacier','blossom','candy','beach']);
+export const isVillageMap=map=>['blossom','candy','beach'].includes(map);
+// Retain the former garden for local legacy callers while excluding it from
+// the selectable maps and online room creation.
+const supportedMap=map=>ARENA_MAPS.includes(map)||map==='garden';
 // The garden has a permanent, two-tile-wide tree divider and raised yellow walls.
 const gardenHalf=new Set();
 for(let x=0;x<11;x++){gardenHalf.add(key(x,0));gardenHalf.add(key(x,HEIGHT-1));}
@@ -63,12 +80,22 @@ export function gardenTile(x,y){
  if(localX===5&&y===8)return 'santa';
  return gardenHalf.has(key(x<11?x:WIDTH-1-x,y))?'block':null;
 }
-export const wall=(x,y,time=0,map='glacier')=>!inside(x,y)||castleTile(x,y)||(map==='garden'?!!gardenTile(x,y):!!obstacleAt(x,y)||(glacierTile(x,y)&&time<DURATION));
+// Aurora Forest uses a mirrored set of evergreens and crystal stones. Three
+// openings in the middle ridge keep routes open for both teams and AI.
+const auroraHalf=new Map();
+for(const [x,y,type] of [[3,2,'tree'],[7,2,'crystal'],[5,4,'crystal'],[8,5,'tree'],[3,7,'crystal'],[7,9,'tree'],[4,11,'tree'],[8,13,'crystal']])auroraHalf.set(key(x,y),type);
+export function auroraTile(x,y){
+ if(!inside(x,y))return null;
+ if((x===11||x===12)&&![2,7,12].includes(y))return 'tree';
+ const localX=x<12?x:WIDTH-1-x;
+ return auroraHalf.get(key(localX,y))??null;
+}
+export const wall=(x,y,time=0,map='glacier')=>!inside(x,y)||castleTile(x,y,map)||(isVillageMap(map)&&villageOffCourt(map,x,y))||(map==='garden'?!!gardenTile(x,y):map==='aurora'?!!auroraTile(x,y):!!obstacleAt(x,y)||(glacierTile(x,y)&&(isVillageMap(map)||time<DURATION)));
 
 const distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 // Throws always travel toward the opposing side, independently of movement facing.
 export const teamThrowDirection=team=>team===0?1:3;
-export const enemyTerritory=(team,x,map='glacier')=>team===0?x>=(map==='glacier'?12:13):x<=10;
+export const enemyTerritory=(team,x,map='glacier')=>team===0?x>=(map==='glacier'||isVillageMap(map)?12:13):x<=10;
 // A triangular wave sweeps from short to long and back while the key is held.
 export function chargePower(seconds){
  const phase=Math.max(0,seconds)/1.15%2;
@@ -77,9 +104,10 @@ export function chargePower(seconds){
 const inThrowLine=(p,q,map)=>p.y===q.y&&enemyTerritory(p.team,q.x,map)&&(q.x-p.x)*(p.team===0?1:-1)>0;
 const neighbors=(x,y)=>DIRECTIONS.map(([dx,dy])=>[x+dx,y+dy]);
 export class ZodiacGame {
- constructor({random=Math.random,teamSize=1,map='glacier',monsterRow=9,characterChoices={}}={}){this.characterChoices={...characterChoices};this.monsterRow=monsterRow===3?3:9;this.random=random;this.teamSize=this.validSize(teamSize);this.map=ARENA_MAPS.includes(map)?map:'glacier';this.reset();}
+ get duration(){return durationForMap(this.map);}
+ constructor({random=Math.random,teamSize=1,map='glacier',monsterRow=9,characterChoices={}}={}){this.characterChoices={...characterChoices};this.monsterRow=monsterRow===3?3:9;this.random=random;this.teamSize=this.validSize(teamSize);this.map=supportedMap(map)?map:'glacier';this.reset();}
  isWall(x,y){return wall(x,y,this.elapsed,this.map);}
- setMap(map){if(!ARENA_MAPS.includes(map)||!['ready','ended'].includes(this.state))return false;this.map=map;this.reset();return true;}
+ setMap(map){if(!supportedMap(map)||!['ready','ended'].includes(this.state))return false;this.map=map;this.reset();return true;}
  setMonsterRow(row){if(!['ready','ended'].includes(this.state)||![3,9].includes(row))return false;this.monsterRow=row;return true;}
  validSize(n){return Number.isInteger(n)&&n>=1&&n<=6?n:1;}
  setTeamSize(n){if(this.state!=='ready'&&this.state!=='ended')return false;this.teamSize=this.validSize(n);this.reset();return true;}
@@ -90,11 +118,15 @@ export class ZodiacGame {
    const [name,english]=GUARDIANS[character];
    const team=id<6?0:1,slot=id%6,active=slot<this.teamSize;
    const y=this.teamSize===1?9:Math.round(4+slot*10/(this.teamSize-1));
-   return {id,character,name,english,team,active,x:team?20:3,y,hp:active?MAX_HP:0,damageDealt:0,dir:team?3:1,moveCd:0,throwCd:0,charged:false,ammo:0,speedUntil:0,fistUntil:0,fistStacks:0,doubleUntil:0,reverseUntil:0,slowUntil:0};
+   let x=team?20:3;
+   // Perspective crops outer cells in the new village art. Move a spawn
+   // inwards until it lies on a real, walkable tile.
+   if(isVillageMap(this.map))while(this.isWall(x,y)&&(team?x>12:x<10))x+=team?-1:1;
+   return {id,character,name,english,team,active,x,y,hp:active?MAX_HP:0,damageDealt:0,dir:team?3:1,moveCd:0,throwCd:0,charged:false,ammo:0,speedUntil:0,fistUntil:0,fistStacks:0,doubleUntil:0,reverseUntil:0,slowUntil:0};
   });
   this.water=new Map();this.lightning=[];this.shots=[];this.supplies=[];this.events=[];
   this.nextLightning=6;this.nextSupply=[SUPPLY_INTERVAL/this.teamSize,SUPPLY_INTERVAL/this.teamSize];this.serial=0;
-  this.castleShots=[];this.nextCastleShot=CASTLE_INTERVAL;this.items=[];this.flight=null;this.nextSanta=SANTA_INTERVAL;this.monster=null;this.nextMonster=MONSTER_INTERVAL;this.monsterCount=0;this.monsterOffset=Math.min(MONSTER_COUNT-1,Math.floor(this.random()*MONSTER_COUNT));this.actions=[];this.supplyZones=[[],[]];
+  this.castleShots=[];this.nextCastleShot=CASTLE_INTERVAL;this.items=[];this.flight=null;this.nextSanta=this.map==='candy'?5:SANTA_INTERVAL;this.flightCount=0;this.monster=null;this.nextMonster=hasCenterSupplier(this.map)?10:MONSTER_INTERVAL;this.monsterCount=0;this.monsterOffset=Math.min((hasCenterSupplier(this.map)?4:MONSTER_COUNT)-1,Math.floor(this.random()*(hasCenterSupplier(this.map)?4:MONSTER_COUNT)));this.actions=[];this.supplyZones=[[],[]];
   for(let i=0;i<this.teamSize;i++){this.spawnSupply(0);this.spawnSupply(1);}
  }
  start(){if(this.state==='ready'){this.state='running';this.countdown=0;}}
@@ -121,6 +153,14 @@ export class ZodiacGame {
    if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.supplies.some(s=>s.x===x&&s.y===y)&&!this.items.some(i=>i.x===x&&i.y===y))
     candidates.push({x,y});
   }
+  // A photographed perspective can crop an outer field region completely.
+  // Still supply the team, rather than skip a scheduled drop.
+  if(!candidates.length&&isVillageMap(this.map)){
+   for(let y=0;y<HEIGHT;y++)for(let localX=0;localX<11;localX++){
+    const x=team?WIDTH-1-localX:localX;
+    if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.supplies.some(s=>s.x===x&&s.y===y)&&!this.items.some(i=>i.x===x&&i.y===y))candidates.push({x,y});
+   }
+  }
   if(!candidates.length)return false;
   const own=this.supplies.filter(s=>s.team===team);
   if(own.length>=MAX_SUPPLIES*this.teamSize){
@@ -136,7 +176,7 @@ export class ZodiacGame {
   if(i>=0&&!p.ammo){this.supplies.splice(i,1);p.ammo=p.doubleUntil>this.elapsed?3:1;this.event('supply',p.x,p.y);}
   const j=this.lightning.findIndex(l=>l.x===p.x&&l.y===p.y);
   if(j>=0&&!p.charged){this.lightning.splice(j,1);p.charged=true;this.event('pickup',p.x,p.y);}
-  const k=this.items.findIndex(item=>item.team===p.team&&item.x===p.x&&item.y===p.y&&this.elapsed-item.at>=.8);
+  const k=this.items.findIndex(item=>item.team===p.team&&item.x===p.x&&item.y===p.y&&itemHasLanded(item,this.elapsed));
   if(k>=0){const [item]=this.items.splice(k,1);this.applyItem(p,item.type);this.event('item',p.x,p.y);}
  }
  applyItem(p,type){
@@ -161,10 +201,15 @@ export class ZodiacGame {
   }
  }
  startSanta(){
-  const direction=this.random()<.5?1:-1;
-  this.flight={start:this.elapsed,direction,y0:this.random(),y1:this.random(),z0:this.random(),z1:this.random(),dropped:false};
+  const carrier=supplyCarrierForMap(this.map);
+  const direction=carrier==='santa'?(this.random()<.5?1:-1):(this.flightCount%2===0?1:-1);
+  this.flightCount++;
+  const y0=this.random(),y1=this.random(),z0=this.random(),z1=this.random();
+  // Sweep across the central playable field. Alternate left/right trips
+  // on the beach and in the spring village.
+  this.flight={start:this.elapsed,direction,carrier,y0:carrier==='santa'?y0:.58+y0*.14,y1:carrier==='santa'?y1:.58+y1*.14,z0,z1,dropped:false};
  }
- dropItems(origin=this.flight?flightPoint(this.flight,.5):{x:11.5,y:9,z:1.2},count=1){
+ dropItems(origin=this.flight?{...flightPoint(this.flight,.5),carrier:this.flight.carrier}:{x:11.5,y:9,z:1.2},count=1){
   for(const team of [0,1]){
    const spots=[];
    for(let y=1;y<HEIGHT-1;y++)for(let x=team?13:2;x<=(team?21:10);x++)
@@ -221,11 +266,16 @@ export class ZodiacGame {
   // but solid obstacles remain impassable and do not conduct electricity.
   const size=Math.max(BASE_BLAST_SIZE,Math.min(MAX_BLAST_SIZE,Math.round(shot.size||BASE_BLAST_SIZE)));
   const height=size+1;
-  const minX=shot.team===0?(this.map==='glacier'?12:13):0,maxX=shot.team===0?WIDTH-1:10;
+  const minX=shot.team===0?(this.map==='glacier'||isVillageMap(this.map)?12:13):0,maxX=shot.team===0?WIDTH-1:10;
   const left=Math.max(minX,Math.min(maxX-size+1,x-Math.floor((size-1)/2)));
   const top=Math.max(0,Math.min(HEIGHT-height,y-Math.floor((height-1)/2)));
   const cells=[];
-  for(let b=top;b<top+height;b++)for(let a=left;a<left+size;a++)cells.push([a,b]);
+  for(let b=top;b<top+height;b++)for(let a=left;a<left+size;a++){
+   // The village images have solid, permanently visible walls. Do not
+   // record splash cells underneath their castles or divider.
+   if(isVillageMap(this.map)&&this.isWall(a,b))continue;
+   cells.push([a,b]);
+  }
   for(const [a,b] of cells){
    const k=key(a,b),old=this.water.get(k);
    this.water.set(k,{x:a,y:b,expires:Math.max(old?.expires??0,this.elapsed+waterLife(size)),electricUntil:old?.electricUntil??0,electric:(old?.electricUntil??0)>this.elapsed});
@@ -268,8 +318,8 @@ export class ZodiacGame {
    const d=this.route(p,(x,y)=>!this.water.get(key(x,y))?.electric);
    if(d!==null){this.move(p.id,d);return;}
   }
-  if(this.items.some(item=>item.team===p.team&&this.elapsed-item.at>=.8)){
-   const d=this.route(p,(x,y)=>this.items.some(item=>item.team===p.team&&item.x===x&&item.y===y&&this.elapsed-item.at>=.8));
+  if(this.items.some(item=>item.team===p.team&&itemHasLanded(item,this.elapsed))){
+   const d=this.route(p,(x,y)=>this.items.some(item=>item.team===p.team&&item.x===x&&item.y===y&&itemHasLanded(item,this.elapsed)));
    if(d!==null){this.move(p.id,d);return;}
   }
   if(!p.ammo&&!p.charged){
@@ -303,7 +353,7 @@ export class ZodiacGame {
   if(this.state!=='running'||dt<=1e-8)return;
   let remaining=Math.min(dt,.25);
   while(remaining>1e-8&&this.state==='running'){
-   const t=Math.min(.025,remaining);remaining-=t;this.elapsed=Math.min(DURATION,this.elapsed+t);
+   const t=Math.min(.025,remaining);remaining-=t;this.elapsed=Math.min(this.duration,this.elapsed+t);
    for(const p of this.players){
     const previousMoveCd=p.moveCd;
     p.moveCd=Math.max(0,previousMoveCd-t);
@@ -320,26 +370,28 @@ export class ZodiacGame {
      if(control.throw||control.kick)this.throwBall(p.id,control.power??.5);
     }else this.ai(p);
    }
-   if(this.map==='glacier'){
-    if(this.elapsed+1e-8>=this.nextMonster&&this.nextMonster<DURATION){
-     this.monster={start:this.nextMonster,kind:MONSTER_ORDER[(this.monsterOffset+this.monsterCount)%MONSTER_COUNT],dance:'zero-two',dropped:false,row:this.monsterRow};
-     this.monsterCount++;this.nextMonster+=MONSTER_INTERVAL;
+   if(this.map==='glacier'||isVillageMap(this.map)){
+    if(this.elapsed+1e-8>=this.nextMonster&&this.nextMonster<this.duration){
+     this.monster={start:this.nextMonster,kind:hasCenterSupplier(this.map)?(this.monsterOffset+this.monsterCount)%4:MONSTER_ORDER[(this.monsterOffset+this.monsterCount)%MONSTER_COUNT],dance:'zero-two',dropped:false,row:this.monsterRow};
+     this.monsterCount++;this.nextMonster+=hasCenterSupplier(this.map)?10:MONSTER_INTERVAL;
     }
     if(this.monster){
      const progress=this.elapsed-this.monster.start;
-     if(progress+1e-8>=2&&!this.monster.dropped){this.dropItems({x:11.5,y:this.monster.row??this.monsterRow,z:1.2},3);this.monster.dropped=true;}
-     if(progress+1e-8>=MONSTER_DURATION)this.monster=null;
+     const themed=hasCenterSupplier(this.map),timing=themed?centerTiming(this.map):null;
+     const dropAt=themed?timing.entry:2;
+     if(progress+1e-8>=dropAt&&!this.monster.dropped){this.dropItems({x:11.5,y:this.monster.row??this.monsterRow,z:1.2},3);this.monster.dropped=true;}
+     if(progress+1e-8>=(themed?timing.entry+timing.hold+timing.exit:MONSTER_DURATION))this.monster=null;
     }
    }
    {
-    while(this.elapsed+1e-8>=this.nextSanta){this.startSanta();this.nextSanta+=SANTA_INTERVAL;}
+    while(this.elapsed+1e-8>=this.nextSanta){if(!hasCenterSupplier(this.map)||this.map==='candy')this.startSanta();this.nextSanta+=SANTA_INTERVAL;}
     if(this.flight){
      const progress=(this.elapsed-this.flight.start)/SANTA_DURATION;
      if(progress>=.5&&!this.flight.dropped){this.dropItems();this.flight.dropped=true;}
      if(progress>=1)this.flight=null;
     }
    }
-   while(this.elapsed+1e-8>=this.nextCastleShot&&this.nextCastleShot<DURATION){
+   while(this.elapsed+1e-8>=this.nextCastleShot&&this.nextCastleShot<this.duration){
     for(const team of [0,1]){
      this.castleShots.push({team,start:this.nextCastleShot,target:castleTarget(team,this.random),landed:false});
     }
@@ -385,8 +437,8 @@ export class ZodiacGame {
    }
    this.events=this.events.filter(e=>this.elapsed-e.at<1);
    const alive=[0,1].map(team=>this.players.some(p=>p.team===team&&p.hp>0));
-   if(!alive[0]||!alive[1]||this.elapsed>=DURATION-1e-8){
-    if(this.elapsed>=DURATION-1e-8)this.elapsed=DURATION;
+   if(!alive[0]||!alive[1]||this.elapsed>=this.duration-1e-8){
+    if(this.elapsed>=this.duration-1e-8)this.elapsed=this.duration;
     this.state='ended';this.reason=(!alive[0]||!alive[1])?'elimination':'snowfall';
     const [a,b]=this.totals();this.winner=a===b?null:a>b?0:1;
    }

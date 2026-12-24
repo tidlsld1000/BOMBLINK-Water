@@ -1,8 +1,15 @@
 // Recorded background music uses Web Audio after a real user gesture.
 // HTMLMediaElement is retained as a fallback for browsers without Web Audio.
 export const clampVolume=v=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):1;
-export function createGameAudio(){
- const url=new URL('./christmas-memories.mp3',import.meta.url).href;
+export const MAP_MUSIC=Object.freeze({
+ glacier:'./christmas-memories.mp3',
+ blossom:'./arena-blossom-music-v082.mp3',
+ candy:'./arena-candy-music-v082.mp3',
+ beach:'./arena-beach-music-v082.mp3'
+});
+export function createGameAudio(initialMap='glacier'){
+ const trackFor=map=>MAP_MUSIC[map]||MAP_MUSIC.glacier;
+ let track=trackFor(initialMap),url=new URL(track,import.meta.url).href,trackEpoch=0;
  const AudioContextClass=globalThis.AudioContext||globalThis.webkitAudioContext;
  const audio=new Audio(url);audio.loop=false;audio.preload=AudioContextClass?'none':'auto';
  let musicVolume=.65,effectsVolume=.55,enabled=true,context=null,active=false,started=false,blocked=false,pending=false,seen=new Set(),lastTime=-1;
@@ -31,12 +38,22 @@ export function createGameAudio(){
  }
  function prepareBuffer(){
   if(decodeStarted||!context||!usesWebAudio())return;
-  decodeStarted=true;
+  decodeStarted=true;const epoch=trackEpoch;
   bytes??=fetch(url).then(r=>{if(!r.ok)throw Error('Audio HTTP '+r.status);return r.arrayBuffer();}).catch(()=>null);
   bytes.then(data=>{
    if(!data)throw Error('Music download failed');
    return context.decodeAudioData(data);
-  }).then(decoded=>{buffer=decoded;}).catch(()=>{webFailed=true;audio.preload='auto';});
+  }).then(decoded=>{if(epoch===trackEpoch)buffer=decoded;}).catch(()=>{if(epoch===trackEpoch){webFailed=true;audio.preload='auto';}});
+ }
+ function setMap(map){
+  const next=trackFor(map);if(next===track)return;
+  track=next;trackEpoch++;resetTrack();
+  url=new URL(track,import.meta.url).href;
+  buffer=null;bytes=null;decodeStarted=false;webFailed=false;
+  active=false;started=false;lastTime=-1;pending=false;seen.clear();
+  audio.src=url;audio.preload=AudioContextClass?'none':'auto';audio.load?.();
+  // A map change in a lobby cannot keep playing the preceding soundtrack.
+  if(context)prepareBuffer();
  }
  function unlock(){
   blocked=false;
@@ -51,10 +68,10 @@ export function createGameAudio(){
  }
  function play(){
   if(pending||!audio.paused||audio.ended||finished)return;
-  pending=true;
+  pending=true;const epoch=trackEpoch;
   try{
    const promise=audio.play();
-   Promise.resolve(promise).then(()=>{blocked=false;}).catch(e=>{if(e?.name!=='AbortError')blocked=true;}).finally(()=>{pending=false;});
+   Promise.resolve(promise).then(()=>{if(epoch===trackEpoch)blocked=false;}).catch(e=>{if(epoch===trackEpoch&&e?.name!=='AbortError')blocked=true;}).finally(()=>{if(epoch===trackEpoch)pending=false;});
   }catch{pending=false;blocked=true;}
  }
  function startSource(){
@@ -102,7 +119,7 @@ export function createGameAudio(){
  return {
   get enabled(){return enabled;},get musicVolume(){return musicVolume;},get effectsVolume(){return effectsVolume;},
   get status(){return status();},get needsGesture(){return enabled&&musicVolume>0&&(blocked||(usesWebAudio()&&(!context||context.state!=='running')));},
-  unlock,
+  unlock,setMap,get track(){return track;},
   setEnabled(v){enabled=!!v;if(!enabled){audio.pause();stopSource();globalThis.speechSynthesis?.cancel();}blocked=false;save();},
   setVolumes(m,e){musicVolume=clampVolume(m);effectsVolume=clampVolume(e);audio.volume=musicVolume;if(webGain)webGain.gain.value=musicVolume;save();},
   sync(state,elapsed,events=[]){

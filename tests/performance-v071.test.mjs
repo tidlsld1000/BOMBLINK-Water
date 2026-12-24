@@ -10,7 +10,10 @@ import {ZodiacGame} from '../public/zodiac-engine.mjs';
 const dir=new URL('../public/',import.meta.url);
 test('original image dimensions preserved and WebP asset traffic reduced at least 65%',async()=>{
  const source=await readFile(new URL('zodiac-game.mjs',dir),'utf8')+await readFile(new URL('character-art.mjs',dir),'utf8');
- const names=[...new Set(source.match(/[\w-]+\.webp/g))];
+ // This regression compares the thirteen legacy PNG-to-WebP conversions.
+ // Village backgrounds are native, user-supplied WebP artwork without PNG
+ // originals and have separate geometry/asset coverage.
+ const names=[...new Set(source.match(/[\w-]+\.webp/g))].filter(name=>!name.startsWith('arena-'));
  let before=0,after=0;
  for(const name of names){
   const png=new URL(name.replace(/\.webp$/,'.png'),dir),webp=new URL(name,dir);

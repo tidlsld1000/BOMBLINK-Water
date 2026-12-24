@@ -36,3 +36,26 @@ export function drawGardenTree(c,x,y,t){
  }
  c.restore();
 }
+
+export function drawAuroraTree(c,x,y,t){
+ c.save();c.translate(x*t,y*t);c.scale(t/48,t/48);
+ oval(c,24,43,22,5,'#081d3155');
+ poly(c,[[19,30],[29,30],[30,44],[18,44]],'#79543d','#4b3429');
+ const shades=['#66f0ba','#35c9a0','#159579'];
+ for(let i=0;i<3;i++){
+  const top=4+i*10,half=17-i*3;
+  poly(c,[[24,top],[24-half,top+17],[24+half,top+17]],shades[i],'#126d65');
+  c.strokeStyle='#bcffe2aa';c.lineWidth=1.4;c.beginPath();c.moveTo(24,top+3);c.lineTo(24,top+14);c.stroke();
+ }
+ c.restore();
+}
+export function drawAuroraCrystal(c,x,y,t){
+ c.save();c.translate(x*t,y*t);c.scale(t/48,t/48);
+ oval(c,24,42,21,5,'#081d3155');
+ const glow=c.createRadialGradient(24,22,2,24,26,25);glow.addColorStop(0,'#bcfff9');glow.addColorStop(.35,'#6ce7e4');glow.addColorStop(1,'#397cc7');
+ poly(c,[[24,4],[36,17],[33,37],[24,44],[14,35],[11,18]],glow,'#d5ffff');
+ poly(c,[[24,4],[24,44],[14,35],[11,18]],'#b5ffed88');
+ c.strokeStyle='#e8ffff';c.lineWidth=1.3;c.beginPath();c.moveTo(24,8);c.lineTo(28,21);c.lineTo(24,39);c.stroke();
+ c.restore();
+}
+

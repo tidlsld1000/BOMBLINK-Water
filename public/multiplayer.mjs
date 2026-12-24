@@ -2,10 +2,11 @@ import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
 import {unpackWater} from './snapshot-water.mjs?v=071';
 import {createSnapshotPlayback} from './network-playback.mjs?v=070';
 import {createCharacterPicker} from './character-picker.mjs';
-import {APP_VERSION} from './version.mjs';
+import {APP_VERSION} from './version.mjs?v=079';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale } from './connection-health.mjs';
-export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
+import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
+export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
  const params=new URLSearchParams(location.search);
  if(params.get('online')!=='1')return null;
  document.body.classList.add('online-mode');
@@ -19,7 +20,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
  <div id="netEntry">
  <label>닉네임 <input id="netName" maxlength="16" autocomplete="nickname" placeholder="닉네임"></label>
  <div class="net-settings"><label>팀당 인원 <select id="netSize"><option value="1">1 vs 1</option><option value="2">2 vs 2</option><option value="3">3 vs 3</option><option value="4">4 vs 4</option><option value="5">5 vs 5</option><option value="6">6 vs 6</option></select></label>
- <label>경기장 <select id="netMap"><option value="glacier">빙하 경기장</option><option value="garden">황금 정원 경기장</option></select></label></div>
+ <label>경기장 <select id="netMap"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option></select></label></div>
  <label>참가할 팀 <select id="netEntryTeam"><option value="auto">자동 배정</option><option value="0">블루팀</option><option value="1">그린팀</option></select></label>
  <button id="netCreate" class="primary">방 만들기</button>
  <label>초대 코드 <input id="netCode" maxlength="6" autocomplete="off" placeholder="6자리 코드"></label>
@@ -46,6 +47,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
  badge.hidden=true;document.body.append(badge);
 
  const $=id=>panel.querySelector('#'+id);
+ createPointerSelect($('netSize'));createPointerSelect($('netMap'));
  const getSaved=()=>{try{return JSON.parse(sessionStorage.getItem('bomblink-room')||'null');}catch{return null;}};
  const save=v=>{try{if(v)sessionStorage.setItem('bomblink-room',JSON.stringify(v));else sessionStorage.removeItem('bomblink-room');}catch{}};
  const loopback=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
@@ -120,7 +122,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
    button.disabled=selected||count>=lobby.size||lobby.phase!=='lobby'||socket?.readyState!==WebSocket.OPEN;
   }
   $('netRoomCode').textContent=lobby.code;refreshInvite();
-  status(lobby.size+' vs '+lobby.size+' · '+(lobby.map==='glacier'?'빙하':'황금 정원')+' · '+lobby.members.filter(m=>m.online).length+'명 접속 · AI '+(lobby.ai??[]).length+'명');
+  status(lobby.size+' vs '+lobby.size+' · '+({glacier:'빙하',blossom:'벚꽃 봄 마을',candy:'사탕 디저트 마을',beach:'여름 해변 마을'}[lobby.map]??'빙하')+' · '+lobby.members.filter(m=>m.online).length+'명 접속 · AI '+(lobby.ai??[]).length+'명');
   const members=$('netMembers');members.replaceChildren();
   for(const team of [0,1]){
    const group=document.createElement('div');group.className='net-team';
@@ -169,7 +171,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
      badge.textContent=latency+' ms';
     }
    }else if(msg.type==='welcome'){myId=msg.id;code=msg.code;saved={code,token:msg.token};save(saved);resuming=false;error('');}
-   else if(msg.type==='lobby'){error('');lobby=msg;resultsAck.onLobby(msg.phase);const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();}
+   else if(msg.type==='lobby'){error('');lobby=msg;onLobbyMap(msg.map);resultsAck.onLobby(msg.phase);const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();}
    else if(msg.type==='state'){
     const state=msg.state,previousState=game.state;
     // Resuming a socket can replay a finished match. A player who has already
@@ -200,16 +202,17 @@ export function createMultiplayer(game,{onMapChange=()=>{},onAudioUnlock=()=>{},
  function enter(type){
   const name=$('netName').value.trim();if(!validCharacter(entryCharacter)){error('캐릭터를 선택하세요.');return;}if(!name){error('닉네임을 입력하세요.');return;}
   localStorage.setItem('bomblink-name',name);error('');
+  if(type==='create')onLobbyMap($('netMap').value);
   const team=$('netEntryTeam').value;
   if(!send({type,name,...(team==='auto'?{}:{team:Number(team)}),character:entryCharacter,code:$('netCode').value.trim().toUpperCase(),size:Number($('netSize').value),map:$('netMap').value}))error('서버에 연결되지 않았습니다.');
  }
  for(const button of teamButtons)button.onclick=()=>{
   if(!send({type:'team',team:Number(button.dataset.team)}))error('서버에 연결되지 않았습니다.');else error('');
  };
- for(const button of panel.querySelectorAll('[data-ai]'))button.onclick=()=>{
+ for(const button of panel.querySelectorAll('[data-ai]')){pointerOnlyButton(button);button.onclick=()=>{
   if(!lobby||lobby.version!==APP_VERSION)return error('서버를 V'+APP_VERSION+'로 재시작하세요.');
   error('');if(!send({type:'aiDelta',team:Number(button.dataset.ai),delta:Number(button.dataset.delta)}))error('서버에 연결되지 않았습니다.');
- };
+ };}
  $('netMusicPrepare').onclick=()=>{onAudioUnlock();$('netAudioStatus').textContent=getAudioStatus();};
  $('netBots').onchange=()=>{error('');if(!send({type:'fillBots',value:$('netBots').checked})){error('서버에 연결되지 않았습니다.');display();}};
  $('netCreate').onclick=()=>enter('create');$('netJoin').onclick=()=>enter('join');
