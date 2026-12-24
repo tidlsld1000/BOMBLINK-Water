@@ -88,3 +88,22 @@ test('live ping and resume replace the previous connection',async()=>{
   b.send({type:'ready',value:true});
  }finally{for(const ws of clients)ws.terminate();app.close();}
 });
+
+test('only lobby host changes map; resets readiness and starts on selected map',()=>{
+ const rooms=new Rooms(),a=fake(),b=fake();
+ const room=rooms.create(a,{name:'Host',size:1});
+ rooms.join(b,{name:'Guest',code:room.code});
+ const [host,guest]=room.members;
+ rooms.ready(room,host,true);rooms.ready(room,guest,true);
+ assert.throws(()=>rooms.setMap(room,guest,'beach'),/방장/);
+ assert.throws(()=>rooms.setMap(room,host,'invalid'),/경기장/);
+ assert.equal(room.map,'glacier');assert.ok(host.ready&&guest.ready);
+ for(const map of ['blossom','candy','beach','glacier','beach']){
+  rooms.setMap(room,host,map);
+  assert.equal(a.messages.at(-1).map,map);assert.equal(b.messages.at(-1).map,map);
+  assert.ok(!host.ready&&!guest.ready);
+ }
+ rooms.ready(room,host,true);rooms.ready(room,guest,true);
+ rooms.start(room,host,false);assert.equal(room.game.map,'beach');
+ assert.throws(()=>rooms.setMap(room,host,'candy'),/대기실/);
+});

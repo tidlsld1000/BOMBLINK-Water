@@ -7,7 +7,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=070';
 import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=071';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=079';
+import {createMultiplayer} from './multiplayer.mjs?v=087';
 import {createResultsUI} from './results-ui.mjs?v=072';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';

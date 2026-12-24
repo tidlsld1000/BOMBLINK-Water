@@ -99,6 +99,7 @@ export function createServer(){
     }
     if(!room||!member||member.ws!==ws)throw Error('먼저 방에 참가하세요.');
     if(msg.type==='team')rooms.chooseTeam(room,member,msg.team);
+    else if(msg.type==='map')rooms.setMap(room,member,msg.map);
     else if(msg.type==='character')rooms.chooseCharacter(room,member,msg.character);
     else if(msg.type==='ai')rooms.setAI(room,member,msg.team,msg.count);
     else if(msg.type==='aiDelta')rooms.changeAI(room,member,msg.team,msg.delta);

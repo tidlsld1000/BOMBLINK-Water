@@ -74,6 +74,15 @@ export class Rooms {
   // The client must receive its new slot ID before the updated lobby.
   this.welcome(room,m);
  }
+ setMap(room,m,map){
+  if(room.host!==m.id||room.phase!=='lobby')throw Error('대기실 방장만 경기장을 변경할 수 있습니다.');
+  if(!ARENA_MAPS.includes(map))throw Error('경기장을 확인하세요.');
+  if(room.map!==map){
+   room.map=map;
+   for(const x of room.members)x.ready=false;
+  }
+  this.broadcastLobby(room);
+ }
  chooseCharacter(room,m,character){
   if(room.phase!=='lobby')throw Error('대기실에서만 캐릭터를 선택할 수 있습니다.');
   if(!validCharacter(character))throw Error('캐릭터를 확인하세요.');
