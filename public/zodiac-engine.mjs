@@ -1,7 +1,8 @@
 import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=090';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
-import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=079';
-import {CANDY_FOREST_ORIGIN,itemHasLanded} from './candy-supply.mjs?v=079';
+import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=091';
+import {CANDY_FOREST_ORIGIN} from './candy-supply.mjs?v=079';
+import {BALLOON_FLIGHT,supplyReady,itemReady,pickupAlive,addLifetime,itemLanding} from './pickup-lifetime.mjs?v=091';
 export { GUARDIANS };
 // Local water arena simulation.
 export const COUNTDOWN_DURATION=3;
@@ -127,7 +128,7 @@ export class ZodiacGame {
   this.water=new Map();this.lightning=[];this.shots=[];this.supplies=[];this.events=[];
   this.nextLightning=6;this.nextSupply=[SUPPLY_INTERVAL/this.teamSize,SUPPLY_INTERVAL/this.teamSize];this.serial=0;
   this.castleShots=[];this.nextCastleShot=CASTLE_INTERVAL;this.items=[];this.flight=null;this.nextSanta=this.map==='candy'?5:SANTA_INTERVAL;this.flightCount=0;this.monster=null;this.nextMonster=hasCenterSupplier(this.map)?10:MONSTER_INTERVAL;this.monsterCount=0;this.monsterOffset=Math.min((hasCenterSupplier(this.map)?4:MONSTER_COUNT)-1,Math.floor(this.random()*(hasCenterSupplier(this.map)?4:MONSTER_COUNT)));this.actions=[];this.supplyZones=[[],[]];
-  for(let i=0;i<this.teamSize;i++){this.spawnSupply(0);this.spawnSupply(1);}
+  for(let i=0;i<this.teamSize;i++){this.spawnSupply(0,true);this.spawnSupply(1,true);}
  }
  start(){if(this.state==='ready'){this.state='running';this.countdown=0;}}
  startCountdown(){if(this.state==='ready'){this.countdown=COUNTDOWN_DURATION;this.state='countdown';return true;}return false;}
@@ -135,7 +136,7 @@ export class ZodiacGame {
  select(id){if(id>=0&&id<6&&this.players[id].active&&this.players[id].hp>0)this.selected=id;}
  event(type,x,y){this.events.push({type,x,y,at:this.elapsed});}
  occupied(x,y,except){return this.players.some(p=>p.id!==except&&p.hp>0&&p.x===x&&p.y===y);}
- spawnSupply(team){
+ spawnSupply(team,initial=false){
   // Shuffle six field regions per team so every region is visited before a repeat.
   if(!this.supplyZones[team].length){
    const zones=[0,1,2,3,4,5];
@@ -168,15 +169,18 @@ export class ZodiacGame {
    this.supplies.splice(this.supplies.indexOf(oldest),1);
   }
   const spot=pick(candidates,this.random);
-  this.supplies.push({...spot,team,at:this.elapsed});
+  this.supplies.push(addLifetime({...spot,team,at:this.elapsed},this.elapsed+(initial?0:BALLOON_FLIGHT)));
   return true;
  }
  collect(p){
-  const i=this.supplies.findIndex(s=>s.team===p.team&&s.x===p.x&&s.y===p.y&&this.elapsed-s.at>=.6);
-  if(i>=0&&!p.ammo){this.supplies.splice(i,1);p.ammo=p.doubleUntil>this.elapsed?3:1;this.event('supply',p.x,p.y);}
-  const j=this.lightning.findIndex(l=>l.x===p.x&&l.y===p.y);
+  // Grid positions reserve the next cell at move start. Collect only when
+  // the feet actually arrive there, not while still running from the last cell.
+  if(p.motion&&this.elapsed+1e-8<p.motion.at+p.motion.duration)return;
+  const i=this.supplies.findIndex(s=>s.team===p.team&&s.x===p.x&&s.y===p.y&&supplyReady(s,this.elapsed));
+  if(i>=0&&!p.ammo){this.supplies.splice(i,1);p.ammo=p.doubleUntil>this.elapsed?3:1;p.balloonPickup={at:this.elapsed,x:p.x,y:p.y};this.event('supply',p.x,p.y);}
+  const j=this.lightning.findIndex(l=>l.x===p.x&&l.y===p.y&&pickupAlive(l,this.elapsed));
   if(j>=0&&!p.charged){this.lightning.splice(j,1);p.charged=true;this.event('pickup',p.x,p.y);}
-  const k=this.items.findIndex(item=>item.team===p.team&&item.x===p.x&&item.y===p.y&&itemHasLanded(item,this.elapsed));
+  const k=this.items.findIndex(item=>item.team===p.team&&item.x===p.x&&item.y===p.y&&itemReady(item,this.elapsed));
   if(k>=0){const [item]=this.items.splice(k,1);this.applyItem(p,item.type);this.event('item',p.x,p.y);}
  }
  applyItem(p,type){
@@ -218,7 +222,8 @@ export class ZodiacGame {
    for(let n=0;n<count&&spots.length;n++){
     const index=Math.min(spots.length-1,Math.floor(this.random()*spots.length));
     const [spot]=spots.splice(index,1);
-    this.items.push({...spot,team,type:pick(ITEM_TYPES,this.random),at:this.elapsed,from:origin});
+    const item={...spot,team,type:pick(ITEM_TYPES,this.random),at:this.elapsed,from:origin};
+    this.items.push(addLifetime(item,itemLanding(item)));
    }
   }
  }
@@ -237,13 +242,13 @@ export class ZodiacGame {
   const trail=p.motionTrail??(p.motionTrail=[]);
   trail.push([Math.round(at*1000),Math.round(duration*1000),y*WIDTH+x,dir]);
   if(trail.length>16)trail.shift();
-  this.collect(p);return true;
+  return true;
  }
  spawnLightning(){
   const spots=[];
   for(let y=1;y<HEIGHT-1;y++)for(let x=1;x<WIDTH-1;x++)
    if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.lightning.some(l=>l.x===x&&l.y===y))spots.push({x,y});
-  if(spots.length){const s=spots[Math.min(spots.length-1,Math.floor(this.random()*spots.length))];this.lightning.push({...s,expires:this.elapsed+18});}
+  if(spots.length){const s=spots[Math.min(spots.length-1,Math.floor(this.random()*spots.length))];this.lightning.push(addLifetime({...s,at:this.elapsed},this.elapsed));}
  }
  throwTargets(id,confirmedPlayer=this.players[id]){
   const p=confirmedPlayer;if(!p||p.hp<=0)return [];
@@ -257,11 +262,11 @@ export class ZodiacGame {
   const p=this.players[id];if(this.state!=='running'||!p||p.hp<=0||p.throwCd>0||(!p.ammo&&!p.charged))return false;
   const targets=this.throwTargets(id);if(!targets.length)return false;
   const target=targetForPower(targets,power);
-  const lightningOnly=p.charged&&!p.ammo;
-  const [dx,dy]=DIRECTIONS[teamThrowDirection(p.team)];p.throwCd=THROW_COOLDOWN;if(p.ammo)p.ammo--;
+  const lightningOnly=p.charged&&!p.ammo,launch=visualPosition(p,this.elapsed);
+  const [dx,dy]=DIRECTIONS[teamThrowDirection(p.team)];p.throwCd=THROW_COOLDOWN;if(p.ammo)p.ammo--;if(!p.ammo)delete p.balloonPickup;
   this.actions.push({owner:id,at:this.elapsed});
   this.shots.push({id:++this.serial,owner:id,team:p.team,x:p.x,y:p.y,dx,dy,targetX:target.x,targetY:target.y,
-   distance:target.distance,steps:0,charge:p.charged,lightningOnly,size:blastSize(p,this.elapsed),clock:0});
+   distance:target.distance,steps:0,launch,charge:p.charged,lightningOnly,size:blastSize(p,this.elapsed),clock:0});
   p.charged=false;this.event('throw',p.x,p.y);return true;
  }
  kick(id){return this.throwBall(id);}
@@ -323,13 +328,13 @@ export class ZodiacGame {
    const d=this.route(p,(x,y)=>!this.water.get(key(x,y))?.electric);
    if(d!==null){this.move(p.id,d);return;}
   }
-  if(this.items.some(item=>item.team===p.team&&itemHasLanded(item,this.elapsed))){
-   const d=this.route(p,(x,y)=>this.items.some(item=>item.team===p.team&&item.x===x&&item.y===y&&itemHasLanded(item,this.elapsed)));
+  if(this.items.some(item=>item.team===p.team&&itemReady(item,this.elapsed))){
+   const d=this.route(p,(x,y)=>this.items.some(item=>item.team===p.team&&item.x===x&&item.y===y&&itemReady(item,this.elapsed)));
    if(d!==null){this.move(p.id,d);return;}
   }
   if(!p.ammo&&!p.charged){
    this.collect(p);if(!p.ammo&&!p.charged){
-    const d=this.route(p,(x,y)=>this.lightning.some(l=>l.x===x&&l.y===y)||this.supplies.some(s=>s.team===p.team&&s.x===x&&s.y===y&&this.elapsed-s.at>=.6));
+    const d=this.route(p,(x,y)=>this.lightning.some(l=>l.x===x&&l.y===y)||this.supplies.some(s=>s.team===p.team&&s.x===x&&s.y===y&&supplyReady(s,this.elapsed)));
     if(d!==null)this.move(p.id,d);return;
    }
   }
@@ -359,6 +364,10 @@ export class ZodiacGame {
   let remaining=Math.min(dt,.25);
   while(remaining>1e-8&&this.state==='running'){
    const t=Math.min(.025,remaining);remaining-=t;this.elapsed=Math.min(this.duration,this.elapsed+t);
+   // Expire each object independently before any collection or AI routing.
+   this.supplies=this.supplies.filter(s=>pickupAlive(s,this.elapsed));
+   this.items=this.items.filter(i=>pickupAlive(i,this.elapsed));
+   this.lightning=this.lightning.filter(l=>pickupAlive(l,this.elapsed));
    for(const p of this.players){
     const previousMoveCd=p.moveCd;
     p.moveCd=Math.max(0,previousMoveCd-t);
@@ -419,7 +428,6 @@ export class ZodiacGame {
    for(const p of this.players)if(p.doubleUntil<=this.elapsed&&p.ammo>1)p.ammo=1;
    for(let team=0;team<2;team++)while(this.elapsed+1e-8>=this.nextSupply[team]){this.spawnSupply(team);this.nextSupply[team]+=SUPPLY_INTERVAL/this.teamSize;}
    while(this.elapsed+1e-8>=this.nextLightning){this.spawnLightning();this.nextLightning+=6;}
-   this.lightning=this.lightning.filter(l=>l.expires>this.elapsed);
    for(const s of this.shots){
     if(s.done)continue;s.clock+=t;
     while(s.clock>=.065&&!s.done){

@@ -2,7 +2,7 @@ import {unpackMotionTrail} from './motion-trail.mjs?v=089';
 // Authoritative waypoint presentation, shared by local and remote actors.
 // Every transmitted move is already accepted by the server. Never extrapolate
 // a speculative tile, restart an in-flight stride, or snap to a late snapshot.
-import {BASE_MOVE_SECONDS,DIRECTIONS,WIDTH,HEIGHT,visualPosition,wall} from './zodiac-engine.mjs?v=090';
+import {BASE_MOVE_SECONDS,DIRECTIONS,WIDTH,HEIGHT,visualPosition,wall} from './zodiac-engine.mjs?v=091';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const EPS=1e-6;
 export const MAX_PRESENTED_STEP=.42;

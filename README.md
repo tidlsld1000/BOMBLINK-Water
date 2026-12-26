@@ -244,3 +244,9 @@ npm test
 - 기존의 과도한 전투 사각형 마스크 대신 실제 젖은 발판 다각형만 지웁니다. 물 장판, 번개, 물풍선과 플레이어는 계속 보급 캐릭터 앞에 그려집니다.
 - 원본 PNG 및 준비된 작업 스레드 비트맵 어느 하나라도 로드되면 표시하도록 개선했습니다.
 - 캐릭터 순환, 보급 아이템의 위치와 개수, 경기 시간, 다른 맵의 연출 및 V0.8.9 이동 동기화는 기존과 동일합니다.
+
+## V0.9.1
+- All four arenas retain the same rules, with visible court-edge tiles and both castle approaches accessible; the divider, castle bodies and foreground lantern bases stay solid.
+- Eleven guardians have alternating planted/swinging legs; the snake uses its original coiled-tail motion. Gait phase follows displayed travel distance instead of packet arrival or a free-running clock.
+- Each unclaimed water balloon, lightning pickup, and special item expires five seconds after landing, including candy-forest deliveries; held items, status effects and water-puddle rules are unchanged.
+- Collection occurs when the player's feet arrive, with a short transfer from ground to carried balloon. Moving kicks start visually from the actual position without changing the authoritative hit calculation.

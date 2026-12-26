@@ -2,24 +2,24 @@ import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
 import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=090';
 import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=088';
-import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=070';
-import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=070';
-import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=070';
-import {paintCharacter,portrait as drawPortrait} from './character-art.mjs?v=088';
+import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=091';
+import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=091';
+import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
+import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=090';
+import {createMultiplayer} from './multiplayer.mjs?v=091';
 import {createResultsUI} from './results-ui.mjs?v=072';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
-import {guardianMotion,drawCrescent} from './arena-motion-v057.mjs?v=070';
+import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=091';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=088';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=091';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=090';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=091';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
-import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=070';
+import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=091';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
@@ -27,6 +27,7 @@ import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSlei
 import {drawGardenBlock,drawGardenTree,drawAuroraTree,drawAuroraCrystal} from './garden-arena.mjs?v=073';
 import {drawVillageDivider,drawVillageMonster,drawVillageDrift,drawCandyBalloons,drawCandySugarAccumulation} from './village-arenas.mjs?v=079';
 import {CANDY_FOREST_ORIGIN,itemTravelTime,candySupplyPose,drawCandyForest,drawCandyLaunch} from './candy-supply.mjs?v=079';
+import {supplyProgress,pickupOpacity,carryBalloon} from './pickup-lifetime.mjs?v=091';
 import {drawVillageCarrier} from './village-supply.mjs?v=078';
 import {createGameAudio} from './game-audio.mjs?v=082';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=078';
@@ -94,7 +95,27 @@ let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,ch
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
 const playerPosition=p=>game.renderPositions?.get(p.id)??visualPosition(p,game.elapsed);
-const playerPose=(p,shocked)=>guardianMotion(p,game.renderPositions?.get(p.id)?.time??game.elapsed,!!shocked,reduced.matches,game.renderPositions?.get(p.id));
+const gaitPresenter=createGaitPresenter();let gaitPositions=new Map();
+const playerPose=(p,shocked)=>guardianMotion(p,game.renderPositions?.get(p.id)?.time??game.elapsed,!!shocked,reduced.matches,gaitPositions.get(p.id));
+function visibleCarrier(p){
+ const local=game.localAuthoritative,pos=playerPosition(p),b=local?.balloonPickup;
+ if(online&&p.id===game.selected&&local?.id===p.id&&local.ammo&&b&&
+    b.at>(p.balloonPickup?.at??-1)&&((pos.time??game.elapsed)>=b.at-1e-5))return {...p,ammo:local.ammo,balloonPickup:b};
+ return p;
+}
+function carriedBalloon(p,held,project,radius){
+ const b=p.balloonPickup,pos=playerPosition(p);
+ const ground=b?project(b.x+.5,b.y+.5):held;
+ const time=online&&p.id===game.selected?(pos.time??game.elapsed):Math.min(game.elapsed,pos.time??game.elapsed);
+ // On a late snapshot, do not drag a ball across multiple tiles.
+ if(b&&Math.hypot(pos.x-b.x,pos.y-b.y)>1.4)return held;
+ return carryBalloon(p,time,{...ground,r:radius(ground)},held);
+}
+function locallyCollected(supply){
+ const p=game.players[game.selected];if(!p||!online)return false;
+ const v=visibleCarrier(p),b=v.balloonPickup;
+ return v!==p&&b&&supply.x===b.x&&supply.y===b.y&&supply.team===v.team&&supply.at<=b.at;
+}
 const actionKick=p=>kickMotion(actionPhase(game.actions,p.id,game.elapsed),!!charging&&charging.id===p.id);
 const displayedShot=s=>shotPresentation(s,game.renderSnapshotTime==null?0:game.elapsed-game.renderSnapshotTime);
 
@@ -189,7 +210,7 @@ function guardian(p,t){
    c.strokeStyle='#d3fbff';c.lineWidth=2;c.beginPath();c.moveTo(sx,sy);c.lineTo(sx+5,sy-6);c.lineTo(sx+2,sy-9);c.lineTo(sx+9,sy-14);c.stroke();
   }c.restore();
  }
- if(p.ammo){drawBalloon(c,x+(p.team?-1:1)*36,y-10,false,.48);}
+ if(visibleCarrier(p).ammo){const b=carriedBalloon(visibleCarrier(p),{x:x+(p.team?-1:1)*36,y:y-10-pose.bob*.3,r:.48},(x,y)=>({x:x*T,y:y*T}),()=>PICKUP_ART_SCALE);drawBalloon(c,b.x,b.y,false,b.r);}
  if(p.charged){c.save();c.shadowColor='#fff28b';c.shadowBlur=9;bolt(c,x+(p.team?-1:1)*38,y-13,10,'#ffdc52');c.restore();}
  c.restore();
  // Keep the bar visible above the enlarged sprite, including at the top edge.
@@ -214,6 +235,7 @@ function guardian(p,t){
 }
 function objects(){
  for(const item of game.items){
+  c.save();c.globalAlpha*=pickupOpacity(item,game.elapsed);
   const f=Math.min(1,Math.max(0,(game.elapsed-item.at)/itemTravelTime(item)));
   const x=(item.x+.5)*T,y=(item.y+.5)*T;
   if(item.from?.carrier==='candy-forest'&&f<1){
@@ -223,19 +245,25 @@ function objects(){
    const sx=item.from.x*T,sy=(item.from.y-item.from.z)*T;
    drawSupplyItem(c,item,sx+(x-sx)*f,sy+(y-sy)*f*f,anim);
   }else drawSupplyItem(c,item,x,y,anim);
+  c.restore();
  }
  for(const supply of game.supplies){
+  if(locallyCollected(supply))continue;
+  c.save();c.globalAlpha*=pickupOpacity(supply,game.elapsed);
   const targetX=(supply.x+.5)*T,targetY=(supply.y+.5)*T;
-  const progress=game.state==='ready'?1:Math.min(1,(game.elapsed-supply.at)/.6),originX=supply.team?22.5*T:1.5*T;
+  const progress=supplyProgress(supply,game.elapsed),originX=supply.team?22.5*T:1.5*T;
   const x=originX+(targetX-originX)*progress,y=9*T+(targetY-9*T)*progress-Math.sin(progress*Math.PI)*48;
   // Team rings remain visible underneath the enlarged balloon.
   c.strokeStyle=supply.team?'#2f9164':'#2379af';c.lineWidth=3;
   c.beginPath();c.ellipse(targetX,targetY+16,21*PICKUP_ART_SCALE,7*PICKUP_ART_SCALE,0,0,Math.PI*2);c.stroke();
   drawBalloon(c,x,y,false,PICKUP_ART_SCALE);
+  c.restore();
  }
  for(const l of game.lightning){
+  c.save();c.globalAlpha*=pickupOpacity(l,game.elapsed);
   const x=(l.x+.5)*T,y=(l.y+.5)*T;
   c.save();c.translate(x,y);c.scale(2*PICKUP_ART_SCALE,2*PICKUP_ART_SCALE);c.shadowBlur=6;c.shadowColor='#ffe55a';ellipse(c,0,0,17,17,'#e8ad37');bolt(c,0,0,13,'#fff8ad');c.restore();
+  c.restore();
  }
  for(const s of game.shots){
   const q=displayedShot(s);
@@ -350,7 +378,10 @@ function referencePlayer(p,dt){
  c.save();c.strokeStyle=p.team?'#38d56a':'#40a9ff';c.lineWidth=3*q.scale;c.beginPath();c.ellipse(x,y+2,h*.31,h*.085,0,0,Math.PI*2);c.stroke();c.restore();
  if(!paintCharacter(c,p,x,y,h,pose,kick))
   ellipse(c,x,y-h*.35,h*.31,h*.35,p.team?'#4aaf55':'#287bda');
- if(p.ammo)teamBalloon(c,x+(p.team?-1:1)*h*.44,y-h*.10,13*q.scale,p.team,false);
+ if(visibleCarrier(p).ammo){
+  const b=carriedBalloon(visibleCarrier(p),{x:x+(p.team?-1:1)*h*.40,y:y-h*.12-pose.bob*.45,r:13*q.scale},referencePoint,g=>19*g.scale*PICKUP_ART_SCALE);
+  teamBalloon(c,b.x,b.y,b.r,p.team,false);
+ }
  if(p.charged){c.save();c.shadowColor='#fff5a0';c.shadowBlur=10;bolt(c,x+(p.team?-1:1)*h*.44,y-h*.13,13,'#ffde59');c.restore();}
  const barW=61*q.scale,barY=y-h-10-pose.bob;
  rounded(c,x-barW/2,barY,barW,9,4,'#362433');rounded(c,x-barW/2+1.5,barY+1.5,(barW-3)*Math.max(0,p.hp/MAX_HP),6,2,p.team?'#e95360':'#ee515b');
@@ -372,6 +403,7 @@ function referencePlayer(p,dt){
 }
 function referenceObjects(){
  for(const item of game.items){
+  c.save();c.globalAlpha*=pickupOpacity(item,game.elapsed);
   const f=Math.min(1,Math.max(0,(game.elapsed-item.at)/itemTravelTime(item))),target=referencePoint(item.x+.5,item.y+.5);
   let x=target.x,y=target.y,scale=.75;
   if(item.from?.carrier==='candy-forest'){
@@ -384,17 +416,23 @@ function referenceObjects(){
   }
   softShadow(c,target.x,target.y+8,19*PICKUP_ART_SCALE,5*PICKUP_ART_SCALE,item.from?.carrier==='candy-forest'? .32*Math.max(.1,f):.32);
   c.save();c.translate(x,y);c.scale(scale,scale);drawSupplyItem(c,item,0,0,anim);c.restore();
+  c.restore();
  }
  for(const supply of game.supplies){
-  const target=referencePoint(supply.x+.5,supply.y+.5),f=game.state==='ready'?1:Math.min(1,(game.elapsed-supply.at)/.6);
+  if(locallyCollected(supply))continue;
+  c.save();c.globalAlpha*=pickupOpacity(supply,game.elapsed);
+  const target=referencePoint(supply.x+.5,supply.y+.5),f=supplyProgress(supply,game.elapsed);
   const origin=isVillageMap(game.map)?villageCastleLaunch(game.map,supply.team):referencePoint(supply.team?22.5:1.5,9.5);
   const x=origin.x+(target.x-origin.x)*f,y=origin.y+(target.y-origin.y)*f-Math.sin(f*Math.PI)*48;
   softShadow(c,target.x,target.y+8,25*target.scale*PICKUP_ART_SCALE,7*target.scale*PICKUP_ART_SCALE,.40);
   teamBalloon(c,x,y,19*target.scale*PICKUP_ART_SCALE,supply.team,false);
+  c.restore();
  }
  for(const l of game.lightning){
+  c.save();c.globalAlpha*=pickupOpacity(l,game.elapsed);
   const q=referencePoint(l.x+.5,l.y+.5);
   softShadow(c,q.x,q.y+5,18*PICKUP_ART_SCALE,5*PICKUP_ART_SCALE,.35);c.save();c.shadowColor='#ffeb70';c.shadowBlur=11;ellipse(c,q.x,q.y,16*q.scale*PICKUP_ART_SCALE,16*q.scale*PICKUP_ART_SCALE,'#efb732');bolt(c,q.x,q.y,14*q.scale*PICKUP_ART_SCALE,'#fff6ad');c.restore();
+  c.restore();
  }
  for(const s of game.shots){
   const pos=displayedShot(s),q=referencePoint(pos.x,pos.y);
@@ -807,6 +845,7 @@ function frame(now){
   shockedId=hit;
   if(!online&&game.players[game.selected].hp<=0){const next=game.players.find(p=>p.team===0&&p.hp>0);if(next){cancelCharge();game.select(next.id);}}
  }
+ gaitPositions=gaitPresenter.sample(game.players,playerPosition,game.elapsed,dt,game.map,game.state==='running');
  const artLoading=game.map==='glacier'?!referenceArena.complete:isVillageMap(game.map)&&!villageArenas[game.map].complete;
  $('assetStatus').hidden=!artLoading;
  const active=['running','countdown'].includes(game.state);
@@ -824,5 +863,6 @@ function frame(now){
  uiClock+=dt;if(uiClock>=.15){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
 }
 document.addEventListener?.('visibilitychange',()=>{if(document.hidden){keys.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
+prepareGuardianRigs(()=>game.state!=='running');
 updateUI();requestAnimationFrame(frame);
 

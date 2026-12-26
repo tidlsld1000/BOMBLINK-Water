@@ -3,17 +3,17 @@
 // Legs are animated from the original textured art, never recolored or replaced.
 export const GUARDIAN_RIGS=Object.freeze([
  [.79,.51,.36,.67], // rat
- [.80,.55,.40,.68], // ox
- [.79,.50,.34,.66], // tiger
- [.82,.54,.40,.68], // rabbit
+ [.77,.55,.40,.68], // ox
+ [.78,.50,.34,.66], // tiger
+ [.80,.54,.40,.68], // rabbit
  [.79,.57,.42,.72], // dragon
  [.73,.53,.40,.67], // snake (coiled tail)
- [.78,.57,.39,.72], // horse
- [.80,.50,.34,.66], // sheep
- [.79,.53,.36,.68], // monkey
+ [.76,.57,.39,.72], // horse
+ [.79,.50,.34,.66], // sheep
+ [.78,.53,.36,.68], // monkey
  [.79,.57,.39,.69], // rooster
  [.80,.56,.42,.72], // dog
- [.79,.52,.34,.67], // pig
+ [.78,.52,.34,.67], // pig
 ]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -28,24 +28,26 @@ export function kickMotion(phase,charging=false){
 }
 export function limbAngles(character,pose,kick){
  const stride=pose.state==='walk'||pose.state==='run' ? (pose.leg||0):0;
- const amplitude=character===6?.64:character===3?.48:character===9?.63:.56;
+ const amplitude=character===6?.82:character===3?.69:character===9?.79:.76;
  const extension=kick?.extension??0,windup=kick?.windup??0;
  // Positive rotation moves a downward-pointing foot backwards in canvas space.
  const fore=-amplitude*stride*(1-extension)-1.22*extension+.48*windup;
  const hind=amplitude*stride*(1-extension)+.19*extension-.12*windup;
- return {fore,hind,extension,windup};
+ return {fore,hind,extension,windup,foreLift:Math.max(0,stride)*(1-extension),hindLift:Math.max(0,-stride)*(1-extension)};
 }
 export function shotPresentation(s,extraTime=0){
  const progress=clamp(s.steps+(s.clock+Math.max(0,extraTime))/.065,0,s.distance);
  const f=clamp(progress/Math.max(1,s.distance),0,1);
- const toe=.38*(1-f);
- return {x:s.x+.5+s.dx*(progress-s.steps+toe),y:s.y+.5+.25*(1-f),arc:Math.sin(f*Math.PI),progress:f};
+ const toe=.38*(1-f),blend=1-smooth(progress/2);
+ const startX=s.launch?s.targetX-s.dx*s.distance:s.x,startY=s.targetY??s.y;
+ const dx=s.launch?(s.launch.x-startX)*blend:0,dy=s.launch?(s.launch.y-startY)*blend:0;
+ return {x:s.x+.5+s.dx*(progress-s.steps+toe)+dx,y:s.y+.5+.25*(1-f)+dy,arc:Math.sin(f*Math.PI),progress:f};
 }
-// Draw the lower body as independent textured limbs, each pivoting at a hip.
+// Draw alternating textured legs with a continuous lower-body deformation.
 // The torso overlaps the joints to avoid a visible seam. Snake anatomy uses
 // a coiled-tail wave and a tail sweep instead of drawing imaginary feet.
 export function paintRiggedFrame(c,frame,character,h,pose,{nativeLeft=false,kick}={}){
- const [cut,split,leftHip,rightHip]=GUARDIAN_RIGS[character];
+ const [cut,split]=GUARDIAN_RIGS[character];
  const w=h*frame.sw/frame.sh;
  const angles=limbAngles(character,pose,kick);
  const moving=pose.state==='walk'||pose.state==='run';
@@ -64,27 +66,50 @@ export function paintRiggedFrame(c,frame,character,h,pose,{nativeLeft=false,kick
  }else{
   const frontIndex=nativeLeft?0:1,dir=nativeLeft?-1:1;
   const anglesBySide=frontIndex===0?[angles.fore,angles.hind]:[angles.hind,angles.fore];
-  // Warp continuous raster rows instead of rotating rectangular cut-outs.
-  // Both sides share one center seam; the hip line is fixed and the movement
-  // increases toward the toes. This preserves the coat and textured limbs.
-  const count=6;
-  for(let i=count-1;i>=0;i--){
-   const v0=i/count,v1=(i+1)/count,v=(v0+v1)/2;
-   const shift=(angle,t)=>-Math.sin(angle)*dir*h*.225*t*t;
-   const lift=(angle,t)=>-Math.abs(Math.sin(angle))*h*.044*t*t;
-   const d0=shift(anglesBySide[0],v),d1=shift(anglesBySide[1],v),middle=(d0+d1)*.5;
-   const sy=cut+(1-cut)*v0,sh=(1-cut)/count;
-   const x0=-w/2+d0,xm=w*(split-.5)+middle,x1=w/2+d1;
-   for(const k of [1-frontIndex,frontIndex]){
-    const angle=anglesBySide[k];
-    const y0=-h+sy*h+lift(angle,v0),y1=-h+(sy+sh)*h+lift(angle,v1);
-    if(k===0)draw(0,sy,split,sh,x0,y0,Math.max(1,xm-x0+.7),Math.max(1,y1-y0+1.2));
-    else draw(split,sy,1-split,sh,xm-.35,y0,Math.max(1,x1-xm+.35),Math.max(1,y1-y0+1.2));
+  const lifts=frontIndex===0?[angles.foreLift,angles.hindLift]:[angles.hindLift,angles.foreLift];
+  // A continuous textured mesh gives each leg a different swing and lift,
+  // but blends through the hips, coat and tail so no cut-out edges appear.
+  // The mesh is cached by character-art; it is not rebuilt every frame.
+  const cols=6,rows=5;
+  function point(u,v){
+   const blend=smooth((u-(split-.34))/.68),t=v*v;
+   const angle=anglesBySide[0]*(1-blend)+anglesBySide[1]*blend;
+   const lift=lifts[0]*(1-blend)+lifts[1]*blend;
+   const ox=-w/2+u*w,oy=-h+(cut+(1-cut)*v)*h;
+   return {ox,oy,x:ox-Math.sin(angle)*dir*Math.min(h*.17,w*.17)*t,y:oy-h*(lift*.075+Math.abs(Math.sin(angle))*.012)*t};
+  }
+  function triangle(a,b,d){
+   const u=b.ox-a.ox,v=b.oy-a.oy,r=d.ox-a.ox,s=d.oy-a.oy,det=u*s-v*r;
+   if(!det)return;
+   const ax=((b.x-a.x)*s-(d.x-a.x)*v)/det,bx=((b.y-a.y)*s-(d.y-a.y)*v)/det;
+   const cx=((d.x-a.x)*u-(b.x-a.x)*r)/det,dx=((d.y-a.y)*u-(b.y-a.y)*r)/det;
+   const ex=a.x-ax*a.ox-cx*a.oy,ey=a.y-bx*a.ox-dx*a.oy;
+   c.save();c.beginPath();
+   const mx=(a.x+b.x+d.x)/3,my=(a.y+b.y+d.y)/3;
+   for(const [i,q] of [a,b,d].entries()){
+    // A subpixel overlap avoids antialias gaps between neighboring triangles.
+    const k=.55/Math.max(1,Math.hypot(q.x-mx,q.y-my)),x=q.x+(q.x-mx)*k,y=q.y+(q.y-my)*k;
+    if(i)c.lineTo(x,y);else c.moveTo(x,y);
+   }
+   c.closePath();c.clip();c.transform(ax,bx,cx,dx,ex,ey);
+   draw(0,cut,1,1-cut,-w/2,-h+cut*h,w,(1-cut)*h);
+   c.restore();
+  }
+  if(typeof c.transform==='function'&&typeof c.clip==='function'){
+   const mesh=Array.from({length:rows+1},(_,j)=>Array.from({length:cols+1},(_,i)=>point(i/cols,j/rows)));
+   for(let j=rows-1;j>=0;j--)for(let i=0;i<cols;i++){
+    const a=mesh[j][i],b=mesh[j][i+1],d=mesh[j+1][i],e=mesh[j+1][i+1];
+    triangle(a,b,d);triangle(b,e,d);
+   }
+  }else{
+   // Minimal mock contexts used by unit tests; real Canvas uses the mesh.
+   for(const k of [0,1]){
+    const sx=k?split:0,sw=k?1-split:split,q=point(k?1:0,1);
+    draw(sx,cut,sw,1-cut,-w/2+sx*w+(q.x-q.ox)*.5,-h+cut*h,sw*w,(1-cut)*h);
    }
   }
-
  }
  // Subtly move the torso independently of the feet; no whole-sprite swapping
  // for the eight added animals, and no stretched arms or tongue attacks.
- draw(0,0,1,cut+.018,-w/2,-h,w,h*(cut+.018));
+ draw(0,0,1,cut+.034,-w/2,-h,w,h*(cut+.034));
 }

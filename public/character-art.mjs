@@ -1,7 +1,7 @@
-import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=088';
+import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=091';
 import { PLAYER_MOTION_BOUNDS } from './arena-assets-v057.mjs';
-import { spriteFrame } from './arena-motion-v057.mjs?v=070';
-import { paintRiggedFrame } from './guardian-rig.mjs?v=070';
+import { spriteFrame } from './arena-motion-v057.mjs?v=091';
+import { paintRiggedFrame } from './guardian-rig.mjs?v=091';
 
 // Keep the original four winter sprites and their original motion atlas.
 export const ORIGINAL_COLUMNS=Object.freeze({1:0,3:1,2:2,7:3});
@@ -29,14 +29,14 @@ function baseFrame(character){
 }
 // Cache the few textured gait / kick phases so a 6v6 frame does not have to
 // redraw hundreds of raster strips. Smooth position, lean and bob remain per-frame.
-const rigCache=new Map(),CACHE_LIMIT=192,CACHE_HEIGHT=192;
+const rigCache=new Map(),CACHE_LIMIT=288,CACHE_HEIGHT=192;
 function paintCachedRig(c,frame,character,h,pose,nativeLeft,kick){
  const moving=pose.state==='walk'||pose.state==='run';
  if((!moving&&!kick?.active)||typeof document==='undefined'){
   paintRiggedFrame(c,frame,character,h,pose,{nativeLeft,kick});return;
  }
  const extension=Math.round((kick?.extension??0)*8)/8,windup=kick?.windup??0;
- const leg=extension>0?0:Math.round((pose.leg??0)*5)/5;
+ const leg=extension>0?0:Math.round((pose.leg??0)*8)/8;
  const cacheKey=[character,moving?1:0,leg,extension,windup,kick?.active?1:0].join(':');
  let entry=rigCache.get(cacheKey);
  if(!entry){
@@ -50,6 +50,29 @@ function paintCachedRig(c,frame,character,h,pose,nativeLeft,kick){
   if(rigCache.size>CACHE_LIMIT)rigCache.delete(rigCache.keys().next().value);
  }else{rigCache.delete(cacheKey);rigCache.set(cacheKey,entry);}
  const k=h/CACHE_HEIGHT;c.drawImage(entry.canvas,-entry.cx*k,-entry.cy*k,entry.canvas.width*k,entry.canvas.height*k);
+}
+let warmStarted=false;
+export function prepareGuardianRigs(canWork=()=>true){
+ if(warmStarted||typeof document==='undefined')return;
+ warmStarted=true;
+ const target=document.createElement('canvas');target.width=target.height=1;
+ const ctx=target.getContext('2d'),jobs=[];
+ // Pre-cache the complete gait cycle of every guardian while in menus,
+ // avoiding first-movement spikes in a 12-person online match.
+ for(let character=0;character<12;character++)for(let i=-8;i<=8;i++)jobs.push({character,leg:i/8});
+ const schedule=()=>typeof requestIdleCallback==='function'?requestIdleCallback(work,{timeout:150}):setTimeout(work,25);
+ function work(deadline){
+  if(!jobs.length)return;
+  if(!canWork()){setTimeout(schedule,200);return;}
+  for(let i=0;i<3&&jobs.length&&(i===0||!deadline||deadline.timeRemaining()>3);i++){
+   const job=jobs.shift(),frame=baseFrame(job.character);
+   if(!frame){jobs.push(job);break;}
+   const col=ORIGINAL_COLUMNS[job.character],nativeLeft=col!==undefined&&col>=2;
+   paintCachedRig(ctx,frame,job.character,1,{state:'run',leg:job.leg},nativeLeft,null);
+  }
+  if(jobs.length)schedule();
+ }
+ schedule();
 }
 export function paintCharacter(c,p,x,y,h,pose,kick=null){
  const col=ORIGINAL_COLUMNS[p.character];

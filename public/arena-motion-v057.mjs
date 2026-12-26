@@ -1,17 +1,47 @@
 // Camera-space animation. Simulation time rather than refresh time drives all poses.
 export const MONSTER_DANCES=Object.freeze(['zero-two','shuffle','bounce']);
+// Distance-driven presentation for both local and server-confirmed paths.
+// A brief stalled snapshot does not reset the gait, while stationary feet
+// settle back to idle. Ignore discontinuities (new rounds / reconnects).
+export function createGaitPresenter(){
+ const tracks=new Map();
+ let identity=null,previousTime=-1;
+ return {
+  sample(players,position,time,dt,map,active){
+   if(!active||map!==identity||time+1e-5<previousTime){tracks.clear();identity=map;}
+   previousTime=time;
+   const result=new Map();
+   for(const p of players){
+    if(!p.active||p.hp<=0)continue;
+    const pos=position(p);let t=tracks.get(p.id);
+    if(!t||t.character!==p.character){t={x:pos.x,y:pos.y,distance:0,weight:0,character:p.character};tracks.set(p.id,t);}
+    const distance=Math.hypot(pos.x-t.x,pos.y-t.y),valid=active&&distance<=.85;
+    const moving=valid&&distance>1e-5;
+    if(moving)t.distance+=distance;
+    const goal=moving?Math.min(1,distance/Math.max(.001,dt)/3):0;
+    const rate=1-Math.exp(-Math.min(.1,Math.max(0,dt))/(goal>t.weight?.040:.085));
+    t.weight+=rate*(goal-t.weight);
+    if(!valid)t.weight=0;
+    t.x=pos.x;t.y=pos.y;
+    result.set(p.id,{...pos,dir:pos.dir??p.dir,moving:t.weight>.035,gaitWeight:t.weight,gaitPhase:(t.distance/1.85+p.id*.193)%1});
+   }
+   return result;
+  },
+  clear(){tracks.clear();identity=null;previousTime=-1;}
+ };
+}
 export function guardianMotion(p,time,shocked=false,reduced=false,visual=null){
  const m=p.motion,moving=visual?.moving??(!!m&&time>=m.at&&time-m.at<=m.duration+.035);
  const dir=visual?.dir??p.dir;
- const running=p.speedUntil>time,phase=(time*(running?5.8:4.1)+p.id*.193)%1,cycle=phase*Math.PI*2;
+ const running=p.speedUntil>time,phase=visual?.gaitPhase??(time*(running?5.8:4.1)+p.id*.193)%1,cycle=phase*Math.PI*2;
  const flip=(dir===3&&p.team===0)||(dir===1&&p.team===1);
  if(shocked){
   const shockPhase=time*7.5+p.id*.91;
   return {state:'shock',row:2,flip,angle:reduced?0:Math.sin(shockPhase*5)*.12,bob:reduced?0:2+Math.abs(Math.sin(shockPhase))*11,shake:reduced?0:Math.sin(shockPhase*8)*5,sx:1,sy:reduced?1:1+.06*Math.sin(shockPhase*4)};
  }
  if(!moving||reduced)return {state:'idle',row:-1,flip,angle:0,bob:0,shake:0,sx:1,sy:1};
- const sign=dir===3?-1:dir===1?1:p.team?-1:1;
- return {state:running?'run':'walk',row:phase<.5?0:1,leg:Math.sin(cycle),flip,angle:sign*(running?.10:.055)+Math.sin(cycle)*.048,bob:Math.abs(Math.sin(cycle))*(running?9:5),shake:0,sx:1+.025*Math.sin(cycle),sy:1+.045*Math.abs(Math.sin(cycle))};
+ const sign=dir===3?-1:dir===1?1:p.team?-1:1,weight=visual?.gaitWeight??1,leg=Math.sin(cycle)*weight;
+ return {state:running?'run':'walk',row:phase<.5?0:1,leg,flip,angle:sign*.045*weight+leg*.022,bob:Math.abs(leg)*(running?5:3),shake:0,sx:1+.012*leg,sy:1+.018*Math.abs(leg)};
 }
 export function danceMotion(age,dance='zero-two',reduced=false){
  if(age<2||age>=4)return {active:false,hip:0,bob:0,angle:0,arm:0,step:0,sx:1,sy:1};

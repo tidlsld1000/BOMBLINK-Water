@@ -5,12 +5,17 @@ import {VILLAGE_LAYOUTS,villageSourcePoint,villageOffCourt} from '../public/vill
 import {candySugarSurface} from '../public/village-arenas.mjs';
 import {createGameAudio,MAP_MUSIC} from '../public/game-audio.mjs';
 
-test('floor axes follow original candy checkerboard and all village spawns stay on visible terrain',()=>{
+test('floor axes follow the original image bounds and all village spawns stay on visible terrain',()=>{
  for(let y=0;y<=16;y++)assert.ok(Math.abs(villageSourcePoint('candy',11,y).y-VILLAGE_LAYOUTS.candy.rowEdges[y])<1e-7);
  for(const map of ['candy','blossom','beach']){
   const leftFar=villageSourcePoint(map,10,0).x-villageSourcePoint(map,9,0).x;
   const leftNear=villageSourcePoint(map,10,16).x-villageSourcePoint(map,9,16).x;
-  assert.ok(Math.abs(leftNear/leftFar-VILLAGE_LAYOUTS[map].perspective)<1e-9);
+  const g=VILLAGE_LAYOUTS[map];
+  assert.ok(leftNear>leftFar);
+  for(const [y,index] of [[0,0],[16,1]]){
+   assert.equal(villageSourcePoint(map,0,y).x,g.floorLeft[index]);
+   assert.equal(villageSourcePoint(map,24,y).x,g.floorRight[index]);
+  }
   assert.ok(villageOffCourt(map,0,15));assert.ok(villageOffCourt(map,23,15));
   const game=new ZodiacGame({map,teamSize:6,random:()=>.4});
   assert.equal(game.supplies.length,12);

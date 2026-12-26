@@ -1,7 +1,7 @@
-import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs';
+import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs?v=091';
 import {EXTRA_MONSTER_BOUNDS} from './arena-assets-v057.mjs';
 import {electricPulse} from './water-visual-style.mjs?v=056';
-import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=079';
+import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=091';
 // Camera-aligned reference art. Actors, hit locations and effects all share this mapping.
 export const REF_WIDTH=1672,REF_HEIGHT=941;
 // Use the supplied artwork as-is. Each board has slightly different corners,

@@ -1,6 +1,6 @@
 // Smooth authoritative remote actors without predicting their physics.
-import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=090';
-import {createConfirmedPath} from './local-motion.mjs?v=090';
+import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=091';
+import {createConfirmedPath} from './local-motion.mjs?v=091';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const PLAYBACK_DELAY=.12;
 export function sampleConfirmedMotion(p,q,time,baseTime,nextTime){
