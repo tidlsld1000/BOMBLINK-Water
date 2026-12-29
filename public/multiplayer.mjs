@@ -1,8 +1,9 @@
+import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
 import {unpackWater} from './snapshot-water.mjs?v=071';
 import {createSnapshotPlayback} from './network-playback.mjs?v=094';
 import {createCharacterPicker} from './character-picker.mjs?v=091';
-import {APP_VERSION} from './version.mjs?v=098';
+import {APP_VERSION} from './version.mjs?v=099';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale } from './connection-health.mjs';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
@@ -24,7 +25,10 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  <label>참가할 팀 <select id="netEntryTeam"><option value="auto">자동 배정</option><option value="0">블루팀</option><option value="1">그린팀</option></select></label>
  <button id="netCreate" class="primary">방 만들기</button>
  <label>초대 코드 <input id="netCode" maxlength="6" autocomplete="off" placeholder="6자리 코드"></label>
- <button id="netJoin">방 참가</button><button id="netSpectate">경기 관전</button></div>
+ <button id="netJoin">방 참가</button><button id="netSpectate">경기 관전</button>
+ <details><summary>친구 이름 목록</summary><p>이 브라우저에만 저장됩니다. 친구의 방 코드를 받아 참가하세요.</p>
+ <label>이름 <input id="friendName" maxlength="16" autocomplete="off"></label><button type="button" id="friendAdd">이름 저장</button>
+ <div id="friendList"></div><p id="friendStatus" role="status"></p></details></div>
  <div id="netLobby" hidden><div class="net-invite">방 코드 <strong id="netRoomCode"></strong> <button id="netCopy">초대 링크 복사</button></div>
  <label id="netLanLabel" hidden>같은 네트워크 주소 <select id="netLan"></select></label>
  <label>초대 주소 <input id="netInviteUrl" readonly></label>
@@ -51,6 +55,17 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  badge.hidden=true;document.body.append(badge);
 
  const $=id=>panel.querySelector('#'+id);
+ function showFriends(){
+  const list=$('friendList');list.replaceChildren();
+  for(const name of listFriends(localStorage)){
+   const row=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
+   label.textContent=name+' ';remove.type='button';remove.textContent='삭제';remove.setAttribute('aria-label',name+' 삭제');
+   remove.onclick=()=>{try{removeFriend(localStorage,name);showFriends();$('friendStatus').textContent='삭제했습니다.';}catch{$('friendStatus').textContent='저장소에 접근할 수 없습니다.';}};
+   row.append(label,remove);list.append(row);
+  }
+ }
+ $('friendAdd').onclick=()=>{try{addFriend(localStorage,$('friendName').value);$('friendName').value='';$('friendStatus').textContent='이름을 저장했습니다.';showFriends();}catch(e){$('friendStatus').textContent=e.message;}};
+ showFriends();
  createPointerSelect($('netSize'));createPointerSelect($('netMap'));
  const lobbyMapPicker=createPointerSelect($('netLobbyMap'));
  const getSaved=()=>{try{return JSON.parse(sessionStorage.getItem('bomblink-room')||'null');}catch{return null;}};
