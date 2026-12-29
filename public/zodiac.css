@@ -239,3 +239,29 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
  .landscape-prompt p{line-height:1.5}
  .landscape-prompt button{min-height:48px;padding:10px 18px}
 }
+
+/* Use the whole landscape viewport while a match is active. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+ body.match-playing .water-toolbar{display:none}
+ body.match-playing .water-screen,body.match-playing .arena{height:100dvh;min-height:0}
+ body.match-playing .arena{position:relative}
+ body.match-playing .scene,body.match-playing .supply-status,body.match-playing .castle-label{display:none}
+ body.match-playing .field{position:absolute;inset:0;width:100%;height:100%}
+ body.match-playing .arena-head{position:absolute;z-index:5;top:max(3px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));padding:3px 9px;border-radius:8px;background:#13263ddd;font-size:clamp(.62rem,2vh,.8rem)}
+ body.match-playing .my-hp-panel{position:absolute;z-index:5;top:34px;left:50%;transform:translateX(-50%);width:min(48%,360px);display:flex;gap:6px;padding:3px 8px;border-radius:8px;background:#15283edb}
+ body.match-playing .my-hp-label{font-size:.68rem;white-space:nowrap}
+ body.match-playing .my-hp-label b{font-size:.7rem}
+ body.match-playing .my-hp-gauge{flex:1;min-width:80px}
+ body.match-playing .my-hp-track{height:10px}
+ body.match-playing .my-hp-ticks{display:none}
+ body.match-playing .my-hp-alert{position:absolute;top:100%;left:0;right:0;text-align:center}
+ body.match-playing .water-controls{position:absolute;z-index:6;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:min(34%,250px);padding:5px;background:#10283dd9;border:0;border-radius:10px;gap:5px}
+ body.match-playing .control-actions{display:none}
+ body.match-playing .control-info{gap:4px}
+ body.match-playing #selectedInfo{display:none}
+ body.match-playing .power-caption,body.match-playing .power-ends{font-size:.58rem}
+ body.match-playing .touch{position:fixed;z-index:7;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+ body.match-playing #touchKick,body.match-playing #abilityButton{min-height:42px;max-width:130px;font-size:.7rem}
+ body.match-playing .net-exit{bottom:auto;top:62px;right:max(8px,env(safe-area-inset-right));font-size:.65rem;padding:5px;opacity:.8}
+ body.match-playing.spectator-mode .water-controls{width:auto}
+}

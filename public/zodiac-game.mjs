@@ -11,7 +11,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=0913';
+import {createMultiplayer} from './multiplayer.mjs?v=0914';
 import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -682,6 +682,7 @@ for(const [id,[name,english]] of GUARDIANS.entries()){
  roster.push({button,value,fill,title,portrait});
 }
 function updateUI(){
+ document.body.classList.toggle('match-playing',['countdown','running','paused'].includes(game.state));
  if(game.state!=='running'&&charging)cancelCharge();
  const seconds=Math.ceil(Math.max(0,durationForMap(game.map)-game.elapsed));
  $('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
