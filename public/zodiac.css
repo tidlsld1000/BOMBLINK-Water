@@ -342,3 +342,33 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
   padding:4px 6px;font-size:.62rem;line-height:1.15
  }
 }
+
+/* Personal health remains in the upper-left while a match is running. */
+body.match-playing .my-hp-panel{
+ position:absolute;z-index:6;top:max(33px,calc(env(safe-area-inset-top) + 30px));
+ bottom:auto;left:max(8px,env(safe-area-inset-left));right:auto;transform:none;
+ width:min(230px,32vw);min-width:132px;display:flex;gap:5px;padding:4px 7px;
+ border-radius:7px;background:#15283ee8;pointer-events:none
+}
+body.match-playing .my-hp-label{font-size:.66rem;white-space:nowrap;gap:4px}
+body.match-playing .my-hp-label b{font-size:.66rem}
+body.match-playing .my-hp-label span,body.match-playing .my-hp-ticks{display:none}
+body.match-playing .my-hp-gauge{flex:1;min-width:35px}
+body.match-playing .my-hp-track{height:9px}
+body.match-playing .my-hp-alert{position:absolute;top:100%;bottom:auto;left:0;right:0;text-align:center}
+/* The PC match uses the browser viewport; lobby controls return after play. */
+@media (pointer:fine){
+ body.match-playing .water-toolbar{display:none}
+ body.match-playing .water-screen,body.match-playing .arena{height:100dvh;min-height:0}
+ body.match-playing .arena{position:relative}
+ body.match-playing .scene,body.match-playing .supply-status,body.match-playing .castle-label{display:none}
+ body.match-playing .field{position:absolute;inset:0;width:100%;height:100%}
+ body.match-playing .arena-head{
+  position:absolute;z-index:5;top:0;left:0;right:0;padding:5px 12px;background:#13263de8
+ }
+ body.match-playing .water-controls{
+  position:absolute;z-index:6;bottom:8px;left:50%;transform:translateX(-50%);
+  width:min(650px,75vw);padding:5px 9px;border:0;border-radius:8px;background:#17283edb
+ }
+ body.match-playing .net-exit{bottom:auto;top:36px}
+}

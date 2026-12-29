@@ -13,7 +13,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=0918';
+import {createMultiplayer} from './multiplayer.mjs?v=0919';
 import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -456,7 +456,7 @@ function referenceObjects(){
  }
 }
 function renderReference(dt){
- const fill=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches&&['countdown','running','paused'].includes(game.state);
+ const fill=(matchMedia('(pointer:fine)').matches||matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches)&&['countdown','running','paused'].includes(game.state);
  const fit=arenaFit(field.width,field.height,REF_WIDTH,REF_HEIGHT,fill);
  c=fieldContext;c.setTransform(fit.scaleX,0,0,fit.scaleY,fit.x,fit.y);
  const village=isVillageMap(game.map);
