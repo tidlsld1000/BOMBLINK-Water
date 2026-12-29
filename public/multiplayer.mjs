@@ -2,7 +2,7 @@ import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
 import {unpackWater} from './snapshot-water.mjs?v=071';
 import {createSnapshotPlayback} from './network-playback.mjs?v=094';
 import {createCharacterPicker} from './character-picker.mjs?v=091';
-import {APP_VERSION} from './version.mjs?v=097';
+import {APP_VERSION} from './version.mjs?v=098';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale } from './connection-health.mjs';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
@@ -24,7 +24,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  <label>참가할 팀 <select id="netEntryTeam"><option value="auto">자동 배정</option><option value="0">블루팀</option><option value="1">그린팀</option></select></label>
  <button id="netCreate" class="primary">방 만들기</button>
  <label>초대 코드 <input id="netCode" maxlength="6" autocomplete="off" placeholder="6자리 코드"></label>
- <button id="netJoin">방 참가</button></div>
+ <button id="netJoin">방 참가</button><button id="netSpectate">경기 관전</button></div>
  <div id="netLobby" hidden><div class="net-invite">방 코드 <strong id="netRoomCode"></strong> <button id="netCopy">초대 링크 복사</button></div>
  <label id="netLanLabel" hidden>같은 네트워크 주소 <select id="netLan"></select></label>
  <label>초대 주소 <input id="netInviteUrl" readonly></label>
@@ -70,7 +70,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  }
  function refreshInvite(){$('netInviteUrl').value=code?inviteUrl():'';}
  $('netLan').onchange=refreshInvite;
- let saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false;
+ let spectator=false,saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false;
  let attempts=0,lastPong=0,entryCharacter=1;
  const playback=createSnapshotPlayback();
  const resultsAck=createResultsAcknowledgment();
@@ -183,7 +183,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
      $('netLatency').textContent='왕복 지연 '+latency+' ms';
      badge.textContent=latency+' ms';
     }
-   }else if(msg.type==='welcome'){myId=msg.id;code=msg.code;saved={code,token:msg.token};save(saved);resuming=false;error('');}
+   }else if(msg.type==='welcome'){spectator=msg.role==='spectator';game.spectating=spectator;myId=msg.id;code=msg.code;saved=spectator?null:{code,token:msg.token};save(saved);resuming=false;error('');}
    else if(msg.type==='lobby'){error('');lobby=msg;onLobbyMap(msg.map);resultsAck.onLobby(msg.phase);const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();}
    else if(msg.type==='motion'){if(game.state==='running'&&!resultsAck.closed)playback.pushLocalMotion(msg,myId);}
    else if(msg.type==='state'){
@@ -195,7 +195,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
      playback.push(state,performance.now());if(!applied||game.state!=='running'){applyState(state);display();}
     }else{clearPlayback();applyState(state);if(game.state==='ended'||(game.state==='countdown'&&previousState!=='countdown'))display();}
    }else if(msg.type==='left'){
-    saved=null;save(null);lobby=null;myId=null;code=null;resultsAck.clear();clearPlayback();game.reset();display();status('방에서 나왔습니다.');
+    saved=null;save(null);spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();clearPlayback();game.reset();display();status('방에서 나왔습니다.');
    }else if(msg.type==='error'){
     if(resuming){saved=null;save(null);resuming=false;lobby=null;myId=null;code=null;resultsAck.clear();clearPlayback();game.reset();display();}
     error(msg.message);if(lobby)display();
@@ -235,7 +235,8 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  };}
  $('netMusicPrepare').onclick=()=>{onAudioUnlock();$('netAudioStatus').textContent=getAudioStatus();};
  $('netBots').onchange=()=>{error('');if(!send({type:'fillBots',value:$('netBots').checked})){error('서버에 연결되지 않았습니다.');display();}};
- $('netCreate').onclick=()=>enter('create');$('netJoin').onclick=()=>enter('join');
+ $('netCreate').onclick=()=>enter('create');$('netSpectate').onclick=()=>enter('spectate');
+ $('netJoin').onclick=()=>enter('join');
  $('netReady').onclick=()=>send({type:'ready',value:!lobby?.members.find(m=>m.id===myId)?.ready});
  $('netStart').onclick=()=>send({type:lobby?.phase==='ended'?'rematch':'start',fillBots:!!lobby?.fillBots});
  exit.onclick=()=>{if(send({type:'leave'}))exit.hidden=true;};
@@ -265,17 +266,19 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  connect();
  return {
   updateAudioStatus(){$('netAudioStatus').textContent=getAudioStatus();},
+  get spectator(){return spectator;},
   get active(){return !!lobby&&lobby.phase==='playing'&&!resultsAck.closed;},
   advance,
   closeResults(){
+   if(spectator){send({type:'leave'});spectator=false;game.spectating=false;return;}
    clearPlayback();lastDir=undefined;
    const sent=resultsAck.close(send);
    display();panel.hidden=false;exit.hidden=true;badge.hidden=true;
    if(!sent)status('재연결 후 대기실로 돌아갑니다.');
   },
-  input(dir){const now=performance.now();if(!this.active||game.state!=='running')return;if(now-lastSend>=50||dir!==lastDir){if(send({type:'input',dir:dir??null})){lastSend=now;lastDir=dir;}}},
-  ability(){if(this.active)send({type:'ability'});},
-  throw(power){if(this.active)send({type:'throw',power});},
+  input(dir){const now=performance.now();if(spectator||!this.active||game.state!=='running')return;if(now-lastSend>=50||dir!==lastDir){if(send({type:'input',dir:dir??null})){lastSend=now;lastDir=dir;}}},
+  ability(){if(!spectator&&this.active)send({type:'ability'});},
+  throw(power){if(!spectator&&this.active)send({type:'throw',power});},
  };
 }
 

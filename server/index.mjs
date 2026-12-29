@@ -93,11 +93,12 @@ export function createServer(){
      if(Number.isSafeInteger(msg.id)&&msg.id>=0)ws.send(JSON.stringify({type:'pong',id:msg.id}));
      return;
     }
-    if(['create','join','resume'].includes(msg.type)){
+    if(['create','join','resume','spectate'].includes(msg.type)){
      if(room)throw Error('먼저 방에서 나가세요.');
-     room=rooms[msg.type](ws,msg);member=room.members.find(m=>m.ws===ws);return;
+     room=rooms[msg.type](ws,msg);member=[...room.members,...room.spectators].find(m=>m.ws===ws);return;
     }
     if(!room||!member||member.ws!==ws)throw Error('먼저 방에 참가하세요.');
+    if(member.role==='spectator'&&!['leave'].includes(msg.type))throw Error('관전자는 경기를 조작할 수 없습니다.');
     if(msg.type==='team')rooms.chooseTeam(room,member,msg.team);
     else if(msg.type==='difficulty')rooms.setDifficulty(room,member,msg.difficulty);
     else if(msg.type==='map')rooms.setMap(room,member,msg.map);

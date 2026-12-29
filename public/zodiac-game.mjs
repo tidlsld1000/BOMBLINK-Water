@@ -10,8 +10,8 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=097';
-import {createResultsUI} from './results-ui.mjs?v=097';
+import {createMultiplayer} from './multiplayer.mjs?v=098';
+import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=091';
@@ -203,7 +203,7 @@ function guardian(p,t){
  c.save();c.translate(x,y);c.scale(PLAYER_DISPLAY_SCALE,PLAYER_DISPLAY_SCALE);c.translate(-x,-y);
  ellipse(c,x,y+8,23,7,'#283f6070');
  c.strokeStyle=p.team?'#148a54':'#1686d0';c.lineWidth=3;c.beginPath();c.ellipse(x,y+7,22,7,0,0,Math.PI*2);c.stroke();
- if(p.id===game.selected){c.strokeStyle='#f5a92a';c.lineWidth=3;c.beginPath();c.ellipse(x,y+7,25,9,0,0,Math.PI*2);c.stroke();}
+ if(!game.spectating&&p.id===game.selected){c.strokeStyle='#f5a92a';c.lineWidth=3;c.beginPath();c.ellipse(x,y+7,25,9,0,0,Math.PI*2);c.stroke();}
  const shocked=game.water.get(key(p.x,p.y))?.electric;
  const pose=playerPose(p,shocked),kick=actionKick(p);
  if(!paintCharacter(c,p,x,y+5,70,{...pose,bob:pose.bob*.43,shake:pose.shake*.6},kick))
@@ -228,7 +228,7 @@ function guardian(p,t){
  for(let i=1;i<7;i++){const tick=x-38+76*i/7;c.beginPath();c.moveTo(tick,barY+1);c.lineTo(tick,barY+9);c.stroke();}
 
  playerLabel(p,x,barY-36);
- if(p.id===game.selected){
+ if(!game.spectating&&p.id===game.selected){
   polygon(c,[[x-10,barY-27],[x+10,barY-27],[x,barY-11]],'#ffdc4e');
   c.strokeStyle='#754414';c.lineWidth=2;c.stroke();
  }
@@ -395,7 +395,7 @@ function referencePlayer(p,dt){
  c.strokeStyle='#412b35';c.lineWidth=1.2;
  for(let i=1;i<7;i++){const tx=x-barW/2+barW*i/7;c.beginPath();c.moveTo(tx,barY);c.lineTo(tx,barY+9);c.stroke();}
  playerLabel(p,x,barY-34);
- if(p.id===game.selected){
+ if(!game.spectating&&p.id===game.selected){
   c.save();c.shadowColor='#f6b53c';c.shadowBlur=7;polygon(c,[[x-12,barY-25],[x+12,barY-25],[x,barY-7]],'#ffe171');c.strokeStyle='#8f5219';c.lineWidth=2;c.stroke();c.restore();
  }
  if(shocked){
@@ -796,7 +796,7 @@ function currentDirection(){let dir;for(const k of keys)if(k in dirs)dir=dirs[k]
 $('aiDifficulty').onchange=()=>{if(!game.setDifficulty($('aiDifficulty').value))$('aiDifficulty').value=game.difficulty;};
 function sendDirection(){if(online&&game.state==='running')online.input(currentDirection());}
 function beginCharge(){
- if(charging||game.state!=='running')return;
+ if(charging||game.spectating||game.state!=='running')return;
  const p=localPlayer();
  if(p.hp<=0||(!p.ammo&&!p.charged)||p.throwCd>0||!aimTargets(p.id).length)return;
  charging={id:p.id,at:performance.now()};
@@ -808,7 +808,7 @@ function releaseCharge(){
  if(game.state==='running'&&id===game.selected){if(online)online.throw(power);else game.throwBall(id,power);}
 }
 function useSelectedAbility(){
- if(game.state!=='running')return;
+ if(game.spectating||game.state!=='running')return;
  const p=localPlayer();
  if(!abilityReady(p,game.elapsed))return;
  if(online)online.ability();else game.useAbility(p.id);

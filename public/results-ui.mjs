@@ -49,9 +49,10 @@ export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1,onRe
    dialog.querySelector('.results-reason').textContent=game.reason==='snowfall'?'경기 시간 종료 · 남은 체력으로 승패 결정':'팀 전멸로 경기 종료';
    const historyElement=dialog.querySelector('.results-history');
    try{
+    if(game.spectating)throw Error("spectator");
     const h=historySummary(saveResult(localStorage,game,matchId));
     if(historyElement)historyElement.textContent='이 브라우저 전적 · '+h.matches+'전 '+h.wins+'승 '+h.losses+'패 '+h.draws+'무 · 레벨 '+h.level+' ('+h.xp+' XP)';
-   }catch{if(historyElement)historyElement.textContent='브라우저 전적을 저장할 수 없습니다.';}
+   }catch{if(historyElement)historyElement.textContent=game.spectating?'관전 결과':'브라우저 전적을 저장할 수 없습니다.';}
    const rows=rankResults(game.players,game.networkNames),mvp=dialog.querySelector('.results-mvp');
    const leaders=rows.filter(p=>p.mvp);
    mvp.textContent=leaders.length?'🏆 MVP · '+leaders.map(p=>p.name).join(', ')+' · '+leaders[0].damage+' 데미지':'이번 경기에는 기록된 데미지가 없습니다.';

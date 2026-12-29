@@ -15,7 +15,7 @@ export class Rooms {
   if(this.rooms.size>=100)throw Error('서버의 방 수가 가득 찼습니다.');
   const size=Number(msg.size??1),map=msg.map??'glacier';
   if(!Number.isInteger(size)||size<1||size>6||!ARENA_MAPS.includes(map))throw Error('경기 설정을 확인하세요.');
-  const room={code:this.code(),size,map,difficulty:'normal',phase:'lobby',members:[],host:null,created:Date.now(),game:null,bots:[],lobbyBots:[],fillBots:false};
+  const room={code:this.code(),size,map,difficulty:'normal',phase:'lobby',members:[],spectators:[],host:null,created:Date.now(),game:null,bots:[],lobbyBots:[],fillBots:false};
   this.add(room,ws,msg,msg.team??0);this.rooms.set(room.code,room);return room;
  }
  add(room,ws,msg,team){
@@ -43,6 +43,15 @@ export class Rooms {
   if(room.members.length>=room.size*2)throw Error('방이 가득 찼습니다.');
   this.add(room,ws,msg);return room;
  }
+ spectate(ws,msg){
+  const room=this.rooms.get(String(msg.code??'').trim().toUpperCase());
+  if(!room||room.phase!=='playing')throw Error('진행 중인 방을 찾을 수 없습니다.');
+  if(room.spectators.length>=10)throw Error('관전자 정원이 가득 찼습니다.');
+  const m={id:null,role:'spectator',token:token(),ws};
+  room.spectators.push(m);
+  send(ws,{type:'welcome',code:room.code,id:null,token:m.token,role:'spectator'});
+  send(ws,this.lobby(room));this.snapshot(room);return room;
+ }
  resume(ws,msg){
   const room=this.rooms.get(String(msg.code??'').toUpperCase());
   const candidate=typeof msg.token==='string'&&/^[a-f0-9]{48}$/.test(msg.token)?msg.token:'';
@@ -59,7 +68,7 @@ export class Rooms {
   members:room.members.map(({id,team,name,character,ready,ws})=>({id,team,name,character,ready,online:!!ws})),
   ai:this.effectiveBots(room).map(({id,team,character,name,auto})=>({id,team,character,name,auto:!!auto}))};}
  broadcastLobby(room){this.broadcast(room,this.lobby(room));}
- broadcast(room,data){const payload=JSON.stringify(data);for(const m of room.members){const ws=m.ws;if(ws?.readyState===1&&ws.bufferedAmount<256000)ws.send(payload);}}
+ broadcast(room,data){const payload=JSON.stringify(data);for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws?.readyState===1&&ws.bufferedAmount<256000)ws.send(payload);}}
  teamSlot(room,team){
   return Array.from({length:room.size},(_,i)=>team*6+i).find(id=>![...room.members,...room.lobbyBots].some(m=>m.id===id));
  }
@@ -179,7 +188,7 @@ export class Rooms {
   const payload=JSON.stringify({type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
-  for(const m of room.members){const ws=m.ws;if(ws?.readyState===1&&(!periodic||ws.bufferedAmount<32768))ws.send(payload);}
+  for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws?.readyState===1&&(!periodic||ws.bufferedAmount<32768))ws.send(payload);}
  }
  tick(dt){
   const now=Date.now();
@@ -203,14 +212,14 @@ export class Rooms {
    }
   }
  }
- disconnect(room,m){if(!m||m.ws===null)return;m.ws=null;m.dir=null;m.disconnected=Date.now();this.finishResultsIfReady(room);this.broadcastLobby(room);}
+ disconnect(room,m){if(m?.role==='spectator'){room.spectators=room.spectators.filter(x=>x!==m);m.ws=null;return;}if(!m||m.ws===null)return;m.ws=null;m.dir=null;m.disconnected=Date.now();this.finishResultsIfReady(room);this.broadcastLobby(room);}
  remove(room,m){
   room.members=room.members.filter(x=>x!==m);
   if(room.phase==='playing'&&!room.bots.includes(m.id))room.bots.push(m.id);
   if(room.host===m.id)room.host=room.members.find(x=>x.ws)?.id??room.members[0]?.id??null;
-  if(!room.members.length)this.rooms.delete(room.code);else {this.finishResultsIfReady(room);this.broadcastLobby(room);}
+  if(!room.members.length){for(const s of room.spectators)s.ws?.close(1000,'방 종료');this.rooms.delete(room.code);}else {this.finishResultsIfReady(room);this.broadcastLobby(room);}
  }
- leave(room,m){this.remove(room,m);}
+ leave(room,m){if(m.role==='spectator'){room.spectators=room.spectators.filter(x=>x!==m);return;}this.remove(room,m);}
  resultsClosed(room,m){
   if(room.phase!=='ended')return;
   room.resultsSeen??=new Set();room.resultsSeen.add(m.id);
