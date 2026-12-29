@@ -1,3 +1,4 @@
+import {createTouchDirections} from './touch-controls.mjs?v=096';
 import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
 import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
@@ -9,7 +10,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=094';
+import {createMultiplayer} from './multiplayer.mjs?v=096';
 import {createResultsUI} from './results-ui.mjs?v=095';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -821,16 +822,18 @@ window.addEventListener('keydown',e=>{
  if(!online&&!e.repeat&&e.code==='KeyP'&&['running','paused'].includes(game.state)){cancelCharge();game.pause();keys.clear();updateUI();}
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);sendDirection();if(e.code==='Space'&&charging){e.preventDefault();releaseCharge();}});
-window.addEventListener('blur',()=>{cancelCharge();keys.clear();touch.clear();sendDirection();if(!online&&game.state==='running'){game.pause();updateUI();}});
+window.addEventListener('blur',()=>{cancelCharge();keys.clear();touchDirections.clear();touch.clear();sendDirection();if(!online&&game.state==='running'){game.pause();updateUI();}});
+const touchDirections=createTouchDirections(dir=>{touch.clear();if(dir!==undefined)touch.add(dir);sendDirection();});
 document.querySelectorAll('[data-dir]').forEach(btn=>{
  const d=Number(btn.dataset.dir);
- btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);touch.add(d);sendDirection();};
- btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=()=>{touch.delete(d);sendDirection();};
+ btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);touchDirections.down(e.pointerId,d);};
+ btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>touchDirections.up(e.pointerId);
 });
 const touchThrow=$('touchKick');
 touchThrow.onpointerdown=e=>{e.preventDefault();touchThrow.setPointerCapture(e.pointerId);beginCharge();};
 touchThrow.onpointerup=e=>{e.preventDefault();releaseCharge();};
 touchThrow.onpointercancel=cancelCharge;
+touchThrow.onlostpointercapture=cancelCharge;
 $('rosterToggle').onclick=()=>{const panel=$('rosterPanel');panel.hidden=!panel.hidden;$('rosterToggle').setAttribute('aria-expanded',String(!panel.hidden));};
 $('rosterClose').onclick=()=>{$('rosterPanel').hidden=true;$('rosterToggle').setAttribute('aria-expanded','false');};
 $('helpOpen').onclick=()=>{cancelCharge();if(!online&&game.state==='running'){game.pause();keys.clear();updateUI();}$('helpDialog').showModal();};
@@ -898,7 +901,7 @@ function frame(now){
  }
  uiClock+=dt;if(uiClock>=.15){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
 }
-document.addEventListener?.('visibilitychange',()=>{if(document.hidden){keys.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden){keys.clear();touchDirections.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
 prepareGuardianRigs(()=>game.state!=='running');
 updateUI();requestAnimationFrame(frame);
 

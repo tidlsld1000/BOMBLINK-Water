@@ -207,3 +207,14 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
 .match-countdown.go{font-size:clamp(46px,10vmin,145px);color:#ffed58;text-shadow:0 4px 0 #573b04,0 8px 0 #462d00,0 0 34px #ffd54a}
 
 .asset-status{position:absolute;z-index:4;left:50%;top:12px;transform:translateX(-50%);padding:7px 12px;border-radius:8px;background:#142b46e8;color:#fff;font-size:13px;pointer-events:none}.asset-status[hidden]{display:none}
+
+@media(pointer:coarse){
+ .touch{left:max(8px,env(safe-area-inset-left));bottom:max(85px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+ .touch button{min-width:48px;min-height:48px;font-size:1.2rem}
+ #touchKick,#abilityButton{min-height:48px;touch-action:manipulation}
+ #touchKick{touch-action:none}
+}
+@media(pointer:coarse) and (max-height:480px){
+ .touch{bottom:max(52px,env(safe-area-inset-bottom))}
+ .touch button{min-width:44px;min-height:44px}
+}
