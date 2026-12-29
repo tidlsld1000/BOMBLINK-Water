@@ -2,7 +2,9 @@
 import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=094';
 import {createConfirmedPath} from './local-motion.mjs?v=094';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export const PLAYBACK_DELAY=.12;
+// One 50 ms snapshot plus a small margin on stable links. The jitter
+// estimator adds headroom for irregular arrivals independently of RTT.
+export const PLAYBACK_DELAY=.060;
 export function sampleConfirmedMotion(p,q,time,baseTime,nextTime){
  const valid=q&&q.character===p.character&&q.hp>0&&p.hp>0&&Math.hypot(q.x-p.x,q.y-p.y)<2;
  // The later snapshot knows the actual start of a turn. Use that motion
@@ -60,8 +62,8 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
   const latestState=frames.at(-1),latest=latestState.elapsed;
   const renderDt=clamp((now-lastFrame)/1000,0,.045);lastFrame=Math.max(lastFrame,now);
   let dt=renderDt;
-  const buffer=delay+Math.min(.10,jitter*2);
-  if(!started){started=latest-frames[0].elapsed>=delay-1e-5||now-firstArrival>=220;dt=0;}
+  const buffer=delay+Math.min(.16,jitter*3);
+  if(!started){started=(frames.length>1&&now-firstArrival>=delay*1000)||now-firstArrival>=220;dt=0;}
   const target=clamp(now/1000-offset-buffer,Math.min(clock,frames[0].elapsed),latest);
   // No active-match jump to a new timestamp. A burst of snapshots is
   // consumed at a gradual rate; paths additionally cap per-frame travel.

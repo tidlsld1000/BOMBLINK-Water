@@ -6,14 +6,14 @@ import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
 import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
-import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0912';
+import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0920';
 import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=088';
 import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=091';
 import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=091';
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
-import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
-import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=0919';
+import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0920';
+import {createCharacterPicker} from './character-picker.mjs?v=0920';
+import {createMultiplayer} from './multiplayer.mjs?v=0920';
 import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -36,13 +36,13 @@ import {CANDY_FOREST_ORIGIN,itemTravelTime,candySupplyPose,drawCandyForest,drawC
 import {supplyProgress,pickupOpacity,carryBalloon} from './pickup-lifetime.mjs?v=091';
 import {drawVillageCarrier} from './village-supply.mjs?v=078';
 import {createGameAudio} from './game-audio.mjs?v=082';
-import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=078';
+import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
 const countdownCues=createCountdownCues();
 const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onLobbyMap:map=>{music.setMap(map);warmMap(map);},onMapChange:()=>{music.setMap(game.map);warmMap(game.map);gardenRows=null;mapRowsMap=game.map;c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
-function warmMap(map){prepareVillageAccumulation(map);prepareSupplierMap(map,()=>game.state!=='running'||(typeof requestIdleCallback==='function'&&!renderBudget.low));}
+function warmMap(map){loadMapArt(map);prepareVillageAccumulation(map);prepareSupplierMap(map,()=>game.state!=='running'||(typeof requestIdleCallback==='function'&&!renderBudget.low));}
 let c=fieldContext;
 const villageImage=document.querySelector('.scene img'),skyImage=document.querySelector('.scene .sky');
 let sceneUnits=1200,villageLayout=createVillageLayout();
@@ -50,12 +50,36 @@ const FIELD_PAD_X=105,FIELD_PAD_TOP=145,FIELD_PAD_BOTTOM=30;
 const T=48,PLAYER_DISPLAY_SCALE=2*PLAYER_ART_SCALE;
 const renderBudget=createRenderBudget();
 let appliedLow=false;
-const referenceArena=new Image();referenceArena.fetchPriority='high';referenceArena.src='winter-reference-arena-v057.webp';
-const villageArenas=Object.fromEntries(Object.entries({
+// Fetch art for the selected room only. Even a first-time visitor can
+// choose a name and a character before any large map files have arrived.
+function loadArt(image,src,priority='low'){
+ if(image.src)return;
+ image.decoding='async';image.fetchPriority=priority;image.src=src;
+}
+const referenceArena=new Image();
+const villageSources={
  blossom:'arena-blossom-original-v077.webp',candy:'arena-candy-original-v076.webp',beach:'arena-beach-original-v079.webp'
-}).map(([map,src])=>{const im=new Image();im.src=src;return [map,im];}));
-const candyForestImage=new Image();candyForestImage.src='candy-forest-v079.png';
-const supplyCarriers=new Image();supplyCarriers.src='village-supply-carriers-v078.png';
+};
+const villageArenas=Object.fromEntries(Object.keys(villageSources).map(map=>[map,new Image()]));
+const candyForestImage=new Image(),supplyCarriers=new Image();
+function loadMapArt(map){
+ prepareMotionArt();
+ if(isVillageMap(map)){
+  loadArt(villageArenas[map],villageSources[map],'high');
+  if(map==='candy')loadArt(candyForestImage,'candy-forest-v079.png');
+ }else if(map==='glacier'){
+  loadArt(referenceArena,'winter-reference-arena-v057.webp','high');
+  loadArt(frontWallDecor,'winter-front-wall-v058.webp');
+  loadArt(referenceFloor,'winter-reference-floor.webp');
+  loadArt(winterMonsters,'winter-monsters-v050.webp');
+  loadArt(extraMonsters,'winter-monsters-extra-v057.webp');
+  loadArt(referenceCrater,'winter-reference-crater.webp');
+ }
+}
+function drawCarrier(...args){
+ loadArt(supplyCarriers,'village-supply-carriers-v078.png');
+ drawVillageCarrier(...args);
+}
 function referencePoint(x,y){return arenaPoint(x,y,game.map);}
 function castleProjectPoint(x,y){
  if(isVillageMap(game.map)&&y===9&&[1,2,22,23].includes(x))return villageCastleLaunch(game.map,x>12?1:0);
@@ -67,13 +91,13 @@ const candySugarLayer=document.createElement('canvas');candySugarLayer.width=REF
 let candySugarStep=-1;
 const themedLayer=document.createElement('canvas');themedLayer.width=REF_WIDTH;themedLayer.height=310;
 let themedKey='',themedAt=-Infinity;
-const iceFloor=new Image();iceFloor.src='ice-floor-v053.webp';
-const winterMonsters=new Image();winterMonsters.src='winter-monsters-v050.webp';
-const extraMonsters=new Image();extraMonsters.src='winter-monsters-extra-v057.webp';
-const winterVillage=new Image();winterVillage.src='winter-village-v049.webp';
-const frontWallDecor=new Image();frontWallDecor.src='winter-front-wall-v058.webp';
-const referenceFloor=new Image();referenceFloor.src='winter-reference-floor.webp';
-const referenceCrater=new Image();referenceCrater.src='winter-reference-crater.webp';
+const iceFloor=new Image();
+const winterMonsters=new Image();
+const extraMonsters=new Image();
+const winterVillage=new Image();
+const frontWallDecor=new Image();
+const referenceFloor=new Image();
+const referenceCrater=new Image();
 const referenceSnow=document.createElement('canvas');referenceSnow.width=REF_WIDTH;referenceSnow.height=310;
 const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width=REF_WIDTH;referenceSideSnow.height=REF_HEIGHT;
 let referenceSnowStep=-1,previousHealth=null;
@@ -84,7 +108,14 @@ let effectFrameTime=-1,effectState=null,effectMap=null,effectLow=null,effectPrio
 const centerEventLayer=document.createElement('canvas');
 centerEventLayer.width=REF_WIDTH;centerEventLayer.height=REF_HEIGHT;
 
-const winterCastles=['castle-winter-blue.webp','castle-winter-green.webp'].map(src=>{const image=new Image();image.src=src;return image;});
+const winterCastles=[new Image(),new Image()];
+// The legacy floor/castles are needed only if the primary background fails.
+referenceArena.onerror=()=>{
+ loadArt(iceFloor,'ice-floor-v053.webp');
+ loadArt(winterCastles[0],'castle-winter-blue.webp');
+ loadArt(winterCastles[1],'castle-winter-green.webp');
+};
+if(!online)loadMapArt(game.map);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const keys=new Set(),touch=new Set();
 const sizeButtons=[...document.querySelectorAll('[data-team-size]')];
@@ -600,7 +631,7 @@ function renderReference(dt){
   const f=Math.min(1,Math.max(0,(game.elapsed-game.flight.start)/SANTA_DURATION)),p=flightPoint(game.flight,f),q=referencePoint(p.x,p.y);
   const kind=supplyCarrierForMap(game.map);
   if(kind==='santa'){c.save();c.translate(q.x,q.y-p.z*80);c.scale(game.flight.direction*q.scale*SANTA_ART_SCALE,q.scale*SANTA_ART_SCALE);drawSantaSleigh(c,reduced.matches?0:game.elapsed*9);c.restore();}
-  else drawVillageCarrier(c,supplyCarriers,kind,{x:q.x,y:q.y-p.z*80,scale:q.scale,direction:game.flight.direction,progress:f,time:game.elapsed,reduced:reduced.matches});
+  else drawCarrier(c,supplyCarriers,kind,{x:q.x,y:q.y-p.z*80,scale:q.scale,direction:game.flight.direction,progress:f,time:game.elapsed,reduced:reduced.matches});
  }
  if(game.map==='blossom')drawVillageDrift(c,game.map,anim,reduced.matches||low,'foreground');
  if(!village){c.save();c.scale(REF_WIDTH/1200,REF_HEIGHT/1112);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'sky',low);c.translate(0,-440);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'field',low);c.restore();}
@@ -646,11 +677,14 @@ function render(dt){
  if(supplyCarrierForMap(game.map)==='santa')drawArenaSanta(c,game.flight,game.elapsed,w,h,reduced.matches);
  else if(game.flight&&supplyCarrierForMap(game.map)!=='candy-forest'){
   const f=Math.max(0,Math.min(1,(game.elapsed-game.flight.start)/SANTA_DURATION)),p=flightPoint(game.flight,f);
-  drawVillageCarrier(c,supplyCarriers,supplyCarrierForMap(game.map),{x:p.x*T,y:(p.y-p.z)*T,scale:.75,direction:game.flight.direction,progress:f,time:game.elapsed,reduced:reduced.matches});
+  drawCarrier(c,supplyCarriers,supplyCarrierForMap(game.map),{x:p.x*T,y:(p.y-p.z)*T,scale:.75,direction:game.flight.direction,progress:f,time:game.elapsed,reduced:reduced.matches});
  }
  if(!isVillageMap(game.map)){c.save();c.translate(0,-440);drawSceneSnowfall(c,anim,reduced.matches,1152,1112,'field');c.restore();}
 }
 function scenery(){
+ loadArt(winterVillage,'winter-village-v049.webp');
+ loadArt(villageImage,villageImage.dataset.src);
+ loadArt(skyImage,'winter-sky.svg?v=039');
  const canvas=sky.canvas;
  sky.setTransform(1,0,0,1,0,0);sky.clearRect(0,0,canvas.width,canvas.height);
  sky.setTransform(canvas.width/sceneUnits,0,0,canvas.height/440,0,0);
@@ -716,7 +750,7 @@ function updateUI(){
  const canChoose=['ready','ended'].includes(game.state);
  $('chooseCharacter').hidden=!!online||!canChoose;
  $('chooseCharacter').textContent='캐릭터 · '+game.players[0].name;
- characterPicker.setSelected(game.players[0].character);
+ characterPicker?.setSelected(game.players[0].character);
  document.body.classList.toggle('reference-glacier',game.map==='glacier'||isVillageMap(game.map));
  $('monsterPosition').disabled=!canChoose||!(game.map==='glacier'||isVillageMap(game.map));$('monsterPosition').value=String(game.monsterRow);
  $('hudSnow').textContent=pct+'%';
@@ -754,7 +788,7 @@ function updateUI(){
   }
  }
 }
-const characterPicker=createCharacterPicker($('localCharacters'),character=>{
+const characterPicker=online?null:createCharacterPicker($('localCharacters'),character=>{
  if(!online&&game.setCharacter(character)){cancelCharge();keys.clear();touch.clear();updateUI();$('characterDialog').close();}
 });
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
@@ -886,6 +920,11 @@ window.addEventListener('resize',resizeField);
 resizeField();
 function frame(now){
  const dt=last?Math.min(.25,(now-last)/1000):0;last=now;anim+=Math.min(.10,dt);
+ // Do not paint the covered arena while the lobby is open.
+ if(online?.inLobby&&game.state==='ready'&&previousState==='ready'){
+  uiClock+=dt;if(uiClock>=.5){updateAudioStatus();uiClock=0;}
+  requestAnimationFrame(frame);return;
+ }
  const wasCountdown=game.state==='countdown';
  if(previousState==='ended'&&game.state!=='ended')historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();
  if(online)online.advance(now);
@@ -937,4 +976,5 @@ function frame(now){
 document.addEventListener?.('visibilitychange',()=>{if(document.hidden){joystickPointer=null;stick.style.transform='translate(0px,0px)';keys.clear();touchDirections.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
 prepareGuardianRigs(()=>game.state!=='running');
 updateUI();requestAnimationFrame(frame);
+document.getElementById("bootScreen")?.remove();
 

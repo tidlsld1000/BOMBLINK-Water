@@ -2,12 +2,14 @@
 export const VILLAGE_LIFE_SPEED=.7;
 // Transparent 3D-rendered animation frames, packed by character and pose.
 let peopleAtlas=null;
-if(typeof Image!=='undefined'){
+function loadAtlas(){
+ if(peopleAtlas||typeof Image==='undefined')return;
  peopleAtlas=new Image();
  peopleAtlas.src=new URL('./village-people.webp',import.meta.url).href;
 }
 export function setVillagePeopleAtlas(image){peopleAtlas=image;}
 function personSprite(c,x,y,row,frame,dir,scale){
+ loadAtlas();
  if(!peopleAtlas||peopleAtlas.complete===false||!(peopleAtlas.naturalWidth||peopleAtlas.width))return false;
  c.save();c.translate(x,y);
  // A soft contact shadow keeps the rendered feet on the snow.

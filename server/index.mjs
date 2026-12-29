@@ -35,7 +35,9 @@ export function createServer(){
    const url=new URL(req.url,'http://localhost');
    if(url.pathname==='/network'){
     if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)||! /^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/i.test(req.headers.host||'')){res.writeHead(403).end();return;}
-    const addresses=[...new Set(Object.values(os.networkInterfaces()).flat().filter(a=>a&&!a.internal&&(a.family==='IPv4'||a.family===4)&&!a.address.startsWith('169.254.')).map(a=>a.address))];
+    let network={};
+    try{network=os.networkInterfaces();}catch{/* LAN discovery can be blocked in a sandbox. */}
+    const addresses=[...new Set(Object.values(network).flat().filter(a=>a&&!a.internal&&(a.family==='IPv4'||a.family===4)&&!a.address.startsWith('169.254.')).map(a=>a.address))];
     res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({addresses}));return;
    }
    if(url.pathname==='/health'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({ok:true,version:APP_VERSION,rooms:rooms.rooms.size}));return;}
@@ -69,7 +71,12 @@ export function createServer(){
    res.writeHead(200,headers);res.end(req.method==='HEAD'?undefined:body);
   }catch{res.writeHead(404).end();}
  });
- const wss=new WebSocketServer({noServer:true,maxPayload:2048,perMessageDeflate:false});
+ const wss=new WebSocketServer({noServer:true,maxPayload:2048,
+  // Do not spend CPU compressing tiny control packets or share history between frames.
+  perMessageDeflate:{
+   serverNoContextTakeover:true,clientNoContextTakeover:true,
+   threshold:1024,zlibDeflateOptions:{level:1,memLevel:5},concurrencyLimit:4
+  }});
  server.on('upgrade',(req,socket,head)=>{
   try{
    const origin=new URL(req.headers.origin);
@@ -127,10 +134,11 @@ export function createServer(){
  const tick=setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,Math.max(.001,(now-previousTick)/1000));previousTick=now;
   rooms.tick(dt);
-  if(now-lastSnapshot>=46){lastSnapshot=now;
+  // Keep full state near 20 Hz while accepting input on a shorter tick.
+  if(now-lastSnapshot>=50){lastSnapshot=now-((now-lastSnapshot)%50);
    for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
   }
- },25);
+ },12);
  const heartbeat=setInterval(()=>{for(const ws of wss.clients)ws.heartbeat?.();},15000);
  tick.unref();heartbeat.unref();
  server.on('close',()=>{clearInterval(tick);clearInterval(heartbeat);wss.close();});

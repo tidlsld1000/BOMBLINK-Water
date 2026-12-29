@@ -1,8 +1,11 @@
 // House artwork is decorative. Collision and supply positions remain on the original grid.
 export const HOUSE_SCALE=1.5;
-const houses=typeof Image==='undefined'?[]:['house-blue.webp','house-green.webp'].map(name=>{
+let houses;
+function loadHouses(){
+ return houses??=typeof Image==='undefined'?[]:['house-blue.webp','house-green.webp'].map(name=>{
  const image=new Image();image.src=new URL(name,import.meta.url).href;return image;
 });
+}
 // Fit the house to the old castle slot, then scale both dimensions equally.
 export function houseDisplayBounds(area,team,tile,aspect){
  const x=area.x*tile,y=area.y*tile,w=area.w*tile,h=area.h*tile;
@@ -10,7 +13,7 @@ export function houseDisplayBounds(area,team,tile,aspect){
  return {x:team===1?x+w-width:x,y:y+h-height,width,height};
 }
 export function drawHouseCastle(c,area,team,tile,hp,maxHp,shield=false){
- const image=houses[team];
+ const image=loadHouses()[team];
  if(!image||!image.complete||!image.naturalWidth)return false;
  const b=houseDisplayBounds(area,team,tile,image.naturalWidth/image.naturalHeight);
  c.save();

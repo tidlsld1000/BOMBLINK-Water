@@ -188,7 +188,7 @@ export class Rooms {
   const payload=JSON.stringify({type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
-  for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws?.readyState===1&&(!periodic||ws.bufferedAmount<32768))ws.send(payload);}
+  for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws?.readyState===1&&(!periodic||ws.bufferedAmount<8192))ws.send(payload);}
  }
  tick(dt){
   const now=Date.now();

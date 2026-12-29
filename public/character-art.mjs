@@ -1,4 +1,4 @@
-import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=091';
+import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=0911';
 import { PLAYER_MOTION_BOUNDS } from './arena-assets-v057.mjs';
 import { spriteFrame } from './arena-motion-v057.mjs?v=091';
 import { paintRiggedFrame } from './guardian-rig.mjs?v=091';
@@ -13,7 +13,12 @@ const EXTRA_BOUNDS=[
 const image=src=>{const i=new Image();i.src=new URL(src,import.meta.url).href;return i;};
 const original=image('./winter-characters.webp');
 const extra=image('./winter-zodiac-extra-v063.webp');
-const motion=image('./winter-player-motion-v057.webp');
+let motion;
+export function prepareMotionArt(){
+ if(motion)return;
+ motion=new Image();motion.fetchPriority='low';
+ motion.src=new URL('./winter-player-motion-v057.webp',import.meta.url).href;
+}
 function crop(sheet,b){
  if(!sheet.complete||!sheet.naturalWidth||!b)return null;
  return {sheet,sx:b[0],sy:b[1],sw:b[2]-b[0],sh:b[3]-b[1]};

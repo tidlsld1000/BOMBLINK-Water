@@ -1,9 +1,9 @@
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
 import {unpackWater} from './snapshot-water.mjs?v=071';
-import {createSnapshotPlayback} from './network-playback.mjs?v=094';
-import {createCharacterPicker} from './character-picker.mjs?v=091';
-import {APP_VERSION} from './version.mjs?v=0919';
+import {createSnapshotPlayback} from './network-playback.mjs?v=0920';
+import {createCharacterPicker} from './character-picker.mjs?v=0920';
+import {APP_VERSION} from './version.mjs?v=0920';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale } from './connection-health.mjs';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
@@ -55,16 +55,19 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  badge.hidden=true;document.body.append(badge);
 
  const $=id=>panel.querySelector('#'+id);
+ // Some private or embedded browsers throw even on reading window.localStorage.
+ let storage;
+ try{storage=window.localStorage;}catch{}
  function showFriends(){
   const list=$('friendList');list.replaceChildren();
-  for(const name of listFriends(localStorage)){
+  for(const name of listFriends(storage)){
    const row=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
    label.textContent=name+' ';remove.type='button';remove.textContent='삭제';remove.setAttribute('aria-label',name+' 삭제');
-   remove.onclick=()=>{try{removeFriend(localStorage,name);showFriends();$('friendStatus').textContent='삭제했습니다.';}catch{$('friendStatus').textContent='저장소에 접근할 수 없습니다.';}};
+   remove.onclick=()=>{try{removeFriend(storage,name);showFriends();$('friendStatus').textContent='삭제했습니다.';}catch{$('friendStatus').textContent='저장소에 접근할 수 없습니다.';}};
    row.append(label,remove);list.append(row);
   }
  }
- $('friendAdd').onclick=()=>{try{addFriend(localStorage,$('friendName').value);$('friendName').value='';$('friendStatus').textContent='이름을 저장했습니다.';showFriends();}catch(e){$('friendStatus').textContent=e.message;}};
+ $('friendAdd').onclick=()=>{try{addFriend(storage,$('friendName').value);$('friendName').value='';$('friendStatus').textContent='이름을 저장했습니다.';showFriends();}catch(e){$('friendStatus').textContent=e.message;}};
  showFriends();
  createPointerSelect($('netSize'));createPointerSelect($('netMap'));
  const lobbyMapPicker=createPointerSelect($('netLobbyMap'));
@@ -116,7 +119,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
   retry=setTimeout(connect,retryDelay(attempts++));
   $('netReconnect').hidden=false;
  }
- $('netName').value=localStorage.getItem('bomblink-name')||'';
+ try{$('netName').value=storage?.getItem('bomblink-name')||'';}catch{}
  $('netCode').value=(params.get('room')||'').toUpperCase().slice(0,6);
  const teamButtons=[...panel.querySelectorAll('[data-team]')];
  const send=msg=>{if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(msg));return true;}return false;};
@@ -180,11 +183,27 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  }
  function connect(){
   if(stopped)return;
-  socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/socket');
+  const early=window.bomblinkSocket;
+  delete window.bomblinkSocket;
+  try{
+   socket=early&&early.readyState<2?early:new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/socket');
+  }catch{
+   status('연결할 수 없습니다. 브라우저의 네트워크 설정을 확인해 주세요.');scheduleReconnect();return;
+  }
   const current=socket;
+  const timeout=setTimeout(()=>{
+   if(socket===current&&current.readyState===WebSocket.CONNECTING){
+    status('서버 응답을 기다리고 있습니다…');$('netReconnect').hidden=false;
+   }
+  },6000);
   current.onopen=()=>{
+   clearTimeout(timeout);
    if(socket!==current)return;
-   lastPong=performance.now();status('서버 연결 완료');error('');$('netReconnect').hidden=true;ping();
+   current.onopen=null;
+   lastPong=performance.now();status('서버 연결 완료');error('');$('netReconnect').hidden=true;
+   // Avoid blocking the first pong behind synchronous canvas and UI setup.
+   // Refresh once after the initial paint, then use the normal heartbeat.
+   for(const wait of [0,1000])setTimeout(()=>{if(socket===current)ping();},wait);
    if(saved){resuming=true;send({type:'resume',code:saved.code,token:saved.token});}
   };
   current.onmessage=e=>{
@@ -217,6 +236,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    }
   };
   current.onclose=e=>{
+   clearTimeout(timeout);
    if(socket!==current||stopped)return;
    lastDir=undefined;resuming=false;clearPlayback();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);
    $('netLatency').textContent='연결 끊김';
@@ -227,10 +247,12 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    badge.hidden=true;status('연결이 끊겼습니다. 재연결 중…');scheduleReconnect();
   };
   current.onerror=()=>{};
+  if(current.readyState===WebSocket.OPEN)current.onopen();
  }
  function enter(type){
   const name=$('netName').value.trim();if(!validCharacter(entryCharacter)){error('캐릭터를 선택하세요.');return;}if(!name){error('닉네임을 입력하세요.');return;}
-  localStorage.setItem('bomblink-name',name);error('');
+  try{storage?.setItem('bomblink-name',name);}catch{}
+  error('');
   if(type==='create')onLobbyMap($('netMap').value);
   const team=$('netEntryTeam').value;
   if(!send({type,name,...(team==='auto'?{}:{team:Number(team)}),character:entryCharacter,code:$('netCode').value.trim().toUpperCase(),size:Number($('netSize').value),map:$('netMap').value}))error('서버에 연결되지 않았습니다.');
@@ -281,6 +303,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  connect();
  return {
   updateAudioStatus(){$('netAudioStatus').textContent=getAudioStatus();},
+  get inLobby(){return !panel.hidden;},
   get spectator(){return spectator;},
   get active(){return !!lobby&&lobby.phase==='playing'&&!resultsAck.closed;},
   advance,
@@ -291,7 +314,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    display();panel.hidden=false;exit.hidden=true;badge.hidden=true;
    if(!sent)status('재연결 후 대기실로 돌아갑니다.');
   },
-  input(dir){const now=performance.now();if(spectator||!this.active||game.state!=='running')return;if(now-lastSend>=50||dir!==lastDir){if(send({type:'input',dir:dir??null})){lastSend=now;lastDir=dir;}}},
+  input(dir){const now=performance.now();if(spectator||!this.active||game.state!=='running')return;if(dir!==lastDir||(dir!=null&&now-lastSend>=90)){if(send({type:'input',dir:dir??null})){lastSend=now;lastDir=dir;}}},
   ability(){if(!spectator&&this.active)send({type:'ability'});},
   throw(power){if(!spectator&&this.active)send({type:'throw',power});},
  };

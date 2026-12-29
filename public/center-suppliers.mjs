@@ -23,13 +23,16 @@ export function centerPhase(map,age){
  return {phase:'exit',f,visible:1-f,wall:1-f};
 }
 const sprites={beach:[],candy:[],blossom:[]};
-if(typeof Image!=='undefined')for(const map of CENTER_MAPS)for(let i=0;i<4;i++){
+function loadSprites(map){
+ if(typeof Image==='undefined'||sprites[map].length)return;
+ for(let i=0;i<4;i++){
  const im=new Image();const name='supply-'+map+'-'+i+(map==='beach'?'-v0912.png':'-v084.png');
  const original=globalThis.__bomblinkAsset?.(name)??new URL(name,import.meta.url).href;
  im.decoding='async';im.src=original;
  // Resolve from the module, rather than the current page / invite path.
  im.addEventListener?.('error',()=>{if(!globalThis.__bomblinkAsset)im.src=original+'?v=090';},{once:true});
  sprites[map].push(im);
+ }
 }
 // Prepare the illustration at idle priority, never on a live paint path.
 let warmGeneration=0,prepared=new Set(),warmMap=null,warmWorker=null;
@@ -37,8 +40,9 @@ export function prepareSupplierMap(map,canWarm=()=>true){
  if(typeof document==='undefined'||warmMap===map)return;
  warmWorker?.terminate();warmWorker=null;
  if(!hasCenterSupplier(map)||prepared.has(map)){warmGeneration++;warmMap=null;return;}
+ loadSprites(map);
  warmMap=map;const generation=++warmGeneration;
- for(const im of sprites[map]){im.fetchPriority='high';im.decode?.().catch(()=>{});}
+ for(const im of sprites[map]){im.fetchPriority='low';im.decode?.().catch(()=>{});}
  const order=[0,4,8,12,2,6,10,14,1,3,5,7,9,11,13,15];
  function fallback(){
   if(generation!==warmGeneration)return;
