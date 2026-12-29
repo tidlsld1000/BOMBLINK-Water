@@ -284,3 +284,42 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
   min-height:40px;min-width:70px;max-width:110px;padding:4px 7px;font-size:.68rem
  }
 }
+
+/* Mobile landscape: keep all touch controls outside the playable field. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+ body.match-playing .arena{--match-header:28px;--match-controls:76px}
+ body.match-playing .field{
+  position:absolute;inset:var(--match-header) 0 var(--match-controls);
+  width:100%;height:auto
+ }
+ body.match-playing .arena-head{
+  top:0;left:0;right:0;height:var(--match-header);
+  padding:2px max(8px,env(safe-area-inset-right)) 2px max(8px,env(safe-area-inset-left));
+  border-radius:0;background:#13263d
+ }
+ body.match-playing .my-hp-panel{
+  position:absolute;top:auto;bottom:max(22px,env(safe-area-inset-bottom));left:50%;
+  transform:translateX(-50%);width:min(30%,250px);min-width:132px;height:30px;
+  display:flex;align-items:center;gap:4px;overflow:visible
+ }
+ body.match-playing .my-hp-label{font-size:.60rem;gap:3px}
+ body.match-playing .my-hp-label b{font-size:.61rem}
+ body.match-playing .my-hp-label span{display:none}
+ body.match-playing .my-hp-gauge{min-width:42px}
+ body.match-playing .water-controls{
+  position:absolute;right:max(4px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));
+  width:min(32%,235px);max-width:none;height:60px;background:#10283d;border-radius:8px;
+  display:flex;align-items:center;gap:3px;padding:3px
+ }
+ body.match-playing .control-info{flex:1;min-width:0;display:flex;flex-direction:row;gap:4px}
+ body.match-playing #touchKick,body.match-playing #abilityButton{
+  flex:1;min-width:0;min-height:48px;max-width:none;padding:4px;font-size:clamp(.62rem,1.9vw,.75rem)
+ }
+ body.match-playing .power-control{flex:0 1 25px;min-width:12px;width:25px}
+ body.match-playing .touch{
+  position:fixed;left:max(5px,env(safe-area-inset-left));bottom:max(4px,env(safe-area-inset-bottom));
+  width:68px;height:68px
+ }
+ body.match-playing .joystick-stick{width:29px;height:29px}
+ body.match-playing .net-exit{top:30px}
+}
