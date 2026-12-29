@@ -1,3 +1,4 @@
+import {scoreValue} from './match-results.mjs?v=0925';
 const KEY='bomblink-local-history-v1';
 export function readHistory(storage){
  try{const v=JSON.parse(storage.getItem(KEY)||'null');return v&&Array.isArray(v.matches)?v:{matches:[]};}
@@ -9,7 +10,7 @@ export function saveResult(storage,game,matchId){
  const p=game.players.find(p=>p.id===game.selected);
  if(!p||!p.active)return history;
  const outcome=game.winner===null?'draw':game.winner===p.team?'win':'loss';
- history.matches.unshift({id:matchId,outcome,character:p.character,damage:Math.round(p.damageDealt||0),map:game.map});
+ history.matches.unshift({id:matchId,outcome,character:p.character,damage:scoreValue(p.damageDealt),map:game.map});
  history.matches=history.matches.slice(0,200);
  try{storage.setItem(KEY,JSON.stringify(history));}catch{}
  return history;

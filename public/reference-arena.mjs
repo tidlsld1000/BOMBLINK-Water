@@ -1,4 +1,4 @@
-import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs?v=091';
+import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs?v=0926';
 import {EXTRA_MONSTER_BOUNDS} from './arena-assets-v057.mjs';
 import {electricPulse} from './water-visual-style.mjs?v=056';
 import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=0924';

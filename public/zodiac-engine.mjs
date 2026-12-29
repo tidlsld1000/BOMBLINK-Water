@@ -1,3 +1,4 @@
+import {winnerForTotals} from './match-results.mjs?v=0925';
 import {activateAbility,abilityDamage} from './zodiac-abilities.mjs?v=093';
 import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=0920';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
@@ -313,7 +314,7 @@ export class ZodiacGame {
   }
   for(const [a,b] of cells){
    const k=key(a,b),old=this.water.get(k);
-   this.water.set(k,{x:a,y:b,expires:Math.max(old?.expires??0,this.elapsed+waterLife(size)),electricUntil:old?.electricUntil??0,electric:(old?.electricUntil??0)>this.elapsed});
+   this.water.set(k,{x:a,y:b,expires:Math.max(old?.expires??0,this.elapsed+waterLife(size)),electricUntil:old?.electricUntil??0,...(old?.electricOwner!==undefined?{electricOwner:old.electricOwner}:{}),electric:(old?.electricUntil??0)>this.elapsed});
   }
   // New water touching a live electric tile inherits its remaining time.
   this.energize(cells,shot.charge?this.elapsed+ELECTRIC_LIFE:0,shot.owner);
@@ -323,11 +324,17 @@ export class ZodiacGame {
   const queue=cells.map(([x,y])=>[x,y]),seen=new Set(),connected=[];
   // Process each connected component separately so dry gaps cannot conduct.
   for(const seed of queue){
-   const pending=[seed],component=[];let deadline=until,source=until>this.elapsed?owner:null;
+   const pending=[seed],component=[];let deadline=until,source=until>this.elapsed?owner:null,sourceCell=-1;
    while(pending.length){
     const [x,y]=pending.pop(),k=key(x,y);if(seen.has(k))continue;seen.add(k);
     const w=this.water.get(k);if(!w||w.expires<=this.elapsed||this.isWall(x,y))continue;
-    component.push(w);if((w.electricUntil??0)>deadline){deadline=w.electricUntil;source=w.electricOwner??null;}
+    component.push(w);
+    const existing=w.electricUntil??0,cell=y*WIDTH+x;
+    // A fresh discharge wins a same-tick tie. For existing equal-deadline
+    // sources joined by ordinary water, use the first tile in board order.
+    if(existing>deadline||(existing===deadline&&sourceCell>=0&&cell<sourceCell)){
+     deadline=existing;source=w.electricOwner??null;sourceCell=cell;
+    }
     for(const n of neighbors(x,y))pending.push(n);
    }
    if(deadline>this.elapsed)for(const w of component){w.electricUntil=deadline;w.electricOwner=source;w.electric=true;connected.push(w);}
@@ -484,15 +491,20 @@ export class ZodiacGame {
    if(!alive[0]||!alive[1]||this.elapsed>=this.duration-1e-8){
     if(this.elapsed>=this.duration-1e-8)this.elapsed=this.duration;
     this.state='ended';this.reason=(!alive[0]||!alive[1])?'elimination':'snowfall';
-    const [a,b]=this.totals();this.winner=a===b?null:a>b?0:1;
+    const [a,b]=this.totals();this.winner=winnerForTotals(a,b);
    }
   }
  }
  damage(target,amount,owner=null,electric=false){
-  if(!target||target.hp<=0||!Number.isFinite(amount)||amount<=0)return 0;
-  const actual=Math.min(target.hp,abilityDamage(target,amount,this.elapsed,electric));target.hp=Math.max(0,target.hp-actual);
+  if(!target?.active||!Number.isFinite(target.hp)||target.hp<=0||!Number.isFinite(amount)||amount<=0)return 0;
+  const effective=abilityDamage(target,amount,this.elapsed,electric);
+  if(!Number.isFinite(effective)||effective<=0)return 0;
+  const before=target.hp;target.hp=Math.max(0,before-Math.min(before,effective));
+  const actual=before-target.hp;
   const source=Number.isInteger(owner)?this.players[owner]:null;
-  if(source&&source.team!==target.team)source.damageDealt+=actual;
+  // Defeated participants can still own previously launched attacks;
+  // inactive roster placeholders cannot earn damage credit.
+  if(source?.active&&source.team!==target.team)source.damageDealt+=actual;
   return actual;
  }
  totals(){return [0,1].map(t=>this.players.filter(p=>p.team===t).reduce((s,p)=>s+p.hp,0));}

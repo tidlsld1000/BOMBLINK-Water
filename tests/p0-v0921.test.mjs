@@ -19,9 +19,9 @@ test('launcher has immediate non-JavaScript direct entry and no meta redirect',a
 });
 test('readiness probe handles failed/CORS startup, non-JSON interstitial and then readiness',async()=>{
  const calls=[],attempts=[];
- const responses=[()=>{throw Error('offline')},()=>({ok:true,json:async()=>{throw Error('HTML startup')}}),()=>({ok:true,json:async()=>({ok:true,version:'0.9.24'})})];
+ const responses=[()=>{throw Error('offline')},()=>({ok:true,json:async()=>{throw Error('HTML startup')}}),()=>({ok:true,json:async()=>({ok:true,version:'0.9.27'})})];
  const t=await probeReady({fetchFn:async(url,options)=>{calls.push({url,options});return responses.shift()();},wait:async()=>{},onAttempt:n=>attempts.push(n)});
- assert.deepEqual(t,{status:'ready',version:'0.9.24'});assert.deepEqual(attempts,[1,2,3]);
+ assert.deepEqual(t,{status:'ready',version:'0.9.27'});assert.deepEqual(attempts,[1,2,3]);
  assert.ok(calls.every(c=>c.url===HEALTH_URL&&c.options.cache==='no-store'&&c.options.credentials==='omit'&&c.options.mode==='cors'));
 });
 test('readiness probe stops on bounded failure and supports explicit cancellation',async()=>{
@@ -41,7 +41,7 @@ test('launcher UI preserves invite and allows retry after failure; redirects onl
  const elements=Object.fromEntries(['direct','retry','status','detail','spinner'].map(id=>[id,{addEventListener(k,f){this[k]=f}}]));
  const calls=[],loc={href:'https://tidlsld1000.github.io/BOMBLINK-Water/?room=AB23CD',replace:u=>calls.push(u)};
  let n=0;
- mountLauncher({document:{getElementById:id=>elements[id]},location:loc,probe:async()=>++n===1?{status:'timeout'}:{status:'ready',version:'0.9.24'}});
+ mountLauncher({document:{getElementById:id=>elements[id]},location:loc,probe:async()=>++n===1?{status:'timeout'}:{status:'ready',version:'0.9.27'}});
  await new Promise(r=>setImmediate(r));
  assert.equal(elements.retry.disabled,false);assert.equal(calls.length,0);
  assert.equal(elements.direct.href,'https://bomblink-water.onrender.com/?online=1&room=AB23CD');
@@ -67,7 +67,7 @@ test('health readiness CORS restricted to GitHub Pages origin and no caching; ve
   const allow=await fetch(url+'/health',{headers:{Origin:'https://tidlsld1000.github.io'}});
   assert.equal(allow.status,200);assert.equal(allow.headers.get('access-control-allow-origin'),'https://tidlsld1000.github.io');
   assert.equal(allow.headers.get('vary'),'Origin');assert.equal(allow.headers.get('cache-control'),'no-store');
-  assert.equal((await allow.json()).version,APP_VERSION);assert.equal(APP_VERSION,'0.9.24');
+  assert.equal((await allow.json()).version,APP_VERSION);assert.equal(APP_VERSION,'0.9.27');
   const deny=await fetch(url+'/health',{headers:{Origin:'https://evil.test'}});assert.equal(deny.headers.get('access-control-allow-origin'),null);
   const plain=await fetch(url+'/health');assert.equal(plain.headers.get('access-control-allow-origin'),null);
   const root=await fetch(url+'/',{headers:{Origin:'https://tidlsld1000.github.io'}});assert.equal(root.headers.get('access-control-allow-origin'),null);

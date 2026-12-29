@@ -1,7 +1,7 @@
-import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=0924';
+import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=0926';
 import { PLAYER_MOTION_BOUNDS } from './arena-assets-v057.mjs';
-import { spriteFrame } from './arena-motion-v057.mjs?v=091';
-import { paintRiggedFrame } from './guardian-rig.mjs?v=091';
+import { spriteFrame } from './arena-motion-v057.mjs?v=0926';
+import { paintRiggedFrame } from './guardian-rig.mjs?v=0926';
 
 // Keep the original four winter sprites and their original motion atlas.
 export const ORIGINAL_COLUMNS=Object.freeze({1:0,3:1,2:2,7:3});
@@ -34,26 +34,36 @@ function baseFrame(character){
 }
 // Cache the few textured gait / kick phases so a 6v6 frame does not have to
 // redraw hundreds of raster strips. Smooth position, lean and bob remain per-frame.
-const rigCache=new Map(),CACHE_LIMIT=288,CACHE_HEIGHT=192;
+// Reserve the full 17-phase x 12 gait set; kicks cannot evict it.
+const gaitCache=new Map(),kickCache=new Map(),GAIT_LIMIT=204,KICK_LIMIT=84,CACHE_HEIGHT=192;
+export function guardianRigCacheStats(){
+ return {gait:gaitCache.size,kick:kickCache.size,gaitLimit:GAIT_LIMIT,kickLimit:KICK_LIMIT};
+}
 function paintCachedRig(c,frame,character,h,pose,nativeLeft,kick){
  const moving=pose.state==='walk'||pose.state==='run';
- if((!moving&&!kick?.active)||typeof document==='undefined'){
+ const extension=Math.round((kick?.extension??0)*8)/8,windup=kick?.windup??0;
+ const kicking=!!kick?.active&&(extension>0||windup>0);
+ if((!moving&&!kicking)||typeof document==='undefined'){
   paintRiggedFrame(c,frame,character,h,pose,{nativeLeft,kick});return;
  }
- const extension=Math.round((kick?.extension??0)*8)/8,windup=kick?.windup??0;
- const leg=extension>0?0:Math.round((pose.leg??0)*8)/8;
- const cacheKey=[character,moving?1:0,leg,extension,windup,kick?.active?1:0].join(':');
- let entry=rigCache.get(cacheKey);
+ const cache=kicking?kickCache:gaitCache,limit=kicking?KICK_LIMIT:GAIT_LIMIT;
+ // Keep a coarse background stride during the kick's recovery. Ordinary
+ // running phases remain more finely sampled, and body sway stays continuous.
+ const bins=kicking?4:8;
+ const leg=moving?Math.round((pose.leg??0)*bins)/bins:0;
+ const cacheKey=[character,leg,extension,windup].join(':');
+ let entry=cache.get(cacheKey);
  if(!entry){
   const height=CACHE_HEIGHT,width=height*frame.sw/frame.sh,pad=height*.30,bottom=height*.10;
   const canvas=document.createElement('canvas');
   canvas.width=Math.ceil(width+2*pad);canvas.height=Math.ceil(height+bottom+3);
   const ctx=canvas.getContext('2d'),cx=canvas.width/2,cy=height+2;
+  if(!ctx){paintRiggedFrame(c,frame,character,h,pose,{nativeLeft,kick});return;}
   ctx.translate(cx,cy);
-  paintRiggedFrame(ctx,frame,character,height,{...pose,leg},{nativeLeft,kick:kick?{...kick,extension,windup}:null});
-  entry={canvas,cx,cy};rigCache.set(cacheKey,entry);
-  if(rigCache.size>CACHE_LIMIT)rigCache.delete(rigCache.keys().next().value);
- }else{rigCache.delete(cacheKey);rigCache.set(cacheKey,entry);}
+  paintRiggedFrame(ctx,frame,character,height,{...pose,state:moving?'run':'idle',leg},{nativeLeft,kick:kicking?{...kick,extension,windup}:null});
+  entry={canvas,cx,cy};cache.set(cacheKey,entry);
+  if(cache.size>limit)cache.delete(cache.keys().next().value);
+ }else{cache.delete(cacheKey);cache.set(cacheKey,entry);}
  const k=h/CACHE_HEIGHT;c.drawImage(entry.canvas,-entry.cx*k,-entry.cy*k,entry.canvas.width*k,entry.canvas.height*k);
 }
 let warmStarted=false;
@@ -61,7 +71,7 @@ export function prepareGuardianRigs(canWork=()=>true){
  if(warmStarted||typeof document==='undefined')return;
  warmStarted=true;
  const target=document.createElement('canvas');target.width=target.height=1;
- const ctx=target.getContext('2d'),jobs=[];
+ const ctx=target.getContext('2d'),jobs=[];if(!ctx)return;
  // Pre-cache the complete gait cycle of every guardian while in menus,
  // avoiding first-movement spikes in a 12-person online match.
  for(let character=0;character<12;character++)for(let i=-8;i<=8;i++)jobs.push({character,leg:i/8});
@@ -71,7 +81,11 @@ export function prepareGuardianRigs(canWork=()=>true){
   if(!canWork()){setTimeout(schedule,200);return;}
   for(let i=0;i<3&&jobs.length&&(i===0||!deadline||deadline.timeRemaining()>3);i++){
    const job=jobs.shift(),frame=baseFrame(job.character);
-   if(!frame){jobs.push(job);break;}
+   if(!frame){
+    const source=ORIGINAL_COLUMNS[job.character]!==undefined?original:extra;
+    if(!source.complete)jobs.push(job);
+    break;
+   }
    const col=ORIGINAL_COLUMNS[job.character],nativeLeft=col!==undefined&&col>=2;
    paintCachedRig(ctx,frame,job.character,1,{state:'run',leg:job.leg},nativeLeft,null);
   }
@@ -83,14 +97,14 @@ export function paintCharacter(c,p,x,y,h,pose,kick=null){
  const col=ORIGINAL_COLUMNS[p.character];
  // Native left-facing artworks are mirrored to whichever direction is needed.
  const nativeLeft=col!==undefined&&col>=2;
- const facingLeft=kick?.active?Boolean(p.team):Boolean(p.team)!==Boolean(pose.flip);
+ const attacking=kick?.active&&pose.state!=='shock';
+ const facingLeft=attacking?Boolean(p.team):Boolean(p.team)!==Boolean(pose.flip);
  const flip=nativeLeft!==facingLeft;
  // Use the original motion atlas for shock, but the rigged original artwork
  // for all twelve runs and kicks, avoiding abrupt changes of sprite silhouette.
  const shock=col!==undefined&&pose.state==='shock';
  const frame=(shock?spriteFrame(motion,PLAYER_MOTION_BOUNDS,4,3,col,2):null)||baseFrame(p.character);
  if(!frame)return false;
- const attacking=kick?.active&&pose.state!=='shock';
  c.save();c.translate(x+pose.shake+(attacking?(p.team?-1:1)*h*.035*kick.extension:0),y-pose.bob);
  c.rotate(pose.angle+(attacking?(p.team?-1:1)*kick.lean:0));
  c.scale((flip?-1:1)*pose.sx,pose.sy);

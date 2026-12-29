@@ -8,25 +8,25 @@ import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
 import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0920';
 import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=088';
-import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=091';
-import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=091';
-import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
-import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0920';
-import {createCharacterPicker} from './character-picker.mjs?v=0920';
-import {createMultiplayer} from './multiplayer.mjs?v=0924';
-import {createResultsUI} from './results-ui.mjs?v=0923';
+import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=0926';
+import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=0925';
+import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
+import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0926';
+import {createCharacterPicker} from './character-picker.mjs?v=0926';
+import {createMultiplayer} from './multiplayer.mjs?v=0927';
+import {createResultsUI} from './results-ui.mjs?v=0927';
 import {returnFromResults} from './results-navigation.mjs?v=0923';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
-import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=091';
+import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=0926';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0924';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0926';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0924';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0925';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
-import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=091';
-import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
+import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0926';
+import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0925';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
 import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=071';
@@ -37,7 +37,7 @@ import {supplyProgress,pickupOpacity,carryBalloon} from './pickup-lifetime.mjs?v
 import {drawVillageCarrier} from './village-supply.mjs?v=078';
 import {createGameAudio} from './game-audio.mjs?v=082';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
-import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0924';
+import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0925';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
@@ -160,7 +160,7 @@ function locallyCollected(supply){
  const v=visibleCarrier(p),b=v.balloonPickup;
  return v!==p&&b&&supply.x===b.x&&supply.y===b.y&&supply.team===v.team&&supply.at<=b.at;
 }
-const actionKick=p=>kickMotion(actionPhase(game.actions,p.id,game.elapsed),!!charging&&charging.id===p.id);
+const actionKick=p=>kickMotion(actionPhase(game.actions,p.id,game.elapsed),!!charging&&charging.id===p.id,reduced.matches);
 const displayedShot=s=>shotPresentation(s,game.renderSnapshotTime==null?0:game.elapsed-game.renderSnapshotTime);
 
 function ellipse(ctx,x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
@@ -815,7 +815,7 @@ for(const button of sizeButtons)button.addEventListener('click',()=>{
 $('field').addEventListener('animationend',e=>{if(e.animationName==='low-hp-shake')$('arenaField').classList.toggle('hp-shake',false);});
 $('start').onclick=start;$('reset').onclick=reset;$('pause').onclick=()=>{cancelCharge();game.pause();keys.clear();touch.clear();updateUI();};
 $('sound').onclick=()=>{
- sound=!sound;if(!sound)countdownCues.stop();music.setEnabled(sound);if(sound)music.unlock();else globalThis.speechSynthesis?.cancel();music.sync(game.state,game.elapsed,game.events);
+ sound=!sound;if(!sound)countdownCues.stop();resultsUI.syncSound();music.setEnabled(sound);if(sound)music.unlock();else globalThis.speechSynthesis?.cancel();music.sync(game.state,game.elapsed,game.events);
  $('sound').textContent=sound?'♪ 사운드 끄기':'♪ 사운드 켜기';$('sound').setAttribute('aria-pressed',String(sound));
 };
 function enableMusic(){
@@ -833,7 +833,7 @@ $('musicUnlock').onclick=enableMusic;
 $('musicPrepare').onclick=enableMusic;
 function updateVolumes(){
  const m=Number($('musicVolume').value),e=Number($('effectsVolume').value);
- music.setVolumes(m/100,e/100);$('musicLevel').textContent=m+'%';$('effectsLevel').textContent=e+'%';updateAudioStatus();
+ music.setVolumes(m/100,e/100);resultsUI.syncSound();$('musicLevel').textContent=m+'%';$('effectsLevel').textContent=e+'%';updateAudioStatus();
 }
 $('musicVolume').value=Math.round(music.musicVolume*100);$('effectsVolume').value=Math.round(music.effectsVolume*100);
 $('musicVolume').addEventListener('input',updateVolumes);$('effectsVolume').addEventListener('input',updateVolumes);updateVolumes();

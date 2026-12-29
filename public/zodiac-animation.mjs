@@ -1,7 +1,7 @@
 // Canvas poses and the flying supply sleigh.
 import {drawSantaSleigh} from './winter.mjs?v=058';
 import {PICKUP_ART_SCALE,SANTA_ART_SCALE} from './water-visual-style.mjs?v=058';
-import {SANTA_DURATION,flightPoint,HEIGHT} from './zodiac-engine.mjs?v=0924';
+import {SANTA_DURATION,flightPoint,HEIGHT} from './zodiac-engine.mjs?v=0925';
 const TAU=Math.PI*2;
 function oval(c,x,y,a,b,color){c.beginPath();c.ellipse(x,y,a,b,0,0,TAU);c.fillStyle=color;c.fill();}
 function stroke(c,points,color,width){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.lineCap='round';c.lineJoin='round';c.strokeStyle=color;c.lineWidth=width;c.stroke();}
@@ -45,7 +45,7 @@ export function drawArenaSanta(c,flight,time,w,h,reduced=false){
  drawSantaSleigh(c,reduced?0:time*9);c.restore();
 }
 export function actionPhase(actions,id,time){
- const action=actions.findLast(a=>a.owner===id);
+ const action=actions.findLast(a=>a.owner===id&&Number.isFinite(a.at)&&a.at<=time);
  if(!action)return null;
  const age=time-action.at;
  return age>=0&&age<.7?age/.7:null;

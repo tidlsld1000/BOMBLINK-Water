@@ -1,3 +1,4 @@
+import {gaitProfile} from './arena-motion-v057.mjs?v=0926';
 // Normalized joints measured from the original 12 guardian illustrations.
 // Each row: waist cut, left/right leg separation, left hip, right hip.
 // Legs are animated from the original textured art, never recolored or replaced.
@@ -17,18 +18,19 @@ export const GUARDIAN_RIGS=Object.freeze([
 ]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-export function kickMotion(phase,charging=false){
+export function kickMotion(phase,charging=false,reduced=false){
+ if(reduced)return {active:false,extension:0,windup:0,lean:0};
  if(phase!==null&&phase!==undefined&&phase>=0&&phase<1){
   const t=phase*.7;
   // Contact is at release; a very short extension and a longer follow-through.
   const extension=t<.085?.72+.28*smooth(t/.085):1-smooth((t-.085)/.45);
-  return {active:true,extension,windup:0,lean:-.095*extension};
+  if(extension>0)return {active:true,extension,windup:0,lean:-.095*extension};
  }
  return {active:charging,extension:0,windup:charging?.48:0,lean:charging?.04:0};
 }
 export function limbAngles(character,pose,kick){
  const stride=pose.state==='walk'||pose.state==='run' ? (pose.leg||0):0;
- const amplitude=character===6?.82:character===3?.69:character===9?.79:.76;
+ const [,amplitude]=gaitProfile(character);
  const extension=kick?.extension??0,windup=kick?.windup??0;
  // Positive rotation moves a downward-pointing foot backwards in canvas space.
  const fore=-amplitude*stride*(1-extension)-1.22*extension+.48*windup;
@@ -55,7 +57,7 @@ export function paintRiggedFrame(c,frame,character,h,pose,{nativeLeft=false,kick
  const draw=(sx,sy,sw,sh,x,y,dw,dh)=>c.drawImage(frame.sheet,frame.sx+sx*frame.sw,frame.sy+sy*frame.sh,sw*frame.sw,sh*frame.sh,x,y,dw,dh);
  if(!active){draw(0,0,1,1,-w/2,-h,w,h);return;}
  if(character===5){
-  const wave=(moving?pose.leg*.12:0);
+  const wave=(moving?pose.leg*.17*(1-angles.extension):0);
   const sweep=angles.extension*.25-angles.windup*.07;
   // Lower coil follows a smooth ripple, then sweeps in the shot direction.
   for(let i=7;i>=0;i--){
@@ -70,13 +72,23 @@ export function paintRiggedFrame(c,frame,character,h,pose,{nativeLeft=false,kick
   // A continuous textured mesh gives each leg a different swing and lift,
   // but blends through the hips, coat and tail so no cut-out edges appear.
   // The mesh is cached by character-art; it is not rebuilt every frame.
-  const cols=6,rows=5;
+  const cols=6,rows=10,shoulder=.46;
+  const [,,footLift,,armSwing]=gaitProfile(character);
+  const armStride=(pose.leg??0)*(1-angles.extension);
   function point(u,v){
-   const blend=smooth((u-(split-.34))/.68),t=v*v;
+   const blend=smooth((u-(split-.34))/.68);
+   // Separate the shoulder/arm band from the lower rig and keep the same
+   // source pixels at their shared seam. Neutral torso and face stay intact.
+   const y=v<=.5?shoulder+(cut-shoulder)*v*2:cut+(1-cut)*(v-.5)*2;
+   const limb=Math.max(0,(v-.5)*2),t=limb*limb;
    const angle=anglesBySide[0]*(1-blend)+anglesBySide[1]*blend;
    const lift=lifts[0]*(1-blend)+lifts[1]*blend;
-   const ox=-w/2+u*w,oy=-h+(cut+(1-cut)*v)*h;
-   return {ox,oy,x:ox-Math.sin(angle)*dir*Math.min(h*.17,w*.17)*t,y:oy-h*(lift*.075+Math.abs(Math.sin(angle))*.012)*t};
+   const ox=-w/2+u*w,oy=-h+y*h;
+   const band=v<.5?Math.sin(v*2*Math.PI)**2:0;
+   const edge=Math.abs(2*u-1),side=2*blend-1;
+   const arm=armStride*armSwing*band*edge;
+   return {ox,oy,x:ox-Math.sin(angle)*dir*Math.min(h*.19,w*.19)*t-dir*w*arm*side,
+    y:oy-h*(lift*footLift+Math.abs(Math.sin(angle))*.012)*t+h*arm*side*.4};
   }
   function triangle(a,b,d){
    const u=b.ox-a.ox,v=b.oy-a.oy,r=d.ox-a.ox,s=d.oy-a.oy,det=u*s-v*r;
@@ -92,15 +104,29 @@ export function paintRiggedFrame(c,frame,character,h,pose,{nativeLeft=false,kick
     if(i)c.lineTo(x,y);else c.moveTo(x,y);
    }
    c.closePath();c.clip();c.transform(ax,bx,cx,dx,ex,ey);
-   draw(0,cut,1,1-cut,-w/2,-h+cut*h,w,(1-cut)*h);
+   draw(0,shoulder,1,1-shoulder,-w/2,-h+shoulder*h,w,(1-shoulder)*h);
    c.restore();
   }
   if(typeof c.transform==='function'&&typeof c.clip==='function'){
    const mesh=Array.from({length:rows+1},(_,j)=>Array.from({length:cols+1},(_,i)=>point(i/cols,j/rows)));
+   const triangles=[];
    for(let j=rows-1;j>=0;j--)for(let i=0;i<cols;i++){
     const a=mesh[j][i],b=mesh[j][i+1],d=mesh[j+1][i],e=mesh[j+1][i+1];
-    triangle(a,b,d);triangle(b,e,d);
+    triangles.push([a,b,d],[b,e,d]);
    }
+   const area=(a,b,d,original=false)=>{
+    const x=original?'ox':'x',y=original?'oy':'y';
+    return (b[x]-a[x])*(d[y]-a[y])-(d[x]-a[x])*(b[y]-a[y]);
+   };
+   // Guard very narrow sprites and the most extreme lifts. Soften the entire
+   // deformation together, not individual triangles, to preserve shared seams.
+   // This runs on cache misses only and ensures a positive Jacobian.
+   let retries=0;
+   while(triangles.some(([a,b,d])=>area(a,b,d)<area(a,b,d,true)*.16)){
+    const k=++retries>=8?0:.80;
+    for(const row of mesh)for(const q of row){q.x=q.ox+(q.x-q.ox)*k;q.y=q.oy+(q.y-q.oy)*k;}
+   }
+   for(const t of triangles)triangle(...t);
   }else{
    // Minimal mock contexts used by unit tests; real Canvas uses the mesh.
    for(const k of [0,1]){
@@ -109,7 +135,8 @@ export function paintRiggedFrame(c,frame,character,h,pose,{nativeLeft=false,kick
    }
   }
  }
- // Subtly move the torso independently of the feet; no whole-sprite swapping
+ // Preserve the face and top of the torso; no whole-sprite swapping
  // for the eight added animals, and no stretched arms or tongue attacks.
- draw(0,0,1,cut+.034,-w/2,-h,w,h*(cut+.034));
+ const top=character===5||typeof c.transform!=='function'||typeof c.clip!=='function'?cut+.034:.46+.008;
+ draw(0,0,1,top,-w/2,-h,w,h*top);
 }

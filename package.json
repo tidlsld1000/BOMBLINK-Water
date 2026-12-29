@@ -1,6 +1,6 @@
 {
   "name": "bomblink-multiplayer",
-  "version": "0.9.24",
+  "version": "0.9.27",
   "private": true,
   "type": "module",
   "engines": {
