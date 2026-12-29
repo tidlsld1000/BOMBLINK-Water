@@ -1,6 +1,6 @@
 // Smooth authoritative remote actors without predicting their physics.
-import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=094';
-import {createConfirmedPath} from './local-motion.mjs?v=094';
+import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=0924';
+import {createConfirmedPath} from './local-motion.mjs?v=0924';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // One 50 ms snapshot plus a small margin on stable links. The jitter
 // estimator adds headroom for irregular arrivals independently of RTT.

@@ -13,17 +13,17 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0920';
 import {createCharacterPicker} from './character-picker.mjs?v=0920';
-import {createMultiplayer} from './multiplayer.mjs?v=0923';
+import {createMultiplayer} from './multiplayer.mjs?v=0924';
 import {createResultsUI} from './results-ui.mjs?v=0923';
 import {returnFromResults} from './results-navigation.mjs?v=0923';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=091';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0911';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0924';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=094';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0924';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
 import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=091';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
@@ -37,6 +37,7 @@ import {supplyProgress,pickupOpacity,carryBalloon} from './pickup-lifetime.mjs?v
 import {drawVillageCarrier} from './village-supply.mjs?v=078';
 import {createGameAudio} from './game-audio.mjs?v=082';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
+import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0924';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
@@ -48,6 +49,9 @@ const villageImage=document.querySelector('.scene img'),skyImage=document.queryS
 let sceneUnits=1200,villageLayout=createVillageLayout();
 const FIELD_PAD_X=105,FIELD_PAD_TOP=145,FIELD_PAD_BOTTOM=30;
 const T=48,PLAYER_DISPLAY_SCALE=2*PLAYER_ART_SCALE;
+// Explicit URL switch only; normal matches incur no overlay drawing.
+const showMovement=new URLSearchParams(location.search).get('movement')==='1';
+const fallbackMovementPoint=(x,y,map)=>map==='glacier'?projectPoint(x*T,y*T,WIDTH*T,HEIGHT*T):{x:x*T,y:y*T};
 const renderBudget=createRenderBudget();
 let appliedLow=false;
 // Fetch art for the selected room only. Even a first-time visitor can
@@ -635,6 +639,7 @@ function renderReference(dt){
  }
  if(game.map==='blossom')drawVillageDrift(c,game.map,anim,reduced.matches||low,'foreground');
  if(!village){c.save();c.scale(REF_WIDTH/1200,REF_HEIGHT/1112);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'sky',low);c.translate(0,-440);drawSceneSnowfall(c,anim,reduced.matches,1200,1112,'field',low);c.restore();}
+ if(showMovement)drawMovementOverlay(c,game.map,arenaPoint);
 }
 
 function render(dt){
@@ -680,6 +685,7 @@ function render(dt){
   drawCarrier(c,supplyCarriers,supplyCarrierForMap(game.map),{x:p.x*T,y:(p.y-p.z)*T,scale:.75,direction:game.flight.direction,progress:f,time:game.elapsed,reduced:reduced.matches});
  }
  if(!isVillageMap(game.map)){c.save();c.translate(0,-440);drawSceneSnowfall(c,anim,reduced.matches,1152,1112,'field');c.restore();}
+ if(showMovement)drawMovementOverlay(c,game.map,fallbackMovementPoint);
 }
 function scenery(){
  loadArt(winterVillage,'winter-village-v049.webp');

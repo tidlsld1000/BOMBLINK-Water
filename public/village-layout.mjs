@@ -57,5 +57,7 @@ const masks=Object.fromEntries(Object.keys(VILLAGE_LAYOUTS).map(map=>{
  }
  return [map,{edge,castle}];
 }));
-export const villageOffCourt=(map,x,y)=>!!masks[map]?.edge[y*24+x];
-export const villageCastleTile=(map,x,y)=>!!masks[map]?.castle[y*24+x];
+// Guard before indexing: x=24/-1 otherwise aliases the next/prior row.
+const validCell=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<24&&y>=0&&y<16;
+export const villageOffCourt=(map,x,y)=>!!masks[map]&&(!validCell(x,y)||!!masks[map].edge[y*24+x]);
+export const villageCastleTile=(map,x,y)=>!!masks[map]&&validCell(x,y)&&!!masks[map].castle[y*24+x];
