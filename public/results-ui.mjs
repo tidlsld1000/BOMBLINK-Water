@@ -1,7 +1,8 @@
+import {saveResult,historySummary} from './player-history.mjs?v=095';
 import {rankResults} from './match-results.mjs';
 export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1,closeLabel='닫고 대기실로'}){
  const dialog=document.createElement('dialog');dialog.className='match-results';dialog.setAttribute('aria-labelledby','resultsTitle');
- dialog.innerHTML='<canvas class="results-fireworks" aria-hidden="true"></canvas><div class="results-content"><p class="results-kicker">BOMBLINK · 경기 결과</p><h1 id="resultsTitle"></h1><p class="results-reason"></p><div class="results-mvp"></div><div class="results-table-wrap"><table><thead><tr><th>순위</th><th>플레이어</th><th>팀</th><th>데미지</th></tr></thead><tbody></tbody></table></div><button type="button" class="primary results-close">닫고 대기실로</button></div>';
+ dialog.innerHTML='<canvas class="results-fireworks" aria-hidden="true"></canvas><div class="results-content"><p class="results-kicker">BOMBLINK · 경기 결과</p><h1 id="resultsTitle"></h1><p class="results-reason"></p><div class="results-mvp"></div><p class="results-history"></p><div class="results-table-wrap"><table><thead><tr><th>순위</th><th>플레이어</th><th>팀</th><th>데미지</th></tr></thead><tbody></tbody></table></div><button type="button" class="primary results-close">닫고 대기실로</button></div>';
  document.body.append(dialog);
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),body=dialog.querySelector('tbody');
  let shown=false,frame=0,particles=[],last=0,audio=null;
@@ -41,10 +42,15 @@ export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1,clos
  const closeButton=dialog.querySelector('button');closeButton.textContent=closeLabel;closeButton.onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  return {
-  show(game){
+  show(game,matchId){
    if(shown)return;shown=true;
    dialog.querySelector('h1').textContent=game.winner===null?'무승부':game.winner===0?'블루 팀 승리':'그린 팀 승리';
    dialog.querySelector('.results-reason').textContent=game.reason==='snowfall'?'경기 시간 종료 · 남은 체력으로 승패 결정':'팀 전멸로 경기 종료';
+   const historyElement=dialog.querySelector('.results-history');
+   try{
+    const h=historySummary(saveResult(localStorage,game,matchId));
+    if(historyElement)historyElement.textContent='이 브라우저 전적 · '+h.matches+'전 '+h.wins+'승 '+h.losses+'패 '+h.draws+'무 · 레벨 '+h.level+' ('+h.xp+' XP)';
+   }catch{if(historyElement)historyElement.textContent='브라우저 전적을 저장할 수 없습니다.';}
    const rows=rankResults(game.players,game.networkNames),mvp=dialog.querySelector('.results-mvp');
    const leaders=rows.filter(p=>p.mvp);
    mvp.textContent=leaders.length?'🏆 MVP · '+leaders.map(p=>p.name).join(', ')+' · '+leaders[0].damage+' 데미지':'이번 경기에는 기록된 데미지가 없습니다.';

@@ -10,7 +10,7 @@ import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
 import {createMultiplayer} from './multiplayer.mjs?v=094';
-import {createResultsUI} from './results-ui.mjs?v=072';
+import {createResultsUI} from './results-ui.mjs?v=095';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=091';
@@ -86,6 +86,7 @@ const keys=new Set(),touch=new Set();
 const sizeButtons=[...document.querySelectorAll('[data-team-size]')];
 const mapPointer=createPointerSelect($('arenaMap')),monsterPointer=createPointerSelect($('monsterPosition'));
 sizeButtons.forEach(pointerOnlyButton);
+let historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();
 const resultsUI=createResultsUI({
  isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,
  closeLabel:online?'방 대기실로 돌아가기':'온라인 대기실로 돌아가기',
@@ -737,7 +738,7 @@ function updateUI(){
   if(game.state==='ready'){$('overlayTitle').textContent='경기 준비';$('overlayText').textContent='블루 팀의 십이지 캐릭터를 선택하고 물폭탄 경기를 시작하세요.';$('start').textContent='경기 시작';}
   if(game.state==='paused'){$('overlayTitle').textContent='일시 정지';$('overlayText').textContent='준비되면 경기를 계속하세요.';$('start').textContent='계속하기';}
   if(game.state==='ended'){
-   resultsUI.show(game);
+   resultsUI.show(game,historyMatchId);
    $('overlayTitle').textContent=game.winner===null?'무승부':game.winner===0?'블루 팀 승리':'그린 팀 승리';
    $('overlayText').textContent=game.reason==='snowfall'?'마을이 눈에 덮여 경기가 종료되었습니다.':'상대 팀의 모든 수호자가 쓰러졌습니다.';
    $('start').textContent='다시 경기';
@@ -850,6 +851,7 @@ resizeField();
 function frame(now){
  const dt=last?Math.min(.25,(now-last)/1000):0;last=now;anim+=Math.min(.10,dt);
  const wasCountdown=game.state==='countdown';
+ if(previousState==='ended'&&game.state!=='ended')historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();
  if(online)online.advance(now);
  else if(wasCountdown)game.step(dt);
  const go=game.state==='running'&&game.elapsed<.75;
