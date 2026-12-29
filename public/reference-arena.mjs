@@ -118,15 +118,8 @@ function drawCrater(c,im,x,y,w,h,alpha,front){
 export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,totals,reduced=false,row=9}){
  if(!monster)return;
  const age=elapsed-monster.start,phase=monsterVisualPhase(age);if(!phase)return;
- const p=referencePoint(MONSTER_ANCHOR_X,row+.5),upper=row<6;
- const hmax=upper?365:402,cw=upper?485:575,ch=upper?274:322;
- // Crack lines precede the ice eruption.
- if(age<.65){
-  c.save();c.globalAlpha=Math.min(1,age/.24)*(1-age/.65);c.strokeStyle='#e5faff';c.lineWidth=3;
-  for(let i=0;i<12;i++){const a=i*Math.PI/6,r=25+age*260;c.beginPath();c.moveTo(p.x+Math.cos(a)*15,p.y+Math.sin(a)*8);c.lineTo(p.x+Math.cos(a+.12)*r*.55,p.y+Math.sin(a+.12)*r*.32);c.lineTo(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r*.55);c.stroke();}
-  c.restore();
- }
- // The supplier appears without a circular base or crater overlay.
+ const floor=referencePoint(MONSTER_ANCHOR_X,row+.5),p={...floor,y:320},upper=row<6;
+ const hmax=260,cw=upper?485:575,ch=upper?274:322;
  if(!phase.burst){
   const kind=monster.kind;
   let frame=null;
@@ -145,7 +138,7 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
   }
  }
 
- if(!reduced)drawDebris(c,age,p.x,p.y,p.scale);
+
  if(phase.burst){
   c.save();c.globalAlpha=phase.fade;
   const by=p.y-180;c.beginPath();c.roundRect(p.x-105,by-53,210,86,26);c.fillStyle='#fffdf4';c.fill();c.strokeStyle='#f6a22b';c.lineWidth=5;c.stroke();

@@ -24,7 +24,7 @@ export function centerPhase(map,age){
 }
 const sprites={beach:[],candy:[],blossom:[]};
 if(typeof Image!=='undefined')for(const map of CENTER_MAPS)for(let i=0;i<4;i++){
- const im=new Image();const name='supply-'+map+'-'+i+'-v084.png';
+ const im=new Image();const name='supply-'+map+'-'+i+(map==='beach'?'-v0912.png':'-v084.png');
  const original=globalThis.__bomblinkAsset?.(name)??new URL(name,import.meta.url).href;
  im.decoding='async';im.src=original;
  // Resolve from the module, rather than the current page / invite path.
@@ -87,11 +87,12 @@ function beachAir(anchor,index=0){
 export function centerVisualPoint(map,buddy,index,project){
  const q=project(map==='beach'?(index%2?14.05:8.95):11.5,buddy.row+.5);
  if(map==='beach'){
-  const air=beachAir(q,index);
+  const air=beachAir({...q,airY:Math.min(310+index*8,q.y-70)},index);
   const headroom=(air.y-46)/(SUPPLIER_SPRITE_HEIGHT*1.065);
   return {...q,airY:air.y,airShift:air.shift,scale:Math.min(q.scale,headroom,SUPPLIER_MAX_HEIGHT.beach/SUPPLIER_SPRITE_HEIGHT)};
  }
- return {...q,scale:Math.min(q.scale,(q.y-35)/(SUPPLIER_SPRITE_HEIGHT*1.06),SUPPLIER_MAX_HEIGHT[map]/SUPPLIER_SPRITE_HEIGHT)};
+ const y=320;
+ return {...q,y,scale:Math.min(q.scale,(y-35)/(SUPPLIER_SPRITE_HEIGHT*1.06),SUPPLIER_MAX_HEIGHT[map]/SUPPLIER_SPRITE_HEIGHT)};
 }
 export function supplierEntryPose(map,phase,anchor,index=0){
  const {phase:stage,f}=phase,scale=anchor.scale??1;
@@ -149,7 +150,7 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
   }
   c.restore();
  }
- if(stage==='exit'&&map!=='beach'){
+ if(stage==='exit'&&map==='blossom'){
   const burst=Math.sin(f*Math.PI);c.save();c.globalAlpha=1-f;
   for(let i=0;i<(reduced?12:42);i++){
    const a=i*2.399963,r=22+(i*37%110);
@@ -184,10 +185,6 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
  const sw0=source?.naturalWidth||source?.width,sh0=source?.naturalHeight||source?.height;
  if(source&&sw0&&sh0){
   const h=190,w=h*sw0/sh0;
-  // The supplied beach art itself contains a water ring. Clip its lower
-  // edge at paint time, including the dancing and exit fragments.
-  c.save();
-  if(map==='beach'){c.beginPath();c.rect(-w*1.5,-h-50,w*3,h*.80);c.clip();}
   if(stage==='exit'){
    // Break the actual sprite into pieces so its colors travel with the burst.
    const cols=7,rows=7,sw=sw0/cols,sh=sh0/rows;
@@ -200,7 +197,6 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
   }else {
    c.drawImage(stage==='hold'&&!reduced?danceFrame(source,elapsed*1.55,false):source,-w/2,-h+3,w,h);
   }
-  c.restore();
  }
  c.restore();c.restore();
  return !!(source&&sw0&&sh0);
@@ -262,9 +258,9 @@ export function drawCenterEvent(c,{layer,map,monster,elapsed,row,project,art,rec
  let drawn=0;
  for(const {buddy,index,anchor} of entries){
   const args={map,row:buddy.row,phase,project,art,rect,reduced};
-  if(map==='candy')drawArenaBreak(ctx,args);
+
   if(drawCenterSupplier(ctx,map,anchor,{...monster,kind:buddy.kind},elapsed,reduced,{index,image:images?.[buddy.kind]}))drawn++;
-  if(map==='candy')drawArenaBreak(ctx,{...args,front:true});
+
  }
  if(map==='beach')cutBeachWater(ctx,cutouts);else cutSupplierForCombat(ctx,cutouts);
  c.save();c.globalAlpha=SUPPLIER_IDLE_ALPHA;c.drawImage(layer,0,0,1672,941);c.restore();
