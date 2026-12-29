@@ -1,3 +1,4 @@
+import {arenaFit} from './mobile-arena-fit.mjs?v=0915';
 import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0913';
 import {createTouchDirections} from './touch-controls.mjs?v=096';
 import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
@@ -11,7 +12,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=0914';
+import {createMultiplayer} from './multiplayer.mjs?v=0915';
 import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -454,8 +455,9 @@ function referenceObjects(){
  }
 }
 function renderReference(dt){
- const fit=referenceFit(field.width,field.height);
- c=fieldContext;c.setTransform(fit.scale,0,0,fit.scale,fit.x,fit.y);
+ const fill=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches&&['countdown','running','paused'].includes(game.state);
+ const fit=arenaFit(field.width,field.height,REF_WIDTH,REF_HEIGHT,fill);
+ c=fieldContext;c.setTransform(fit.scaleX,0,0,fit.scaleY,fit.x,fit.y);
  const village=isVillageMap(game.map);
  // Combine static artwork once instead of resampling both source images on every frame.
  const readyFront=!village&&frontWallDecor.complete&&frontWallDecor.naturalWidth;
