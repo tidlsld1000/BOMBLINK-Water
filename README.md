@@ -250,3 +250,8 @@ npm test
 - Eleven guardians have alternating planted/swinging legs; the snake uses its original coiled-tail motion. Gait phase follows displayed travel distance instead of packet arrival or a free-running clock.
 - Each unclaimed water balloon, lightning pickup, and special item expires five seconds after landing, including candy-forest deliveries; held items, status effects and water-puddle rules are unchanged.
 - Collection occurs when the player's feet arrive, with a short transfer from ground to carried balloon. Moving kicks start visually from the actual position without changing the authoritative hit calculation.
+
+## V0.9.2
+- Added per-player hit reactions and short water/lightning impact particles.
+- Removed the repeated reconstruction of the water map during rendering. The simulation already excludes illegal cells.
+- Effects respect reduced-motion settings and do not change damage or collision rules.

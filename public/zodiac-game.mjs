@@ -1,3 +1,4 @@
+import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
 import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=090';
@@ -95,6 +96,7 @@ let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,ch
 const waterTexture=createWaterTexture(),waterPattern=fieldContext.createPattern(waterTexture,'repeat');
 let scaleX=1,scaleY=1;
 const playerPosition=p=>game.renderPositions?.get(p.id)??visualPosition(p,game.elapsed);
+const hitFeedback=createHitFeedback();
 const gaitPresenter=createGaitPresenter();let gaitPositions=new Map();
 const playerPose=(p,shocked)=>guardianMotion(p,game.renderPositions?.get(p.id)?.time??game.elapsed,!!shocked,reduced.matches,gaitPositions.get(p.id));
 function visibleCarrier(p){
@@ -376,7 +378,8 @@ function referencePlayer(p,dt){
  softShadow(c,x,y+2,h*.43,h*.10,.45);
  // A team ring remains readable even when both players pick the same animal.
  c.save();c.strokeStyle=p.team?'#38d56a':'#40a9ff';c.lineWidth=3*q.scale;c.beginPath();c.ellipse(x,y+2,h*.31,h*.085,0,0,Math.PI*2);c.stroke();c.restore();
- if(!paintCharacter(c,p,x,y,h,pose,kick))
+ const hit=hitFeedback.pose(p.id,game.elapsed,reduced.matches);
+ if(!paintCharacter(c,p,x+hit.x,y+hit.y,h,pose,kick))
   ellipse(c,x,y-h*.35,h*.31,h*.35,p.team?'#4aaf55':'#287bda');
  if(visibleCarrier(p).ammo){
   const b=carriedBalloon(visibleCarrier(p),{x:x+(p.team?-1:1)*h*.40,y:y-h*.12-pose.bob*.45,r:13*q.scale},referencePoint,g=>19*g.scale*PICKUP_ART_SCALE);
@@ -513,7 +516,7 @@ function renderReference(dt){
  const low=renderBudget.low;
  c=fieldContext;
  const actors=game.players.filter(p=>p.hp>0).sort((a,b)=>playerPosition(a).y-playerPosition(b).y);
- const visibleWater=new Map([...game.water].filter(([,w])=>!game.isWall(w.x,w.y)));
+ const visibleWater=game.water; // Engine only records legal cells; avoid rebuilding the map every frame.
  const priority=!!game.monster;
  // Decorative suppliers, terrain and carriers are behind all match objects.
  if(game.monster){
@@ -567,6 +570,7 @@ function renderReference(dt){
  if(!village)castleEquipment(referencePoint,.95);
  drawCastleProjectiles(c,game.castleShots,game.elapsed,castleProjectPoint);
  drawItemCannonProjectiles(c,game.events,game.elapsed,castleProjectPoint);
+ drawImpactFeedback(c,game.events,game.elapsed,referencePoint,reduced.matches);
  actors.forEach(p=>referencePlayer(p,dt));
  if(charging&&game.state==='running'){
   const target=targetForPower(aimTargets(charging.id),chargeAmount());
@@ -845,6 +849,7 @@ function frame(now){
   shockedId=hit;
   if(!online&&game.players[game.selected].hp<=0){const next=game.players.find(p=>p.team===0&&p.hp>0);if(next){cancelCharge();game.select(next.id);}}
  }
+ hitFeedback.update(game.players,game.elapsed,game.state==='running');
  gaitPositions=gaitPresenter.sample(game.players,playerPosition,game.elapsed,dt,game.map,game.state==='running');
  const artLoading=game.map==='glacier'?!referenceArena.complete:isVillageMap(game.map)&&!villageArenas[game.map].complete;
  $('assetStatus').hidden=!artLoading;
