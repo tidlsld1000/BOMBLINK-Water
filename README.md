@@ -255,3 +255,10 @@ npm test
 - Added per-player hit reactions and short water/lightning impact particles.
 - Removed the repeated reconstruction of the water map during rendering. The simulation already excludes illegal cells.
 - Effects respect reduced-motion settings and do not change damage or collision rules.
+
+## V0.9.3
+Each guardian has a unique ability. Press E or use the ability button during play.
+Abilities unlock after five seconds and have a 25-second cooldown. The server
+validates activation in online rooms. AI uses abilities automatically.
+The rooster highlights allied supply locations. Guard effects reduce damage,
+and the snake reduces electric damage only.

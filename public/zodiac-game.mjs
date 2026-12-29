@@ -1,3 +1,4 @@
+import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
 import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
@@ -8,7 +9,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=091';
+import {createMultiplayer} from './multiplayer.mjs?v=093';
 import {createResultsUI} from './results-ui.mjs?v=072';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -18,7 +19,7 @@ import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,refe
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=091';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=093';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
 import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=091';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=052';
@@ -567,6 +568,18 @@ function renderReference(dt){
  }
  c=fieldContext;c.drawImage(referenceEffectLayer,0,0,REF_WIDTH,REF_HEIGHT);
  referenceObjects();
+ const scanner=localPlayer();
+ if(scanner?.scanUntil>game.elapsed){
+  c.save();c.strokeStyle='#fff08b';c.lineWidth=3;
+  for(const s of [...game.supplies,...game.items])if(s.team===scanner.team){
+   const q=referencePoint(s.x+.5,s.y+.5);c.beginPath();c.ellipse(q.x,q.y+8,25*q.scale,9*q.scale,0,0,Math.PI*2);c.stroke();
+  }c.restore();
+ }
+ for(const e of game.events)if(e.type==='ability'&&game.elapsed-e.at>=0&&game.elapsed-e.at<.7){
+  const q=referencePoint(e.x+.5,e.y+.75),f=(game.elapsed-e.at)/.7;
+  c.save();c.globalAlpha=1-f;c.strokeStyle='#ffe883';c.lineWidth=4;
+  c.beginPath();c.ellipse(q.x,q.y,14+f*38,5+f*12,0,0,Math.PI*2);c.stroke();c.restore();
+ }
  if(!village)castleEquipment(referencePoint,.95);
  drawCastleProjectiles(c,game.castleShots,game.elapsed,castleProjectPoint);
  drawItemCannonProjectiles(c,game.events,game.elapsed,castleProjectPoint);
@@ -790,8 +803,16 @@ function releaseCharge(){
  const {id}=charging,power=chargeAmount();charging=null;
  if(game.state==='running'&&id===game.selected){if(online)online.throw(power);else game.throwBall(id,power);}
 }
+function useSelectedAbility(){
+ if(game.state!=='running')return;
+ const p=localPlayer();
+ if(!abilityReady(p,game.elapsed))return;
+ if(online)online.ability();else game.useAbility(p.id);
+}
+$('abilityButton').onclick=useSelectedAbility;
 window.addEventListener('keydown',e=>{
  if(e.target instanceof HTMLElement&&['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+ if(e.code==='KeyE'&&!e.repeat&&game.state==='running'){e.preventDefault();useSelectedAbility();}
  if(e.code in dirs&&game.state==='running'){e.preventDefault();keys.add(e.code);sendDirection();}
  if(e.code==='Space'&&game.state==='running'){e.preventDefault();if(!e.repeat)beginCharge();}
  if(!online&&!e.repeat&&/^Digit[1-6]$/.test(e.code)){cancelCharge();game.select(Number(e.code.slice(-1))-1);}
@@ -848,6 +869,13 @@ function frame(now){
    enabled:sound&&music.effectsVolume>0,volume:music.effectsVolume,now:game.elapsed,last:lastShockSpeech,active:true});
   shockedId=hit;
   if(!online&&game.players[game.selected].hp<=0){const next=game.players.find(p=>p.team===0&&p.hp>0);if(next){cancelCharge();game.select(next.id);}}
+ }
+ const abilityPlayer=localPlayer(),abilityButton=$('abilityButton');
+ if(abilityPlayer&&abilityButton){
+  const a=ABILITIES[abilityPlayer.character],wait=Math.max(0,(abilityPlayer.abilityReadyAt??5)-game.elapsed);
+  const label=a.name+' · E'+(wait>0?' ('+Math.ceil(wait)+'초)':'');
+  if(abilityButton.textContent!==label)abilityButton.textContent=label;
+  abilityButton.title=a.description;abilityButton.disabled=game.state!=='running'||!abilityReady(abilityPlayer,game.elapsed);
  }
  hitFeedback.update(game.players,game.elapsed,game.state==='running');
  gaitPositions=gaitPresenter.sample(game.players,playerPosition,game.elapsed,dt,game.map,game.state==='running');

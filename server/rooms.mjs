@@ -158,6 +158,7 @@ export class Rooms {
  input(room,m,msg){
   if(room.phase!=='playing'||room.game?.state!=='running')return;
   if(msg.type==='input'){m.dir=Number.isInteger(msg.dir)&&msg.dir>=0&&msg.dir<4?msg.dir:null;m.lastInput=Date.now();}
+  if(msg.type==='ability')room.game.useAbility(m.id);
   if(msg.type==='throw'&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=1)room.game.throwBall(m.id,msg.power);
  }
  snapshot(room,{periodic=false}={}){

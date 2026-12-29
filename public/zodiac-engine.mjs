@@ -1,3 +1,4 @@
+import {activateAbility,abilityDamage} from './zodiac-abilities.mjs?v=093';
 import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=090';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
 import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=091';
@@ -233,7 +234,7 @@ export class ZodiacGame {
   p.dir=dir;const [dx,dy]=DIRECTIONS[dir],x=p.x+dx,y=p.y+dy;
   if(this.isWall(x,y)){p.moveCd=.1;return false;}
   const carry=p.moveCarry??0,at=this.elapsed+carry,origin=visualPosition(p,at);
-  const duration=BASE_MOVE_SECONDS/(p.speedUntil>this.elapsed?1.3:1)/(p.slowUntil>this.elapsed ? .6 : 1);
+  const duration=BASE_MOVE_SECONDS/(p.speedUntil>this.elapsed?1.3:1)/(p.abilitySpeedUntil>this.elapsed?p.abilitySpeed:1)/(p.slowUntil>this.elapsed ? .6 : 1);
   // Carry the frame remainder so held movement has the same speed at different refresh rates.
   p.x=x;p.y=y;p.moveCd=Math.max(0,duration+carry);p.moveCarry=0;
   p.motion={x0:origin.x,y0:origin.y,x1:x,y1:y,at,duration};
@@ -258,6 +259,7 @@ export class ZodiacGame {
   }
   return targets;
  }
+ useAbility(id){return activateAbility(this,id);}
  throwBall(id,power=.5){
   const p=this.players[id];if(this.state!=='running'||!p||p.hp<=0||p.throwCd>0||(!p.ammo&&!p.charged))return false;
   const targets=this.throwTargets(id);if(!targets.length)return false;
@@ -266,8 +268,8 @@ export class ZodiacGame {
   const [dx,dy]=DIRECTIONS[teamThrowDirection(p.team)];p.throwCd=THROW_COOLDOWN;if(p.ammo)p.ammo--;if(!p.ammo)delete p.balloonPickup;
   this.actions.push({owner:id,at:this.elapsed});
   this.shots.push({id:++this.serial,owner:id,team:p.team,x:p.x,y:p.y,dx,dy,targetX:target.x,targetY:target.y,
-   distance:target.distance,steps:0,launch,charge:p.charged,lightningOnly,size:blastSize(p,this.elapsed),clock:0});
-  p.charged=false;this.event('throw',p.x,p.y);return true;
+   distance:target.distance,steps:0,launch,charge:p.charged,lightningOnly,size:Math.min(MAX_BLAST_SIZE,blastSize(p,this.elapsed)+(p.empowerNext?2:0)),clock:0});
+  p.empowerNext=false;p.charged=false;this.event('throw',p.x,p.y);return true;
  }
  kick(id){return this.throwBall(id);}
  impact(shot,x,y){
@@ -322,6 +324,7 @@ export class ZodiacGame {
   return null;
  }
  ai(p){
+  if(p.hp>0&&this.elapsed>=(p.abilityReadyAt??5)&&(p.character!==7||p.hp<=550))this.useAbility(p.id);
   const enemies=this.players.filter(q=>q.team!==p.team&&q.hp>0);if(!enemies.length)return;
   if(p.moveCd>0)return;
   if(this.water.get(key(p.x,p.y))?.electric){
@@ -444,7 +447,7 @@ export class ZodiacGame {
    for(const p of this.players){
     if(p.hp<=0)continue;
     if(this.water.get(key(p.x,p.y))?.electric){
-     const before=p.hp;this.damage(p,ELECTRIC_DPS*t,this.water.get(key(p.x,p.y))?.electricOwner);
+     const before=p.hp;this.damage(p,ELECTRIC_DPS*t,this.water.get(key(p.x,p.y))?.electricOwner,true);
      if(before>0&&p.hp===0)this.event('down',p.x,p.y);
     }
    }
@@ -457,9 +460,9 @@ export class ZodiacGame {
    }
   }
  }
- damage(target,amount,owner=null){
+ damage(target,amount,owner=null,electric=false){
   if(!target||target.hp<=0||!Number.isFinite(amount)||amount<=0)return 0;
-  const actual=Math.min(target.hp,amount);target.hp=Math.max(0,target.hp-actual);
+  const actual=Math.min(target.hp,abilityDamage(target,amount,this.elapsed,electric));target.hp=Math.max(0,target.hp-actual);
   const source=Number.isInteger(owner)?this.players[owner]:null;
   if(source&&source.team!==target.team)source.damageDealt+=actual;
   return actual;

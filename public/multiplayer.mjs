@@ -271,6 +271,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    if(!sent)status('재연결 후 대기실로 돌아갑니다.');
   },
   input(dir){const now=performance.now();if(!this.active||game.state!=='running')return;if(now-lastSend>=50||dir!==lastDir){if(send({type:'input',dir:dir??null})){lastSend=now;lastDir=dir;}}},
+  ability(){if(this.active)send({type:'ability'});},
   throw(power){if(this.active)send({type:'throw',power});},
  };
 }
