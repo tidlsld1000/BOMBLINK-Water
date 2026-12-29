@@ -10,8 +10,8 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=096';
-import {createResultsUI} from './results-ui.mjs?v=095';
+import {createMultiplayer} from './multiplayer.mjs?v=097';
+import {createResultsUI} from './results-ui.mjs?v=097';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=091';
@@ -90,6 +90,7 @@ sizeButtons.forEach(pointerOnlyButton);
 let historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();
 const resultsUI=createResultsUI({
  isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,
+ onReplay:online?null:()=>{reset();start();},
  closeLabel:online?'방 대기실로 돌아가기':'온라인 대기실로 돌아가기',
  onClose:()=>returnFromResults({online,reset,location:window.location,stop:()=>{
   cancelCharge();keys.clear();touch.clear();globalThis.speechSynthesis?.cancel();music.sync('ready',0,[]);
@@ -751,7 +752,7 @@ const characterPicker=createCharacterPicker($('localCharacters'),character=>{
 });
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
 $('characterClose').onclick=()=>$('characterDialog').close();
-function reset(){countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;keys.clear();touch.clear();updateUI();}
+function reset(){if(game.state==='ended')historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;keys.clear();touch.clear();updateUI();}
 function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.startCountdown();else if(game.state==='paused')game.pause();music.sync(game.state,game.elapsed,game.events);updateUI();}
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;

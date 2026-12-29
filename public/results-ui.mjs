@@ -1,6 +1,6 @@
 import {saveResult,historySummary} from './player-history.mjs?v=095';
 import {rankResults} from './match-results.mjs';
-export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1,closeLabel='닫고 대기실로'}){
+export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1,onReplay=null,closeLabel='닫고 대기실로'}){
  const dialog=document.createElement('dialog');dialog.className='match-results';dialog.setAttribute('aria-labelledby','resultsTitle');
  dialog.innerHTML='<canvas class="results-fireworks" aria-hidden="true"></canvas><div class="results-content"><p class="results-kicker">BOMBLINK · 경기 결과</p><h1 id="resultsTitle"></h1><p class="results-reason"></p><div class="results-mvp"></div><p class="results-history"></p><div class="results-table-wrap"><table><thead><tr><th>순위</th><th>플레이어</th><th>팀</th><th>데미지</th></tr></thead><tbody></tbody></table></div><button type="button" class="primary results-close">닫고 대기실로</button></div>';
  document.body.append(dialog);
@@ -39,6 +39,7 @@ export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1,clos
  function close(){
   if(!shown)return;shown=false;cancelAnimationFrame(frame);particles=[];dialog.close();onClose();
  }
+ if(onReplay){const replay=document.createElement('button');replay.type='button';replay.textContent='같은 설정으로 다시 하기';replay.className='primary';replay.onclick=()=>{if(!shown)return;shown=false;cancelAnimationFrame(frame);particles=[];dialog.close();onReplay();};dialog.querySelector('.results-content').append(replay);}
  const closeButton=dialog.querySelector('button');closeButton.textContent=closeLabel;closeButton.onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  return {
