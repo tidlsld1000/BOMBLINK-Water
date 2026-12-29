@@ -19,7 +19,7 @@ test('host can reserve AI per team, remove it and start with unique characters',
  assert.equal(room.bots.length,4);
  assert.equal(new Set(room.game.players.filter(p=>p.active).map(p=>p.character)).size,6);
  assert.throws(()=>rooms.setAI(room,host,0,0),/대기실/);
- room.phase='ended';rooms.rematch(room,host);assert.equal(room.lobbyBots.length,4);
+ room.phase='ended';rooms.rematch(room,host,room.matchId);assert.equal(room.lobbyBots.length,4);
 });
 test('animal drops three distinct items in each territory',()=>{
  for(const map of ['glacier','garden']){

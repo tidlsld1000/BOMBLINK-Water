@@ -1,13 +1,13 @@
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
-import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
+import {createResultsAcknowledgment} from './results-navigation.mjs?v=0923';
 import {unpackWater} from './snapshot-water.mjs?v=071';
 import {createSnapshotPlayback} from './network-playback.mjs?v=0920';
 import {createCharacterPicker} from './character-picker.mjs?v=0920';
-import {APP_VERSION} from './version.mjs?v=0922';
+import {APP_VERSION} from './version.mjs?v=0923';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale, armConnectionDeadline, createRttTracker } from './connection-health.mjs?v=0922';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
-export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
+export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onRoomReset=()=>{game.reset();},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
  const params=new URLSearchParams(location.search);
  if(params.get('online')!=='1')return null;
  document.body.classList.add('online-mode');
@@ -88,13 +88,14 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  }
  function refreshInvite(){$('netInviteUrl').value=code?inviteUrl():'';}
  $('netLan').onchange=refreshInvite;
- let spectator=false,saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false;
+ let spectator=false,saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false,roomReady=false;
  let attempts=0,lastPong=0,entryCharacter=1;
  const rtt=createRttTracker();
  const playback=createSnapshotPlayback();
- const resultsAck=createResultsAcknowledgment();
+ const resultsAck=createResultsAcknowledgment({closedMatchId:saved?.closedMatchId,persist:closedMatchId=>{if(saved){saved={...saved,closedMatchId};save(saved);}}});
  let applied=null;
  function clearPlayback(){playback.clear();lastDir=undefined;game.localAuthoritative=null;applied=null;game.renderPositions=null;game.renderSnapshotTime=null;}
+ function resetRoom(){clearPlayback();onRoomReset();}
  function applyState(state){
   const oldMap=game.map;Object.assign(game,state);game.water=unpackWater(state.water,state.waterFormat);game.selected=myId??0;
   if(oldMap!==game.map)onMapChange();
@@ -130,15 +131,15 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  const status=s=>{$('netStatus').textContent=s;};
  function display(){
   $('netEntry').hidden=!!lobby;$('netLobby').hidden=!lobby;
-  panel.hidden=!!lobby&&lobby.phase==='playing'&&game.state!=='ended'&&!resultsAck.closed&&socket?.readyState===WebSocket.OPEN;
+  panel.hidden=!!lobby&&lobby.phase==='playing'&&game.state!=='ended'&&!resultsAck.closed&&roomReady&&socket?.readyState===WebSocket.OPEN;
   exit.hidden=!panel.hidden;badge.hidden=!(lobby?.phase==='playing'&&panel.hidden);
   $('netChoiceSection').hidden=!!lobby&&lobby.phase!=='lobby';
   const me=lobby?.members.find(m=>m.id===myId);
   picker.setSelected(me?.character??entryCharacter);
   picker.setUnavailable(lobby?[...lobby.members.filter(m=>m.id!==myId),...(lobby.ai??[]).filter(b=>!b.auto)].map(m=>m.character):[]);
-  picker.setEnabled(!lobby||lobby.phase==='lobby'&&socket?.readyState===WebSocket.OPEN);
+  picker.setEnabled(!lobby||lobby.phase==='lobby'&&roomReady&&socket?.readyState===WebSocket.OPEN);
   if(!lobby)return;
-  const host=lobby.host===myId,compatible=lobby.version===APP_VERSION,connected=socket?.readyState===WebSocket.OPEN;
+  const host=lobby.host===myId,compatible=lobby.version===APP_VERSION,connected=roomReady&&socket?.readyState===WebSocket.OPEN;
   if(!compatible)error('서버와 화면 버전이 다릅니다. 서버를 V'+APP_VERSION+'로 재시작한 뒤 새로고침하세요.');
   $('netLobbyMapSection').hidden=lobby.phase!=='lobby';
   $('netDifficulty').value=lobby.difficulty??'normal';
@@ -153,7 +154,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    const selected=me?.team===team;
    button.textContent=(team?'그린팀':'블루팀')+' '+count+'/'+lobby.size+(selected?' · 내 팀':count>=lobby.size?' · 정원 초과':'');
    button.setAttribute('aria-pressed',String(selected));
-   button.disabled=selected||count>=lobby.size||lobby.phase!=='lobby'||socket?.readyState!==WebSocket.OPEN;
+   button.disabled=selected||count>=lobby.size||lobby.phase!=='lobby'||!connected||!compatible;
   }
   $('netRoomCode').textContent=lobby.code;refreshInvite();
   status(lobby.size+' vs '+lobby.size+' · '+({glacier:'빙하',blossom:'벚꽃 봄 마을',candy:'사탕 디저트 마을',beach:'여름 해변 마을'}[lobby.map]??'빙하')+' · '+lobby.members.filter(m=>m.online).length+'명 접속 · AI '+(lobby.ai??[]).length+'명');
@@ -170,7 +171,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    for(let i=humans.length+bots.length;i<lobby.size;i++){const row=document.createElement('div');row.className='net-empty-slot';row.textContent='빈 자리';group.append(row);}
    members.append(group);
   }
-  $('netReady').hidden=lobby.phase!=='lobby';$('netReady').textContent=me?.ready?'준비 취소':'준비';
+  $('netReady').hidden=lobby.phase!=='lobby'||spectator;$('netReady').disabled=!connected||!compatible;$('netReady').textContent=me?.ready?'준비 취소':'준비';
   $('netStart').hidden=!host||lobby.phase!=='lobby';$('netStart').textContent=lobby.phase==='ended'?'대기실로 돌아가기':'경기 시작';
   $('netBotLabel').hidden=!host||lobby.phase!=='lobby';
   $('netBots').checked=!!lobby.fillBots;
@@ -182,10 +183,11 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    b.disabled=!host||!connected||!compatible||lobby.phase!=='lobby'||!!lobby.fillBots||(delta>0?ai+humans>=lobby.size:ai===0);
   }
   $('netStart').disabled=!compatible||!connected;
-  $('netResult').textContent=lobby.phase==='ended'?(resultsAck.closed?'결과 확인 완료 · 다른 참가자가 결과창을 닫으면 대기실로 돌아갑니다.':'경기 결과를 확인해 주세요.'):(resultsAck.closed?'대기실 복귀 중…':'');
+  $('netResult').textContent=lobby.phase==='ended'?(resultsAck.closed?'결과 확인 완료 · 남은 확인 '+(lobby.results?.pending??'')+'명 · 최대 60초 후 자동 복귀':'경기 결과를 확인해 주세요.'):(resultsAck.closed?'대기실 복귀 중…':'');
  }
  function connect(){
   if(stopped)return;
+  roomReady=false;
   const early=window.bomblinkSocket;
   delete window.bomblinkSocket;
   try{
@@ -213,7 +215,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    // Avoid blocking the first pong behind synchronous canvas and UI setup.
    // Refresh once after the initial paint, then use the normal heartbeat.
    for(const wait of [0,1000])setTimeout(()=>{if(socket===current)ping();},wait);
-   if(saved){resuming=true;send({type:'resume',code:saved.code,token:saved.token});}
+   if(saved){resuming=true;send({type:'resume',code:saved.code,token:saved.token});}display();
   };
   current.onmessage=e=>{
    if(socket!==current)return;
@@ -225,33 +227,45 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
      $('netLatency').textContent='왕복 지연 '+sample.latest+' ms'+(sample.count>=5?' · 최근 '+sample.count+'회 p50 '+sample.p50+' / p95 '+sample.p95+' ms':'');
      badge.textContent=sample.latest+' ms';
     }
-   }else if(msg.type==='welcome'){spectator=msg.role==='spectator';game.spectating=spectator;myId=msg.id;code=msg.code;saved=spectator?null:{code,token:msg.token};save(saved);resuming=false;error('');}
-   else if(msg.type==='lobby'){error('');lobby=msg;onLobbyMap(msg.map);resultsAck.onLobby(msg.phase);const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();}
-   else if(msg.type==='motion'){if(game.state==='running'&&!resultsAck.closed)playback.pushLocalMotion(msg,myId);}
+   }else if(msg.type==='welcome'){spectator=msg.role==='spectator';game.spectating=spectator;myId=msg.id;code=msg.code;roomReady=true;saved=spectator?null:{code,token:msg.token,closedMatchId:resultsAck.closedMatchId};save(saved);resuming=false;error('');}
+   else if(msg.type==='lobby'){
+    if(!roomReady||msg.code!==code)return;
+    error('');const previous=lobby;lobby=msg;onLobbyMap(msg.map);
+    const changed=resultsAck.onLobby(msg.phase,msg.matchId,msg.results?.closed?.includes(myId));
+    // A confirmed lobby/new round cancels obsolete result dialogs, playback,
+    // input, and sound even when the user never pressed the close button.
+    if((msg.phase==='lobby'&&(previous?.phase!=='lobby'||game.state!=='ready'))||changed||resultsAck.closed&&game.state!=='ready')resetRoom();
+    // Spectators don't occupy slots. Leave the room when its match is over
+    // and everyone returned; do not strand them in an unplayable lobby.
+    if(spectator&&msg.phase==='lobby'){send({type:'leave'});display();return;}
+    const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();
+   }
+   else if(msg.type==='motion'){if(roomReady&&msg.matchId===resultsAck.matchId&&game.state==='running'&&!resultsAck.closed)playback.pushLocalMotion(msg,myId);}
    else if(msg.type==='state'){
+    if(!roomReady)return;
     const state=msg.state,previousState=game.state;
     // Resuming a socket can replay a finished match. A player who has already
     // dismissed the result stays in the lobby and re-sends the idempotent ack.
-    if(resultsAck.onSnapshot(state.state,send)){clearPlayback();display();return;}
+    if(resultsAck.onSnapshot(state.state,msg.matchId,send)){if(resultsAck.closed){clearPlayback();display();}return;}
     if(state.state==='running'){
      playback.push(state,performance.now());if(!applied||game.state!=='running'){applyState(state);display();}
     }else{clearPlayback();applyState(state);if(game.state==='ended'||(game.state==='countdown'&&previousState!=='countdown'))display();}
    }else if(msg.type==='left'){
-    saved=null;save(null);spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();clearPlayback();game.reset();display();status('방에서 나왔습니다.');
+    saved=null;save(null);spectator=false;game.spectating=false;roomReady=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();status('방에서 나왔습니다.');
    }else if(msg.type==='error'){
-    if(resuming){saved=null;save(null);resuming=false;lobby=null;myId=null;code=null;resultsAck.clear();clearPlayback();game.reset();display();}
+    if(resuming){saved=null;save(null);resuming=false;roomReady=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();}
     error(msg.message);if(lobby)display();
    }
   };
   current.onclose=e=>{
    cancelDeadline();
    if(socket!==current||stopped)return;
-   lastDir=undefined;resuming=false;clearPlayback();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);
+   roomReady=false;lastDir=undefined;resuming=false;clearPlayback();display();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);
    $('netLatency').textContent='연결 끊김';
    if(e.code===4001){
-    saved=null;save(null);lobby=null;myId=null;code=null;resultsAck.clear();clearPlayback();game.reset();display();
+    saved=null;save(null);lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();
     error('다른 연결에서 이 참가 정보를 사용하고 있습니다.');
-   }else error('서버 연결을 확인하세요.');
+   }else if(spectator){spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();error('관전 연결이 종료되었습니다. 방 코드를 입력해 다시 관전하세요.');}else error('서버 연결을 확인하세요.');
    badge.hidden=true;status('연결이 끊겼습니다. 재연결 중…');scheduleReconnect();
   };
   current.onerror=()=>{};
@@ -283,7 +297,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  $('netCreate').onclick=()=>enter('create');$('netSpectate').onclick=()=>enter('spectate');
  $('netJoin').onclick=()=>enter('join');
  $('netReady').onclick=()=>send({type:'ready',value:!lobby?.members.find(m=>m.id===myId)?.ready});
- $('netStart').onclick=()=>send({type:lobby?.phase==='ended'?'rematch':'start',fillBots:!!lobby?.fillBots});
+ $('netStart').onclick=()=>send({type:'start',fillBots:!!lobby?.fillBots});
  exit.onclick=()=>{if(send({type:'leave'}))exit.hidden=true;};
  $('netLeave').onclick=()=>{if(send({type:'leave'})){lastDir=undefined;}else{saved=null;save(null);location.href='?online=1';}};
  $('netCopy').onclick=async()=>{
@@ -294,7 +308,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
   if(socket?.readyState!==WebSocket.OPEN||document.hidden)return;
   if(isStale(lastPong,performance.now())){
    const previous=socket;socket=null;previous.close();
-   lastDir=undefined;resuming=false;clearPlayback();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);badge.hidden=true;
+   roomReady=false;lastDir=undefined;resuming=false;clearPlayback();if(spectator){spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();}display();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);badge.hidden=true;
    $('netLatency').textContent='연결 지연';status('연결이 지연되어 재연결 중…');scheduleReconnect();return;
   }
   ping();
@@ -303,6 +317,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
   clearTimeout(retry);attempts=0;
   const previous=socket;socket=null;
   if(previous&&previous.readyState<2)previous.close();
+  if(spectator){spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();}
   connect();
  };
  let hiddenAt=null;
@@ -313,7 +328,8 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
   updateAudioStatus(){$('netAudioStatus').textContent=getAudioStatus();},
   get inLobby(){return !panel.hidden;},
   get spectator(){return spectator;},
-  get active(){return !!lobby&&lobby.phase==='playing'&&!resultsAck.closed;},
+  get matchId(){return resultsAck.matchId;},
+  get active(){return roomReady&&socket?.readyState===WebSocket.OPEN&&!!lobby&&lobby.phase==='playing'&&!resultsAck.closed;},
   advance,
   closeResults(){
    if(spectator){send({type:'leave'});spectator=false;game.spectating=false;return;}

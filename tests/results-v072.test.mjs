@@ -48,15 +48,16 @@ test('online result dismissal keeps the same room and resets the local match pre
 test('dismissed end snapshots never reopen ranking after reconnect and next round is independent',()=>{
  const state=createResultsAcknowledgment(),messages=[];
  const send=m=>{messages.push(m);return true;};
- assert.equal(state.onSnapshot('ended',send),false);
+ state.onLobby('playing','match1');
+ assert.equal(state.onSnapshot('ended','match1',send),false);
  assert.equal(state.close(()=>false),false);assert.equal(state.closed,true);
- state.onLobby('ended');assert.equal(state.closed,true);
- assert.equal(state.onSnapshot('ended',send),true);
- assert.deepEqual(messages,[{type:'resultsClosed'}]);
- state.onLobby('lobby');assert.equal(state.closed,false);
- assert.equal(state.onSnapshot('ended',send),false);
- state.close(send);state.onSnapshot('countdown',send);
- assert.equal(state.closed,false);assert.equal(state.onSnapshot('ended',send),false);
+ state.onLobby('ended','match1');assert.equal(state.closed,true);
+ assert.equal(state.onSnapshot('ended','match1',send),true);
+ assert.deepEqual(messages,[{type:'resultsClosed',matchId:'match1'}]);
+ state.onLobby('lobby',null);assert.equal(state.closed,false);
+ assert.equal(state.onSnapshot('ended','match1',send),true);
+ state.onLobby('playing','match2');assert.equal(state.onSnapshot('countdown','match2',send),false);
+ assert.equal(state.closed,false);assert.equal(state.onSnapshot('ended','match2',send),false);
 });
 
 test('one human and eleven AI return to their original room after results, and repeat without reconnecting',async()=>{
@@ -91,7 +92,7 @@ test('one human and eleven AI return to their original room after results, and r
    const end=await wait(m=>m.type==='state'&&m.state.state==='ended');
    assert.equal(end.state.elapsed,DURATION);
    await wait(m=>m.type==='lobby'&&m.phase==='ended');
-   send({type:'resultsClosed'});
+   send({type:'resultsClosed',matchId:end.matchId});
    const lobby=await wait(m=>m.type==='lobby'&&m.phase==='lobby');
    assert.equal(lobby.code,code);assert.equal(lobby.members.length,1);
    assert.equal(lobby.ai.length,11);assert.equal(lobby.members[0].ready,false);

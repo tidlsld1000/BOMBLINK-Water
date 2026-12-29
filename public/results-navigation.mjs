@@ -12,20 +12,30 @@ export function returnFromResults({online,reset,stop,location}){
  return 'lobby';
 }
 
-// Keep a user's result dismissal across transport reconnects for the same match.
-// A new countdown or a server-confirmed lobby establishes the next cycle.
-export function createResultsAcknowledgment(){
- let closed=false;
- const ack=send=>send({type:'resultsClosed'});
+// A server-issued round ID scopes confirmations and survives reconnect/refresh.
+// Lobby transitions are authoritative; never apply a stale round's packets.
+export function createResultsAcknowledgment({closedMatchId=null,persist=()=>{}}={}){
+ let activeMatchId=null,dismissed=typeof closedMatchId==='string'?closedMatchId:null;
+ const remember=value=>{if(dismissed!==value){dismissed=value;persist(value);}};
+ const ack=send=>activeMatchId?send({type:'resultsClosed',matchId:activeMatchId}):false;
  return {
-  get closed(){return closed;},
-  close(send){closed=true;return ack(send);},
-  clear(){closed=false;},
-  onLobby(phase){if(phase==='lobby')closed=false;},
-  onSnapshot(state,send){
-   if(state==='countdown'||state==='running')closed=false;
-   if(state==='ended'&&closed){ack(send);return true;}
-   return false;
+  get matchId(){return activeMatchId;},
+  get closedMatchId(){return dismissed;},
+  get closed(){return activeMatchId!==null&&dismissed===activeMatchId;},
+  close(send){if(!activeMatchId)return false;remember(activeMatchId);return ack(send);},
+  clear(){activeMatchId=null;remember(null);},
+  onLobby(phase,matchId,serverClosed=false){
+   const next=phase==='lobby'?null:(typeof matchId==='string'?matchId:null);
+   const changed=activeMatchId!==next;
+   activeMatchId=next;
+   if(dismissed!==next)remember(null);
+   if(next&&phase==='ended'&&serverClosed)remember(next);
+   return changed;
+  },
+  onSnapshot(state,matchId,send){
+   if(!activeMatchId||matchId!==activeMatchId)return true;
+   if(state==='ended'&&dismissed===activeMatchId){ack(send);return true;}
+   return dismissed===activeMatchId;
   }
  };
 }

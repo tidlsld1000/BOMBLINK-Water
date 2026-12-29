@@ -7,7 +7,8 @@ import { APP_VERSION } from '../public/version.mjs';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const token=()=>randomBytes(24).toString('hex');
 const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,16):'';
-const send=(ws,data)=>{if(ws?.readyState===1&&ws.bufferedAmount<256000)ws.send(JSON.stringify(data));};
+const send=(ws,data,{critical=false}={})=>{if(ws?.readyState===1&&(critical||ws.bufferedAmount<256000))ws.send(JSON.stringify(data));};
+export const RESULTS_WAIT_MS=60000;
 export class Rooms {
  constructor(){this.rooms=new Map();}
  code(){let c;do{c=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');}while(this.rooms.has(c));return c;}
@@ -15,7 +16,7 @@ export class Rooms {
   if(this.rooms.size>=100)throw Error('서버의 방 수가 가득 찼습니다.');
   const size=Number(msg.size??1),map=msg.map??'glacier';
   if(!Number.isInteger(size)||size<1||size>6||!ARENA_MAPS.includes(map))throw Error('경기 설정을 확인하세요.');
-  const room={code:this.code(),size,map,difficulty:'normal',phase:'lobby',members:[],spectators:[],host:null,created:Date.now(),game:null,bots:[],lobbyBots:[],fillBots:false};
+  const room={code:this.code(),size,map,difficulty:'normal',phase:'lobby',matchId:null,resultsSeen:null,resultsDeadline:null,members:[],spectators:[],host:null,created:Date.now(),game:null,bots:[],lobbyBots:[],fillBots:false};
   this.add(room,ws,msg,msg.team??0);this.rooms.set(room.code,room);return room;
  }
  add(room,ws,msg,team){
@@ -49,8 +50,8 @@ export class Rooms {
   if(room.spectators.length>=10)throw Error('관전자 정원이 가득 찼습니다.');
   const m={id:null,role:'spectator',token:token(),ws};
   room.spectators.push(m);
-  send(ws,{type:'welcome',code:room.code,id:null,token:m.token,role:'spectator'});
-  send(ws,this.lobby(room));this.snapshot(room);return room;
+  send(ws,{type:'welcome',code:room.code,id:null,token:m.token,role:'spectator'},{critical:true});
+  send(ws,this.lobby(room),{critical:true});this.snapshot(room);return room;
  }
  resume(ws,msg){
   const room=this.rooms.get(String(msg.code??'').toUpperCase());
@@ -63,12 +64,12 @@ export class Rooms {
   if(previous&&previous!==ws&&previous.readyState===1)previous.close(4001,'Connection replaced');
   this.welcome(room,m);if(room.game)this.snapshot(room);return room;
  }
- welcome(room,m){send(m.ws,{type:'welcome',code:room.code,id:m.id,token:m.token});this.broadcastLobby(room);}
- lobby(room){return {type:'lobby',version:APP_VERSION,code:room.code,phase:room.phase,host:room.host,size:room.size,map:room.map,difficulty:room.difficulty,fillBots:room.fillBots,
+ welcome(room,m){send(m.ws,{type:'welcome',code:room.code,id:m.id,token:m.token},{critical:true});send(m.ws,this.lobby(room),{critical:true});this.broadcastLobby(room,{except:m.ws});}
+ lobby(room){return {type:'lobby',version:APP_VERSION,code:room.code,phase:room.phase,matchId:room.matchId,results:room.phase==='ended'?{closed:[...(room.resultsSeen??[])],pending:room.members.filter(m=>m.ws&&!room.resultsSeen?.has(m.id)).length,deadline:room.resultsDeadline}:null,host:room.host,size:room.size,map:room.map,difficulty:room.difficulty,fillBots:room.fillBots,
   members:room.members.map(({id,team,name,character,ready,ws})=>({id,team,name,character,ready,online:!!ws})),
   ai:this.effectiveBots(room).map(({id,team,character,name,auto})=>({id,team,character,name,auto:!!auto}))};}
- broadcastLobby(room){this.broadcast(room,this.lobby(room));}
- broadcast(room,data){const payload=JSON.stringify(data);for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws?.readyState===1&&ws.bufferedAmount<256000)ws.send(payload);}}
+ broadcastLobby(room,options){this.broadcast(room,this.lobby(room),options);}
+ broadcast(room,data,{critical=false,except=null}={}){const payload=JSON.stringify(data);for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws!==except&&ws?.readyState===1&&(critical||ws.bufferedAmount<256000))ws.send(payload);}}
  teamSlot(room,team){
   return Array.from({length:room.size},(_,i)=>team*6+i).find(id=>![...room.members,...room.lobbyBots].some(m=>m.id===id));
  }
@@ -164,11 +165,11 @@ export class Rooms {
   room.game=new ZodiacGame({teamSize:room.size,map:room.map,difficulty:room.difficulty,characterChoices:Object.fromEntries([...room.members,...bots].map(m=>[m.id,m.character]))});
   const ids=new Set(room.members.map(x=>x.id));
   for(const p of room.game.players){const member=room.members.find(m=>m.id===p.id);p.displayName=member?.name??bots.find(b=>b.id===p.id)?.name??p.name;}
-  room.resultsSeen=new Set();
+  room.matchId=randomBytes(16).toString('hex');room.resultsSeen=new Set();room.resultsDeadline=null;
   room.bots=room.game.players.filter(p=>p.active&&!ids.has(p.id)).map(p=>p.id);
   room.phase='playing';room.game.startCountdown();
   for(const x of room.members){x.dir=null;x.lastInput=0;x.lastMotionSent=null;}
-  this.broadcastLobby(room);this.snapshot(room);
+  this.broadcastLobby(room,{critical:true});this.snapshot(room);
  }
  input(room,m,msg){
   if(room.phase!=='playing'||room.game?.state!=='running')return;
@@ -191,7 +192,7 @@ export class Rooms {
    const recent=packMotionTrail(motionTrail,elapsed);
    return recent?{...p,motionTrail:recent}:p;
   });
-  const payload=JSON.stringify({type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
+  const payload=JSON.stringify({type:'state',matchId:room.matchId,state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
   for(const ws of recipients)ws.send(payload);
@@ -211,14 +212,14 @@ export class Rooms {
      if(p?.motion&&p.hp>0&&p.motion.at!==m.lastMotionSent&&ws?.readyState===1&&ws.bufferedAmount<1024){
       m.lastMotionSent=p.motion.at;
       const {id,character,active,hp,x,y,dir,motion}=p;
-      ws.send(JSON.stringify({type:'motion',map:room.game.map,elapsed:room.game.elapsed,player:{id,character,active,hp,x,y,dir,motion}}),{compress:false});
+      ws.send(JSON.stringify({type:'motion',matchId:room.matchId,map:room.game.map,elapsed:room.game.elapsed,player:{id,character,active,hp,x,y,dir,motion}}),{compress:false});
      }
     }
-    if(room.game.state==='ended'){room.phase='ended';this.snapshot(room);this.broadcastLobby(room);}
-   }
+    if(room.game.state==='ended'){room.phase='ended';room.resultsDeadline=now+RESULTS_WAIT_MS;this.snapshot(room);this.broadcastLobby(room,{critical:true});}
+   }else if(room.phase==='ended'){this.finishResultsIfReady(room,now);}
   }
  }
- disconnect(room,m){if(m?.role==='spectator'){room.spectators=room.spectators.filter(x=>x!==m);m.ws=null;return;}if(!m||m.ws===null)return;m.ws=null;m.dir=null;m.disconnected=Date.now();this.finishResultsIfReady(room);this.broadcastLobby(room);}
+ disconnect(room,m){if(m?.role==='spectator'){room.spectators=room.spectators.filter(x=>x!==m);m.ws=null;return;}if(!m||m.ws===null)return;m.ws=null;m.dir=null;m.disconnected=Date.now();if(room.phase==='lobby')m.ready=false;this.finishResultsIfReady(room);this.broadcastLobby(room);}
  remove(room,m){
   room.members=room.members.filter(x=>x!==m);
   if(room.phase==='playing'&&!room.bots.includes(m.id))room.bots.push(m.id);
@@ -226,21 +227,27 @@ export class Rooms {
   if(!room.members.length){for(const s of room.spectators)s.ws?.close(1000,'방 종료');this.rooms.delete(room.code);}else {this.finishResultsIfReady(room);this.broadcastLobby(room);}
  }
  leave(room,m){if(m.role==='spectator'){room.spectators=room.spectators.filter(x=>x!==m);return;}this.remove(room,m);}
- resultsClosed(room,m){
-  if(room.phase!=='ended')return;
-  room.resultsSeen??=new Set();room.resultsSeen.add(m.id);
-  this.finishResultsIfReady(room);
+ resultsClosed(room,m,matchId){
+  if(room.phase!=='ended'||!room.matchId||matchId!==room.matchId)return false;
+  room.resultsSeen??=new Set();
+  const first=!room.resultsSeen.has(m.id);room.resultsSeen.add(m.id);
+  if(!this.finishResultsIfReady(room)&&first)this.broadcastLobby(room,{critical:true});
+  return true;
  }
- finishResultsIfReady(room){
-  if(room.phase==='ended'&&room.members.every(m=>!m.ws||room.resultsSeen?.has(m.id))){
-   room.phase='lobby';room.game=null;room.bots=[];room.resultsSeen=null;
-   for(const x of room.members)x.ready=false;
-   this.broadcastLobby(room);
-  }
+ finishResultsIfReady(room,now=Date.now()){
+  if(room.phase!=='ended')return false;
+  if(!room.members.every(m=>!m.ws||room.resultsSeen?.has(m.id))&&!(room.resultsDeadline!==null&&now>=room.resultsDeadline))return false;
+  this.returnToLobby(room);return true;
  }
- rematch(room,m){
+ returnToLobby(room){
+  room.phase='lobby';room.game=null;room.bots=[];room.matchId=null;room.resultsSeen=null;room.resultsDeadline=null;
+  for(const x of room.members){x.ready=false;x.dir=null;x.lastInput=0;x.lastMotionSent=null;}
+  this.broadcastLobby(room,{critical:true});
+ }
+ rematch(room,m,matchId){
   if(room.host!==m.id||room.phase!=='ended')throw Error('방장만 대기실로 돌아갈 수 있습니다.');
-  room.phase='lobby';room.game=null;room.bots=[];for(const x of room.members)x.ready=false;this.broadcastLobby(room);
+  if(!room.matchId||matchId!==room.matchId)return false;
+  this.returnToLobby(room);return true;
  }
 }
 

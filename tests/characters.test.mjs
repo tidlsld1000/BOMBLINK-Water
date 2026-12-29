@@ -42,7 +42,7 @@ test('online participants cannot duplicate characters; AI uses remaining charact
  assert.throws(()=>rooms.chooseCharacter(room,guest,7));
  rooms.disconnect(room,guest);rooms.resume(fake(),{code:room.code,token:guest.token});
  assert.equal(guest.character,5);assert.equal(room.game.players[6].character,5);
- room.phase='ended';rooms.rematch(room,host);assert.equal(guest.character,5);assert.equal(guest.ready,false);
+ room.phase='ended';rooms.rematch(room,host,room.matchId);assert.equal(guest.character,5);assert.equal(guest.ready,false);
 });
 test('invalid create and join character input is rejected; default roster supports all sizes',()=>{
  const rooms=new Rooms();assert.throws(()=>rooms.create(fake(),{name:'a',character:'1'}));

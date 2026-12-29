@@ -13,9 +13,9 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0920';
 import {createCharacterPicker} from './character-picker.mjs?v=0920';
-import {createMultiplayer} from './multiplayer.mjs?v=0922';
-import {createResultsUI} from './results-ui.mjs?v=098';
-import {returnFromResults} from './results-navigation.mjs?v=072';
+import {createMultiplayer} from './multiplayer.mjs?v=0923';
+import {createResultsUI} from './results-ui.mjs?v=0923';
+import {returnFromResults} from './results-navigation.mjs?v=0923';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=091';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
@@ -41,7 +41,7 @@ const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
 const countdownCues=createCountdownCues();
-const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onLobbyMap:map=>{music.setMap(map);warmMap(map);},onMapChange:()=>{music.setMap(game.map);warmMap(game.map);gardenRows=null;mapRowsMap=game.map;c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
+const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onRoomReset:()=>{resultsUI.dismiss();reset();},onLobbyMap:map=>{music.setMap(map);warmMap(map);},onMapChange:()=>{music.setMap(game.map);warmMap(game.map);gardenRows=null;mapRowsMap=game.map;c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
 function warmMap(map){loadMapArt(map);prepareVillageAccumulation(map);prepareSupplierMap(map,()=>game.state!=='running'||(typeof requestIdleCallback==='function'&&!renderBudget.low));}
 let c=fieldContext;
 const villageImage=document.querySelector('.scene img'),skyImage=document.querySelector('.scene .sky');
@@ -124,7 +124,7 @@ sizeButtons.forEach(pointerOnlyButton);
 let historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();
 const resultsUI=createResultsUI({
  isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,
- onReplay:online?null:()=>{reset();start();},
+ online:!!online,onReplay:online?null:()=>{reset();start();},
  closeLabel:online?'방 대기실로 돌아가기':'온라인 대기실로 돌아가기',
  onClose:()=>returnFromResults({online,reset,location:window.location,stop:()=>{
   cancelCharge();keys.clear();touch.clear();globalThis.speechSynthesis?.cancel();music.sync('ready',0,[]);
@@ -781,7 +781,7 @@ function updateUI(){
   if(game.state==='ready'){$('overlayTitle').textContent='경기 준비';$('overlayText').textContent='블루 팀의 십이지 캐릭터를 선택하고 물폭탄 경기를 시작하세요.';$('start').textContent='경기 시작';}
   if(game.state==='paused'){$('overlayTitle').textContent='일시 정지';$('overlayText').textContent='준비되면 경기를 계속하세요.';$('start').textContent='계속하기';}
   if(game.state==='ended'){
-   resultsUI.show(game,historyMatchId);
+   resultsUI.show(game,online?.matchId??historyMatchId);
    $('overlayTitle').textContent=game.winner===null?'무승부':game.winner===0?'블루 팀 승리':'그린 팀 승리';
    $('overlayText').textContent=game.reason==='snowfall'?'마을이 눈에 덮여 경기가 종료되었습니다.':'상대 팀의 모든 수호자가 쓰러졌습니다.';
    $('start').textContent='다시 경기';
@@ -793,7 +793,7 @@ const characterPicker=online?null:createCharacterPicker($('localCharacters'),cha
 });
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
 $('characterClose').onclick=()=>$('characterDialog').close();
-function reset(){if(game.state==='ended')historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;keys.clear();touch.clear();updateUI();}
+function reset(){if(game.state==='ended')historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;keys.clear();touch.clear();music.sync('ready',0,[]);updateUI();}
 function start(){if(online)return;if(sound)music.unlock();if(game.state==='ended')reset();if(game.state==='ready')game.startCountdown();else if(game.state==='paused')game.pause();music.sync(game.state,game.elapsed,game.events);updateUI();}
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;

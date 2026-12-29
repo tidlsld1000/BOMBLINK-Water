@@ -121,8 +121,8 @@ export function createServer(){
     else if(msg.type==='fillBots')rooms.setFillBots(room,member,msg.value);
     else if(msg.type==='ready')rooms.ready(room,member,msg.value);
     else if(msg.type==='start')rooms.start(room,member,msg.fillBots===true);
-    else if(msg.type==='resultsClosed')rooms.resultsClosed(room,member);
-    else if(msg.type==='rematch')rooms.rematch(room,member);
+    else if(msg.type==='resultsClosed')rooms.resultsClosed(room,member,msg.matchId);
+    else if(msg.type==='rematch')rooms.rematch(room,member,msg.matchId);
     else if(msg.type==='leave'){rooms.leave(room,member);room=null;member=null;ws.send(JSON.stringify({type:'left'}));}
     else if(msg.type==='input'||msg.type==='throw'||msg.type==='ability')rooms.input(room,member,msg);
     else throw Error('지원하지 않는 요청입니다. 서버와 화면 버전을 확인하세요.');

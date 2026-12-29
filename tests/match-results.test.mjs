@@ -31,7 +31,7 @@ test('online room returns to lobby after connected members close results',()=>{
  for(let i=0;i<60;i++)rooms.tick(.05);
  assert.equal(room.game.state,'running');
  room.game.elapsed=DURATION;rooms.tick(.05);assert.equal(room.phase,'ended');
- rooms.resultsClosed(room,room.members[0]);assert.equal(room.phase,'ended');
- rooms.resultsClosed(room,room.members[1]);assert.equal(room.phase,'lobby');
+ rooms.resultsClosed(room,room.members[0],room.matchId);assert.equal(room.phase,'ended');
+ rooms.resultsClosed(room,room.members[1],room.matchId);assert.equal(room.phase,'lobby');
  assert.equal(room.game,null);assert.ok(room.members.every(m=>!m.ready));
 });
