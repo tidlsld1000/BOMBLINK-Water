@@ -1,3 +1,4 @@
+import {createTouchKick} from './touch-anywhere-kick.mjs?v=0918';
 import {arenaFit} from './mobile-arena-fit.mjs?v=0915';
 import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0913';
 import {createTouchDirections} from './touch-controls.mjs?v=096';
@@ -12,7 +13,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=0917';
+import {createMultiplayer} from './multiplayer.mjs?v=0918';
 import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -846,6 +847,21 @@ joystick.onpointerdown=e=>{if(joystickPointer!==null)return;e.preventDefault();j
 joystick.onpointermove=e=>{if(e.pointerId===joystickPointer){e.preventDefault();updateJoystick(e);}};
 joystick.onpointerup=joystick.onpointercancel=joystick.onlostpointercapture=releaseJoystick;
 $('landscapeButton').onclick=()=>tryLandscape(document,screen.orientation);
+// Gameplay touch begins charging anywhere outside interactive UI. Releasing
+// the same finger kicks, while another finger may continue moving the joystick.
+const mobileKick=createTouchKick({
+ canStart:()=>game.state==='running'&&!game.spectating&&!charging&&matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches,
+ begin:()=>{beginCharge();return !!charging;},
+ release:releaseCharge,cancel:cancelCharge
+});
+document.addEventListener('pointerdown',e=>{
+ const excluded=!!e.target.closest?.('#mobileJoystick,button,input,select,textarea,a,dialog,.online-panel,.landscape-prompt,.roster-panel,summary,details');
+ if(mobileKick.down({pointerType:e.pointerType,pointerId:e.pointerId,excluded})){e.preventDefault();}
+},{passive:false});
+document.addEventListener('pointerup',e=>mobileKick.up(e));
+document.addEventListener('pointercancel',e=>mobileKick.cancel(e));
+window.addEventListener('blur',()=>mobileKick.clear());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)mobileKick.clear();});
 const touchThrow=$('touchKick');
 touchThrow.onpointerdown=e=>{e.preventDefault();touchThrow.setPointerCapture(e.pointerId);beginCharge();};
 touchThrow.onpointerup=e=>{e.preventDefault();releaseCharge();};

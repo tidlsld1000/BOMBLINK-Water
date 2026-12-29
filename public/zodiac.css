@@ -323,3 +323,22 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
  body.match-playing .joystick-stick{width:29px;height:29px}
  body.match-playing .net-exit{top:30px}
 }
+
+/* Touching the play surface charges and releases a kick. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+ body.match-playing .arena{--match-controls:0px}
+ body.match-playing .field{bottom:0}
+ body.match-playing .arena-head,body.match-playing .my-hp-panel{pointer-events:none}
+ body.match-playing .my-hp-panel{bottom:max(5px,env(safe-area-inset-bottom))}
+ body.match-playing .water-controls{
+  width:auto;height:auto;right:max(6px,env(safe-area-inset-right));
+  bottom:max(6px,env(safe-area-inset-bottom));padding:0;background:transparent;
+  pointer-events:none
+ }
+ body.match-playing .power-control,body.match-playing #touchKick{display:none}
+ body.match-playing .control-info{display:block}
+ body.match-playing #abilityButton{
+  pointer-events:auto;width:auto;min-width:50px;min-height:44px;max-width:105px;
+  padding:4px 6px;font-size:.62rem;line-height:1.15
+ }
+}
