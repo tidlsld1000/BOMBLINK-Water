@@ -1,8 +1,8 @@
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
 import {unpackWater} from './snapshot-water.mjs?v=071';
-import {createSnapshotPlayback} from './network-playback.mjs?v=091';
+import {createSnapshotPlayback} from './network-playback.mjs?v=094';
 import {createCharacterPicker} from './character-picker.mjs?v=091';
-import {APP_VERSION} from './version.mjs?v=091';
+import {APP_VERSION} from './version.mjs?v=094';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale } from './connection-health.mjs';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
@@ -29,7 +29,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  <label id="netLanLabel" hidden>같은 네트워크 주소 <select id="netLan"></select></label>
  <label>초대 주소 <input id="netInviteUrl" readonly></label>
  <section class="net-team-picker" id="netLobbyMapSection">
- <h2>대기실 경기장 설정</h2>
+ <h2>대기실 경기 설정</h2><label>AI 난이도 <select id="netDifficulty"><option value="easy">초급</option><option value="normal">중급</option><option value="hard">고급</option></select></label>
  <label>경기장 <select id="netLobbyMap" aria-label="대기실 경기장"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option></select></label>
  <p id="netLobbyMapStatus" role="status"></p></section>
  <section id="netTeamPicker" class="net-team-picker" aria-label="팀 선택">
@@ -120,6 +120,8 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
   const host=lobby.host===myId,compatible=lobby.version===APP_VERSION,connected=socket?.readyState===WebSocket.OPEN;
   if(!compatible)error('서버와 화면 버전이 다릅니다. 서버를 V'+APP_VERSION+'로 재시작한 뒤 새로고침하세요.');
   $('netLobbyMapSection').hidden=lobby.phase!=='lobby';
+  $('netDifficulty').value=lobby.difficulty??'normal';
+  $('netDifficulty').disabled=!host||!connected||!compatible||lobby.phase!=='lobby';
   $('netLobbyMap').value=lobby.map;
   $('netLobbyMap').disabled=!host||!connected||!compatible||lobby.phase!=='lobby';
   lobbyMapPicker.sync();
@@ -218,6 +220,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
   const team=$('netEntryTeam').value;
   if(!send({type,name,...(team==='auto'?{}:{team:Number(team)}),character:entryCharacter,code:$('netCode').value.trim().toUpperCase(),size:Number($('netSize').value),map:$('netMap').value}))error('서버에 연결되지 않았습니다.');
  }
+ $('netDifficulty').onchange=()=>{if(!send({type:'difficulty',difficulty:$('netDifficulty').value}))error('난이도 변경을 전송할 수 없습니다.');};
  $('netLobbyMap').onchange=()=>{
   if(!lobby||lobby.host!==myId||lobby.phase!=='lobby'||!send({type:'map',map:$('netLobbyMap').value})){
    error('경기장 설정을 전송할 수 없습니다.');display();

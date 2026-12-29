@@ -107,11 +107,12 @@ const inThrowLine=(p,q,map)=>p.y===q.y&&enemyTerritory(p.team,q.x,map)&&(q.x-p.x
 const neighbors=(x,y)=>DIRECTIONS.map(([dx,dy])=>[x+dx,y+dy]);
 export class ZodiacGame {
  get duration(){return durationForMap(this.map);}
- constructor({random=Math.random,teamSize=1,map='glacier',monsterRow=9,characterChoices={}}={}){this.characterChoices={...characterChoices};this.monsterRow=monsterRow===3?3:9;this.random=random;this.teamSize=this.validSize(teamSize);this.map=supportedMap(map)?map:'glacier';this.reset();}
+ constructor({random=Math.random,teamSize=1,map='glacier',monsterRow=9,characterChoices={},difficulty='normal'}={}){this.difficulty=['easy','normal','hard'].includes(difficulty)?difficulty:'normal';this.characterChoices={...characterChoices};this.monsterRow=monsterRow===3?3:9;this.random=random;this.teamSize=this.validSize(teamSize);this.map=supportedMap(map)?map:'glacier';this.reset();}
  isWall(x,y){return wall(x,y,this.elapsed,this.map);}
  setMap(map){if(!supportedMap(map)||!['ready','ended'].includes(this.state))return false;this.map=map;this.reset();return true;}
  setMonsterRow(row){if(!['ready','ended'].includes(this.state)||![3,9].includes(row))return false;this.monsterRow=row;return true;}
  validSize(n){return Number.isInteger(n)&&n>=1&&n<=6?n:1;}
+ setDifficulty(level){if(!['ready','ended'].includes(this.state)||!['easy','normal','hard'].includes(level))return false;this.difficulty=level;return true;}
  setTeamSize(n){if(this.state!=='ready'&&this.state!=='ended')return false;this.teamSize=this.validSize(n);this.reset();return true;}
  setCharacter(character){if(!['ready','ended'].includes(this.state)||!validCharacter(character))return false;this.characterChoices[0]=character;this.reset();return true;}
  reset(){
@@ -324,6 +325,10 @@ export class ZodiacGame {
   return null;
  }
  ai(p){
+  if(p.moveCd>0)return;
+  if(this.elapsed+1e-8<(p.aiNextThink??0))return;
+  const delay=this.difficulty==='easy'?.22:this.difficulty==='hard'?.045:.11;
+  p.aiNextThink=this.elapsed+delay;
   if(p.hp>0&&this.elapsed>=(p.abilityReadyAt??5)&&(p.character!==7||p.hp<=550))this.useAbility(p.id);
   const enemies=this.players.filter(q=>q.team!==p.team&&q.hp>0);if(!enemies.length)return;
   if(p.moveCd>0)return;

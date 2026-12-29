@@ -15,7 +15,7 @@ export class Rooms {
   if(this.rooms.size>=100)throw Error('서버의 방 수가 가득 찼습니다.');
   const size=Number(msg.size??1),map=msg.map??'glacier';
   if(!Number.isInteger(size)||size<1||size>6||!ARENA_MAPS.includes(map))throw Error('경기 설정을 확인하세요.');
-  const room={code:this.code(),size,map,phase:'lobby',members:[],host:null,created:Date.now(),game:null,bots:[],lobbyBots:[],fillBots:false};
+  const room={code:this.code(),size,map,difficulty:'normal',phase:'lobby',members:[],host:null,created:Date.now(),game:null,bots:[],lobbyBots:[],fillBots:false};
   this.add(room,ws,msg,msg.team??0);this.rooms.set(room.code,room);return room;
  }
  add(room,ws,msg,team){
@@ -55,7 +55,7 @@ export class Rooms {
   this.welcome(room,m);if(room.game)this.snapshot(room);return room;
  }
  welcome(room,m){send(m.ws,{type:'welcome',code:room.code,id:m.id,token:m.token});this.broadcastLobby(room);}
- lobby(room){return {type:'lobby',version:APP_VERSION,code:room.code,phase:room.phase,host:room.host,size:room.size,map:room.map,fillBots:room.fillBots,
+ lobby(room){return {type:'lobby',version:APP_VERSION,code:room.code,phase:room.phase,host:room.host,size:room.size,map:room.map,difficulty:room.difficulty,fillBots:room.fillBots,
   members:room.members.map(({id,team,name,character,ready,ws})=>({id,team,name,character,ready,online:!!ws})),
   ai:this.effectiveBots(room).map(({id,team,character,name,auto})=>({id,team,character,name,auto:!!auto}))};}
  broadcastLobby(room){this.broadcast(room,this.lobby(room));}
@@ -82,6 +82,12 @@ export class Rooms {
    room.map=map;
    for(const x of room.members)x.ready=false;
   }
+  this.broadcastLobby(room);
+ }
+ setDifficulty(room,m,difficulty){
+  if(room.host!==m.id||room.phase!=='lobby')throw Error('대기실 방장만 난이도를 변경할 수 있습니다.');
+  if(!['easy','normal','hard'].includes(difficulty))throw Error('AI 난이도를 확인하세요.');
+  if(room.difficulty!==difficulty){room.difficulty=difficulty;for(const x of room.members)x.ready=false;}
   this.broadcastLobby(room);
  }
  chooseCharacter(room,m,character){
@@ -146,7 +152,7 @@ export class Rooms {
   const bots=this.effectiveBots(room,fillBots||room.fillBots);
   if(room.members.length+bots.length!==room.size*2)throw Error('인원을 채우거나 AI 채우기를 선택하세요.');
   if(fillBots)room.fillBots=true;
-  room.game=new ZodiacGame({teamSize:room.size,map:room.map,characterChoices:Object.fromEntries([...room.members,...bots].map(m=>[m.id,m.character]))});
+  room.game=new ZodiacGame({teamSize:room.size,map:room.map,difficulty:room.difficulty,characterChoices:Object.fromEntries([...room.members,...bots].map(m=>[m.id,m.character]))});
   const ids=new Set(room.members.map(x=>x.id));
   for(const p of room.game.players){const member=room.members.find(m=>m.id===p.id);p.displayName=member?.name??bots.find(b=>b.id===p.id)?.name??p.name;}
   room.resultsSeen=new Set();
