@@ -184,6 +184,10 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
  const sw0=source?.naturalWidth||source?.width,sh0=source?.naturalHeight||source?.height;
  if(source&&sw0&&sh0){
   const h=190,w=h*sw0/sh0;
+  // The supplied beach art itself contains a water ring. Clip its lower
+  // edge at paint time, including the dancing and exit fragments.
+  c.save();
+  if(map==='beach'){c.beginPath();c.rect(-w*1.5,-h-50,w*3,h*.80);c.clip();}
   if(stage==='exit'){
    // Break the actual sprite into pieces so its colors travel with the burst.
    const cols=7,rows=7,sw=sw0/cols,sh=sh0/rows;
@@ -196,6 +200,7 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
   }else {
    c.drawImage(stage==='hold'&&!reduced?danceFrame(source,elapsed*1.55,false):source,-w/2,-h+3,w,h);
   }
+  c.restore();
  }
  c.restore();c.restore();
  return !!(source&&sw0&&sh0);

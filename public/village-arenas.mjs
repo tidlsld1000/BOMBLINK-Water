@@ -53,7 +53,7 @@ export function drawVillageCastle(c,p,team,map){
 export function drawVillageMonster(c,p,map,age,reduced=false){
  const grow=Math.min(1,Math.max(0,age/2)),burst=age>=4,fade=burst?Math.max(0,1-(age-4)/.7):1;
  c.save();c.translate(p.x,p.y);c.globalAlpha=fade;
- oval(c,0,5,75*grow,20*grow,'#604c6444');
+
  if(!burst){
   const bob=reduced?0:Math.sin(age*12)*5;c.translate(0,-55*grow+bob*grow);c.scale(grow,grow);
   if(map==='blossom')flower(c,0,0,59,'#ff93bc');

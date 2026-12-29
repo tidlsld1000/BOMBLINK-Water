@@ -126,8 +126,7 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
   for(let i=0;i<12;i++){const a=i*Math.PI/6,r=25+age*260;c.beginPath();c.moveTo(p.x+Math.cos(a)*15,p.y+Math.sin(a)*8);c.lineTo(p.x+Math.cos(a+.12)*r*.55,p.y+Math.sin(a+.12)*r*.32);c.lineTo(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r*.55);c.stroke();}
   c.restore();
  }
- softShadow(c,p.x,p.y+15,cw*.39,ch*.23,.48*phase.ring*phase.fade);
- drawCrater(c,crater,p.x,p.y,cw,ch,phase.ring*phase.fade,false);
+ // The supplier appears without a circular base or crater overlay.
  if(!phase.burst){
   const kind=monster.kind;
   let frame=null;
@@ -145,7 +144,7 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
    c.fillText('♫',p.x+cw*.33,p.y-hmax*.63-pose.bob);c.restore();
   }
  }
- drawCrater(c,crater,p.x,p.y,cw,ch,phase.ring*phase.fade,true);
+
  if(!reduced)drawDebris(c,age,p.x,p.y,p.scale);
  if(phase.burst){
   c.save();c.globalAlpha=phase.fade;
