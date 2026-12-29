@@ -265,3 +265,22 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
  body.match-playing .net-exit{bottom:auto;top:62px;right:max(8px,env(safe-area-inset-right));font-size:.65rem;padding:5px;opacity:.8}
  body.match-playing.spectator-mode .water-controls{width:auto}
 }
+
+/* Mobile landscape match: health at the lower edge and compact actions. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+ body.match-playing .my-hp-panel{
+  top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:min(38%,320px);
+ }
+ body.match-playing .my-hp-alert{top:auto;bottom:100%}
+ body.match-playing .water-controls{
+  width:auto;max-width:31%;padding:4px;gap:4px;background:#10283dcc;
+ }
+ body.match-playing .power-control{width:56px;min-width:40px;flex:0 1 56px}
+ body.match-playing .power-caption,body.match-playing .power-ends{display:none}
+ body.match-playing .power-track{height:8px;margin:0}
+ body.match-playing .power-track b{height:14px;top:-3px}
+ body.match-playing .control-info{display:flex;flex-direction:column;gap:3px}
+ body.match-playing #touchKick,body.match-playing #abilityButton{
+  min-height:40px;min-width:70px;max-width:110px;padding:4px 7px;font-size:.68rem
+ }
+}
