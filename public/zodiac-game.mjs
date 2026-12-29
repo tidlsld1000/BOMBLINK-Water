@@ -1,3 +1,4 @@
+import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0913';
 import {createTouchDirections} from './touch-controls.mjs?v=096';
 import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
 import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
@@ -10,7 +11,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=0912';
+import {createMultiplayer} from './multiplayer.mjs?v=0913';
 import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -825,13 +826,23 @@ window.addEventListener('keydown',e=>{
  if(!online&&!e.repeat&&e.code==='KeyP'&&['running','paused'].includes(game.state)){cancelCharge();game.pause();keys.clear();updateUI();}
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);sendDirection();if(e.code==='Space'&&charging){e.preventDefault();releaseCharge();}});
-window.addEventListener('blur',()=>{cancelCharge();keys.clear();touchDirections.clear();touch.clear();sendDirection();if(!online&&game.state==='running'){game.pause();updateUI();}});
+window.addEventListener('blur',()=>{cancelCharge();joystickPointer=null;stick.style.transform='translate(0px,0px)';keys.clear();touchDirections.clear();touch.clear();sendDirection();if(!online&&game.state==='running'){game.pause();updateUI();}});
 const touchDirections=createTouchDirections(dir=>{touch.clear();if(dir!==undefined)touch.add(dir);sendDirection();});
-document.querySelectorAll('[data-dir]').forEach(btn=>{
- const d=Number(btn.dataset.dir);
- btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);touchDirections.down(e.pointerId,d);};
- btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>touchDirections.up(e.pointerId);
-});
+const joystick=$('mobileJoystick'),stick=$('joystickStick');let joystickPointer=null;
+function updateJoystick(e){
+ const rect=joystick.getBoundingClientRect(),r=rect.width*.36;
+ const v=joystickVector(e.clientX-(rect.left+rect.width/2),e.clientY-(rect.top+rect.height/2),r);
+ stick.style.transform='translate('+v.x+'px,'+v.y+'px)';
+ if(v.direction===undefined)touchDirections.up(e.pointerId);else touchDirections.down(e.pointerId,v.direction);
+}
+function releaseJoystick(e){
+ if(e.pointerId!==joystickPointer)return;
+ touchDirections.up(e.pointerId);joystickPointer=null;stick.style.transform='translate(0px,0px)';
+}
+joystick.onpointerdown=e=>{if(joystickPointer!==null)return;e.preventDefault();joystickPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);updateJoystick(e);};
+joystick.onpointermove=e=>{if(e.pointerId===joystickPointer){e.preventDefault();updateJoystick(e);}};
+joystick.onpointerup=joystick.onpointercancel=joystick.onlostpointercapture=releaseJoystick;
+$('landscapeButton').onclick=()=>tryLandscape(document,screen.orientation);
 const touchThrow=$('touchKick');
 touchThrow.onpointerdown=e=>{e.preventDefault();touchThrow.setPointerCapture(e.pointerId);beginCharge();};
 touchThrow.onpointerup=e=>{e.preventDefault();releaseCharge();};
@@ -904,7 +915,7 @@ function frame(now){
  }
  uiClock+=dt;if(uiClock>=.15){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
 }
-document.addEventListener?.('visibilitychange',()=>{if(document.hidden){keys.clear();touchDirections.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden){joystickPointer=null;stick.style.transform='translate(0px,0px)';keys.clear();touchDirections.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
 prepareGuardianRigs(()=>game.state!=='running');
 updateUI();requestAnimationFrame(frame);
 

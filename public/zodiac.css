@@ -222,3 +222,20 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
 /* A spectator has no player health, abilities or gameplay controls. */
 .spectator-mode .my-hp-panel,.spectator-mode .power-control,.spectator-mode .touch,.spectator-mode #touchKick,.spectator-mode #abilityButton{display:none!important}
 .spectator-mode .control-info{align-items:center;width:100%;font-size:1rem}
+
+/* Mobile directional pad and orientation prompt. */
+.landscape-prompt{display:none}
+@media(pointer:coarse){
+ .touch{width:116px;height:116px;border-radius:50%;border:2px solid #c2edff99;background:#102b49aa;display:grid;place-items:center;touch-action:none;user-select:none}
+ .joystick-stick{width:46px;height:46px;border-radius:50%;background:#d4f4ffe6;border:2px solid #4389b6;box-shadow:0 3px 10px #0007;pointer-events:none;will-change:transform}
+}
+@media(pointer:coarse) and (max-height:480px){
+ .touch{width:94px;height:94px;bottom:max(58px,env(safe-area-inset-bottom))}
+ .joystick-stick{width:38px;height:38px}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ .landscape-prompt{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;text-align:center;padding:24px;background:#102237f2;color:#fff}
+ .landscape-prompt div{max-width:320px}
+ .landscape-prompt p{line-height:1.5}
+ .landscape-prompt button{min-height:48px;padding:10px 18px}
+}
