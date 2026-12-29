@@ -10,7 +10,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=091';
 import {paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=091';
 import {createCharacterPicker} from './character-picker.mjs';
-import {createMultiplayer} from './multiplayer.mjs?v=099';
+import {createMultiplayer} from './multiplayer.mjs?v=0910';
 import {createResultsUI} from './results-ui.mjs?v=098';
 import {returnFromResults} from './results-navigation.mjs?v=072';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -688,6 +688,7 @@ function updateUI(){
  const pct=Math.min(100,Math.floor(game.elapsed/durationForMap(game.map)*100));$('snowPercent').textContent=pct+'%';$('snowBar').style.width=pct+'%';
  $('status').textContent=({ready:'대기 중',countdown:'경기 시작 준비',running:'경기 중',paused:'일시 정지',ended:'경기 종료'})[game.state];
  $('pause').disabled=!['running','paused'].includes(game.state);$('pause').textContent=game.state==='paused'?'▶ 계속하기':'Ⅱ 일시 정지';
+ document.body.classList.toggle('spectator-mode',!!game.spectating);
  const chosen=game.players[game.selected];$('selectedInfo').textContent='선택 · '+chosen.name+(chosen.ammo?' · 물풍선 보유':'')+(chosen.charged?' · 번개 발사 가능 ⚡':chosen.ammo?'':' · 발사체 없음');
  const health=selectedHealthState(chosen,game.state,previousHealth);previousHealth=health;
  $('myHpName').textContent=chosen.name;
@@ -706,6 +707,7 @@ function updateUI(){
  if(chosen.reverseUntil>game.elapsed)buffs.push('방향 반전');
  if(chosen.slowUntil>game.elapsed)buffs.push('속도 -40%');
  if(buffs.length)$('selectedInfo').textContent+=' · '+buffs.join(' / ');
+ if(game.spectating){$('selectedInfo').textContent='관전 중';$('arenaField').classList.remove('hp-critical','hp-shake');}
  const canChoose=['ready','ended'].includes(game.state);
  $('chooseCharacter').hidden=!!online||!canChoose;
  $('chooseCharacter').textContent='캐릭터 · '+game.players[0].name;
@@ -870,7 +872,7 @@ function frame(now){
   const dir=currentDirection();
   if(online)online.input(dir);else if(!wasCountdown)game.step(dt,{dir});
   const player=localPlayer();
-  const hit=player?.hp>0&&game.water.get(key(player.x,player.y))?.electric?player.id:null;
+  const hit=!game.spectating&&player?.hp>0&&game.water.get(key(player.x,player.y))?.electric?player.id:null;
   // React to entering electrified water, not repeatedly while standing in it.
   if(hit!==null&&hit!==shockedId)lastShockSpeech=speakShock({synth:globalThis.speechSynthesis,Utterance:globalThis.SpeechSynthesisUtterance,
    enabled:sound&&music.effectsVolume>0,volume:music.effectsVolume,now:game.elapsed,last:lastShockSpeech,active:true});
@@ -882,7 +884,7 @@ function frame(now){
   const a=ABILITIES[abilityPlayer.character],wait=Math.max(0,(abilityPlayer.abilityReadyAt??5)-game.elapsed);
   const label=a.name+' · E'+(wait>0?' ('+Math.ceil(wait)+'초)':'');
   if(abilityButton.textContent!==label)abilityButton.textContent=label;
-  abilityButton.title=a.description;abilityButton.disabled=game.state!=='running'||!abilityReady(abilityPlayer,game.elapsed);
+  abilityButton.title=a.description;abilityButton.disabled=!!game.spectating||game.state!=='running'||!abilityReady(abilityPlayer,game.elapsed);
  }
  hitFeedback.update(game.players,game.elapsed,game.state==='running');
  gaitPositions=gaitPresenter.sample(game.players,playerPosition,game.elapsed,dt,game.map,game.state==='running');

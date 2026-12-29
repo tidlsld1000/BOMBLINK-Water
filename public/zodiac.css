@@ -218,3 +218,7 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
  .touch{bottom:max(52px,env(safe-area-inset-bottom))}
  .touch button{min-width:44px;min-height:44px}
 }
+
+/* A spectator has no player health, abilities or gameplay controls. */
+.spectator-mode .my-hp-panel,.spectator-mode .power-control,.spectator-mode .touch,.spectator-mode #touchKick,.spectator-mode #abilityButton{display:none!important}
+.spectator-mode .control-info{align-items:center;width:100%;font-size:1rem}
