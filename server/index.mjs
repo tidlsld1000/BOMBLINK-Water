@@ -40,7 +40,13 @@ export function createServer(){
     const addresses=[...new Set(Object.values(network).flat().filter(a=>a&&!a.internal&&(a.family==='IPv4'||a.family===4)&&!a.address.startsWith('169.254.')).map(a=>a.address))];
     res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({addresses}));return;
    }
-   if(url.pathname==='/health'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({ok:true,version:APP_VERSION,rooms:rooms.rooms.size}));return;}
+   if(url.pathname==='/health'){
+    // The static GitHub Pages launcher may probe readiness after idle startup.
+    // Never grant cross-origin access to room commands, desktop controls or WebSockets.
+    const headers={'content-type':'application/json','cache-control':'no-store','vary':'Origin'};
+    if(req.headers.origin==='https://tidlsld1000.github.io')headers['access-control-allow-origin']=req.headers.origin;
+    res.writeHead(200,headers).end(JSON.stringify({ok:true,version:APP_VERSION,rooms:rooms.rooms.size}));return;
+   }
    const relative=decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname);
    const file=path.resolve(root,'.'+relative);
    if(!file.startsWith(root)||!mime[path.extname(file)]){res.writeHead(404).end();return;}
@@ -97,7 +103,7 @@ export function createServer(){
     const msg=JSON.parse(raw.toString());
     if(!msg||typeof msg!=='object'||Array.isArray(msg))throw Error('잘못된 요청입니다.');
     if(msg.type==='ping'){
-     if(Number.isSafeInteger(msg.id)&&msg.id>=0)ws.send(JSON.stringify({type:'pong',id:msg.id}));
+     if(Number.isSafeInteger(msg.id)&&msg.id>=0)ws.send(JSON.stringify({type:'pong',id:msg.id}),{compress:false});
      return;
     }
     if(['create','join','resume','spectate'].includes(msg.type)){

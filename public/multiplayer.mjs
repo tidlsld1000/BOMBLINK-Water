@@ -3,9 +3,9 @@ import {createResultsAcknowledgment} from './results-navigation.mjs?v=072';
 import {unpackWater} from './snapshot-water.mjs?v=071';
 import {createSnapshotPlayback} from './network-playback.mjs?v=0920';
 import {createCharacterPicker} from './character-picker.mjs?v=0920';
-import {APP_VERSION} from './version.mjs?v=0920';
+import {APP_VERSION} from './version.mjs?v=0922';
 import {GUARDIANS,validCharacter} from './characters.mjs';
-import { PING_INTERVAL_MS, retryDelay, isStale } from './connection-health.mjs';
+import { PING_INTERVAL_MS, retryDelay, isStale, armConnectionDeadline, createRttTracker } from './connection-health.mjs?v=0922';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
 export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
  const params=new URLSearchParams(location.search);
@@ -90,6 +90,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  $('netLan').onchange=refreshInvite;
  let spectator=false,saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false;
  let attempts=0,lastPong=0,entryCharacter=1;
+ const rtt=createRttTracker();
  const playback=createSnapshotPlayback();
  const resultsAck=createResultsAcknowledgment();
  let applied=null;
@@ -111,7 +112,9 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  });
  picker.setSelected(entryCharacter);
  function ping(){
-  if(socket?.readyState===WebSocket.OPEN)send({type:'ping',id:Math.floor(performance.now())});
+  if(socket?.readyState!==WebSocket.OPEN)return;
+  const id=rtt.start(performance.now());
+  if(!send({type:'ping',id}))rtt.cancel(id);
  }
  function scheduleReconnect(){
   if(stopped)return;
@@ -122,7 +125,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
  try{$('netName').value=storage?.getItem('bomblink-name')||'';}catch{}
  $('netCode').value=(params.get('room')||'').toUpperCase().slice(0,6);
  const teamButtons=[...panel.querySelectorAll('[data-team]')];
- const send=msg=>{if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(msg));return true;}return false;};
+ const send=msg=>{if(socket?.readyState!==WebSocket.OPEN)return false;try{socket.send(JSON.stringify(msg));return true;}catch{return false;}};
  const error=s=>{$('netError').textContent=s||'';};
  const status=s=>{$('netStatus').textContent=s;};
  function display(){
@@ -191,16 +194,22 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    status('연결할 수 없습니다. 브라우저의 네트워크 설정을 확인해 주세요.');scheduleReconnect();return;
   }
   const current=socket;
-  const timeout=setTimeout(()=>{
-   if(socket===current&&current.readyState===WebSocket.CONNECTING){
-    status('서버 응답을 기다리고 있습니다…');$('netReconnect').hidden=false;
+  const cancelDeadline=armConnectionDeadline({
+   isConnecting:()=>socket===current&&current.readyState===WebSocket.CONNECTING,
+   onSlow:()=>{status('서버 응답을 기다리고 있습니다…');$('netReconnect').hidden=false;},
+   onTimeout:()=>{
+    // A stalled handshake must not strand the lobby indefinitely.
+    socket=null;try{current.close();}catch{}
+    $('netLatency').textContent='연결 시간 초과';
+    status('서버 응답이 늦어 자동으로 다시 연결합니다…');
+    scheduleReconnect();
    }
-  },6000);
+  });
   current.onopen=()=>{
-   clearTimeout(timeout);
+   cancelDeadline();
    if(socket!==current)return;
    current.onopen=null;
-   lastPong=performance.now();status('서버 연결 완료');error('');$('netReconnect').hidden=true;
+   rtt.reset();lastPong=performance.now();status('서버 연결 완료');error('');$('netReconnect').hidden=true;
    // Avoid blocking the first pong behind synchronous canvas and UI setup.
    // Refresh once after the initial paint, then use the normal heartbeat.
    for(const wait of [0,1000])setTimeout(()=>{if(socket===current)ping();},wait);
@@ -210,12 +219,11 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    if(socket!==current)return;
    let msg;try{msg=JSON.parse(e.data);}catch{return;}
    if(msg.type==='pong'){
-    const now=performance.now();
-    if(Number.isSafeInteger(msg.id)&&msg.id<=now){
+    const now=performance.now(),sample=rtt.accept(msg.id,now);
+    if(sample){
      lastPong=now;attempts=0;
-     const latency=Math.max(0,Math.round(now-msg.id));
-     $('netLatency').textContent='왕복 지연 '+latency+' ms';
-     badge.textContent=latency+' ms';
+     $('netLatency').textContent='왕복 지연 '+sample.latest+' ms'+(sample.count>=5?' · 최근 '+sample.count+'회 p50 '+sample.p50+' / p95 '+sample.p95+' ms':'');
+     badge.textContent=sample.latest+' ms';
     }
    }else if(msg.type==='welcome'){spectator=msg.role==='spectator';game.spectating=spectator;myId=msg.id;code=msg.code;saved=spectator?null:{code,token:msg.token};save(saved);resuming=false;error('');}
    else if(msg.type==='lobby'){error('');lobby=msg;onLobbyMap(msg.map);resultsAck.onLobby(msg.phase);const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();}
@@ -236,7 +244,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onA
    }
   };
   current.onclose=e=>{
-   clearTimeout(timeout);
+   cancelDeadline();
    if(socket!==current||stopped)return;
    lastDir=undefined;resuming=false;clearPlayback();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);
    $('netLatency').textContent='연결 끊김';

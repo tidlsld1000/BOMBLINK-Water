@@ -178,6 +178,12 @@ export class Rooms {
  }
  snapshot(room,{periodic=false}={}){
   const g=room.game;if(!g)return;
+  // Only send a periodic full state when the previous outgoing work has
+  // drained (including compression). Otherwise that frame is already stale.
+  // Reliable initial/final states are deliberately not subject to this policy.
+  const recipients=[...room.members,...room.spectators].map(m=>m.ws)
+   .filter(ws=>ws?.readyState===1&&(!periodic||ws.bufferedAmount===0));
+  if(!recipients.length)return;
   const {elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
   // Only transmit recent movement records; stationary actors cost no
   // additional history bytes. Full snapshots remain independently decodable.
@@ -188,7 +194,7 @@ export class Rooms {
   const payload=JSON.stringify({type:'state',state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
-  for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws?.readyState===1&&(!periodic||ws.bufferedAmount<8192))ws.send(payload);}
+  for(const ws of recipients)ws.send(payload);
  }
  tick(dt){
   const now=Date.now();
@@ -202,10 +208,10 @@ export class Rooms {
     // accepted stride without waiting for the next full 20 Hz world packet.
     if(room.game.state==='running')for(const m of room.members){
      const p=room.game.players[m.id],ws=m.ws;
-     if(p?.motion&&p.hp>0&&p.motion.at!==m.lastMotionSent&&ws?.readyState===1&&ws.bufferedAmount<32768){
+     if(p?.motion&&p.hp>0&&p.motion.at!==m.lastMotionSent&&ws?.readyState===1&&ws.bufferedAmount<1024){
       m.lastMotionSent=p.motion.at;
       const {id,character,active,hp,x,y,dir,motion}=p;
-      ws.send(JSON.stringify({type:'motion',map:room.game.map,elapsed:room.game.elapsed,player:{id,character,active,hp,x,y,dir,motion}}));
+      ws.send(JSON.stringify({type:'motion',map:room.game.map,elapsed:room.game.elapsed,player:{id,character,active,hp,x,y,dir,motion}}),{compress:false});
      }
     }
     if(room.game.state==='ended'){room.phase='ended';this.snapshot(room);this.broadcastLobby(room);}
