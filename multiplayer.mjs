@@ -53,8 +53,18 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  const exit=document.createElement('button');exit.className='net-exit';exit.textContent='온라인 방 나가기';exit.hidden=true;document.body.append(exit);
  const badge=document.createElement('div');
  badge.setAttribute('aria-label','온라인 연결 지연');
- badge.style.cssText='position:fixed;top:8px;right:8px;z-index:20;background:#102537dd;color:white;padding:5px 9px;border-radius:8px;font:12px sans-serif;pointer-events:none';
- badge.hidden=true;document.body.append(badge);
+ badge.hidden=true;
+ const strip=document.createElement('div');
+ strip.style.cssText='position:fixed;right:max(8px,env(safe-area-inset-right));top:36px;z-index:50;display:flex;align-items:center;gap:5px;pointer-events:none;max-width:46vw';
+ badge.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#102537dd;color:white;padding:4px 6px;border-radius:7px;font:clamp(10px,1.4vw,12px) sans-serif';
+ exit.style.cssText='position:static;pointer-events:auto;flex:none;font-size:11px;padding:6px;white-space:nowrap';
+ strip.append(badge,exit);document.body.append(strip);
+ const header=document.querySelector('.arena-head');
+ function placeStrip(){
+  if(header)strip.style.top=Math.max(32,Math.ceil(header.getBoundingClientRect().bottom)+4)+'px';
+ }
+ if(header&&typeof ResizeObserver!=='undefined')new ResizeObserver(placeStrip).observe(header);
+ window.addEventListener('resize',placeStrip);
 
  const $=id=>panel.querySelector('#'+id);
  // Some private or embedded browsers throw even on reading window.localStorage.
@@ -135,6 +145,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  function display(){
   $('netEntry').hidden=!!lobby;$('netLobby').hidden=!lobby;
   panel.hidden=!!lobby&&lobby.phase==='playing'&&game.state!=='ended'&&!resultsAck.closed&&roomReady&&socket?.readyState===WebSocket.OPEN;
+  if(panel.hidden&&exit.hidden)requestAnimationFrame(placeStrip);
   exit.hidden=!panel.hidden;badge.hidden=!(lobby?.phase==='playing'&&panel.hidden);
   $('netChoiceSection').hidden=!!lobby&&lobby.phase!=='lobby';
   const me=lobby?.members.find(m=>m.id===myId);

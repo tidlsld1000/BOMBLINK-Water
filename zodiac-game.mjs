@@ -1,3 +1,4 @@
+import {drawGauge,drawLanding} from './charge-hud.mjs?v=hud2';
 import {createChargeInput} from './charge-input.mjs?v=0930';
 import {effectProgress} from './effect-timing.mjs?v=0929';
 import {createTouchKick} from './touch-anywhere-kick.mjs?v=0918';
@@ -15,7 +16,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
 import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0926';
 import {createCharacterPicker} from './character-picker.mjs?v=0926';
-import {createMultiplayer} from './multiplayer.mjs?v=touch1';
+import {createMultiplayer} from './multiplayer.mjs?v=hud2';
 import {createResultsUI} from './results-ui.mjs?v=0929';
 import {returnFromResults} from './results-navigation.mjs?v=0923';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -254,10 +255,7 @@ function aimPreview(){
  if(!target)return;
  let x=(target.x+.5)*T,y=(target.y+.5)*T;
  if(game.map==='glacier')({x,y}=projectPoint(x,y,WIDTH*T,HEIGHT*T));
- // The triangle tip points to the exact cell center used by throwBall.
- c.save();c.shadowColor='#ffdc53';c.shadowBlur=12;
- polygon(c,[[x-12,y-25],[x+12,y-25],[x,y]],'#fff06b');
- c.strokeStyle='#8c4f14';c.lineWidth=2;c.stroke();c.restore();
+ drawLanding(c,x,y);
 }
 
 function playerLabel(p,x,y){
@@ -298,7 +296,8 @@ function guardian(p,t){
  c.strokeStyle='#361d2a';c.lineWidth=1;
  for(let i=1;i<7;i++){const tick=x-38+76*i/7;c.beginPath();c.moveTo(tick,barY+1);c.lineTo(tick,barY+9);c.stroke();}
 
- playerLabel(p,x,barY-36);
+ if(game.state==='running'&&!game.spectating&&chargeInput.current?.id===p.id)drawGauge(c,x,barY,chargeAmount(),WIDTH*T);
+ else playerLabel(p,x,barY-36);
  if(!game.spectating&&p.id===game.selected){
   polygon(c,[[x-10,barY-27],[x+10,barY-27],[x,barY-11]],'#ffdc4e');
   c.strokeStyle='#754414';c.lineWidth=2;c.stroke();
@@ -465,7 +464,8 @@ function referencePlayer(p,dt){
  rounded(c,x-barW/2,barY,barW,9,4,'#362433');rounded(c,x-barW/2+1.5,barY+1.5,(barW-3)*Math.max(0,p.hp/MAX_HP),6,2,p.team?'#e95360':'#ee515b');
  c.strokeStyle='#412b35';c.lineWidth=1.2;
  for(let i=1;i<7;i++){const tx=x-barW/2+barW*i/7;c.beginPath();c.moveTo(tx,barY);c.lineTo(tx,barY+9);c.stroke();}
- playerLabel(p,x,barY-34);
+ if(game.state==='running'&&!game.spectating&&chargeInput.current?.id===p.id)drawGauge(c,x,barY,chargeAmount(),REF_WIDTH);
+ else playerLabel(p,x,barY-34);
  if(!game.spectating&&p.id===game.selected){
   c.save();c.shadowColor='#f6b53c';c.shadowBlur=7;polygon(c,[[x-12,barY-25],[x+12,barY-25],[x,barY-7]],'#ffe171');c.strokeStyle='#8f5219';c.lineWidth=2;c.stroke();c.restore();
  }
@@ -662,7 +662,7 @@ function renderReference(dt){
  actors.forEach(p=>referencePlayer(p,dt));
  if(chargeInput.current&&game.state==='running'){
   const target=targetForPower(aimTargets(chargeInput.current.id),chargeAmount());
-  if(target){const q=referencePoint(target.x+.5,target.y+.5);c.save();c.shadowColor='#ffe363';c.shadowBlur=11;polygon(c,[[q.x-13,q.y-28],[q.x+13,q.y-28],[q.x,q.y]],'#fff06b');c.strokeStyle='#8c4f14';c.lineWidth=2;c.stroke();c.restore();}
+  if(target){const q=referencePoint(target.x+.5,target.y+.5);drawLanding(c,q.x,q.y);}
  }
  if(game.flight&&supplyCarrierForMap(game.map)!=='candy-forest'){
   const f=Math.min(1,Math.max(0,(game.elapsed-game.flight.start)/SANTA_DURATION)),p=flightPoint(game.flight,f),q=referencePoint(p.x,p.y);
