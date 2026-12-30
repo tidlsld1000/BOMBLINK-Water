@@ -1,4 +1,4 @@
-import {effectProgress} from './effect-timing.mjs?v=0928';
+import {effectProgress} from './effect-timing.mjs?v=0929';
 import {createTouchKick} from './touch-anywhere-kick.mjs?v=0918';
 import {arenaFit} from './mobile-arena-fit.mjs?v=0915';
 import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0913';
@@ -14,8 +14,8 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
 import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0926';
 import {createCharacterPicker} from './character-picker.mjs?v=0926';
-import {createMultiplayer} from './multiplayer.mjs?v=0928';
-import {createResultsUI} from './results-ui.mjs?v=0928';
+import {createMultiplayer} from './multiplayer.mjs?v=0929';
+import {createResultsUI} from './results-ui.mjs?v=0929';
 import {returnFromResults} from './results-navigation.mjs?v=0923';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=0926';

@@ -4,7 +4,12 @@ export const SCORE_DECIMALS=6;
 export function scoreValue(value){
  return Number.isFinite(value)&&value>0?Number(value.toFixed(SCORE_DECIMALS)):0;
 }
-export const formatScore=value=>scoreValue(value).toLocaleString('ko-KR',{maximumFractionDigits:SCORE_DECIMALS});
+// Round only the visible label. Rankings, history and winner calculations retain micro-HP precision.
+export function formatScore(value){
+ const score=scoreValue(value);
+ if(score>0&&score<0.01)return '<0.01';
+ return score.toLocaleString('ko-KR',{maximumFractionDigits:2});
+}
 export function winnerForTotals(blue,green){
  const a=scoreValue(blue),b=scoreValue(green);
  return a===b?null:a>b?0:1;

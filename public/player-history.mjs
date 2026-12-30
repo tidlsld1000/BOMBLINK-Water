@@ -1,4 +1,4 @@
-import {scoreValue} from './match-results.mjs?v=0925';
+import {scoreValue} from './match-results.mjs?v=0929';
 const KEY='bomblink-local-history-v1';
 export function readHistory(storage){
  try{const v=JSON.parse(storage.getItem(KEY)||'null');return v&&Array.isArray(v.matches)?v:{matches:[]};}

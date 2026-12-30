@@ -22,7 +22,7 @@ test('both effect drawing branches use the guarded presentation clock',async()=>
   assert.match(src,/effectProgress\(game\.elapsed,e\.at,\.8\);if\(f===null\)continue/);
   assert.match(src,/effectProgress\(game\.elapsed,e\.at,\.75\);if\(f===null\)continue/);
 });
-test('release version identifies the render fix',()=>assert.equal(APP_VERSION,'0.9.28'));
+test('release version identifies the render fix',()=>assert.equal(APP_VERSION,'0.9.29'));
 test('actual effect renderer skips future events and draws active rings with valid radii',async()=>{
   const {runInNewContext}=await import('node:vm');
   const source=await readFile(new URL('../public/zodiac-game.mjs',import.meta.url),'utf8');

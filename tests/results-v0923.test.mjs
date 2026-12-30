@@ -185,7 +185,7 @@ test('multiplayer client handlers honor confirmed lobby, refresh dismissal and s
    sessionStorage:session,Image:class{constructor(){this.complete=false;}addEventListener(){}},WebSocket:FakeSocket,
    setInterval:()=>1,clearInterval:()=>{},setTimeout:()=>1,clearTimeout:()=>{}});
   const {createMultiplayer}=await import('../public/multiplayer.mjs');
-  const notice=(phase,matchId,closed=[],pending=0)=>({type:'lobby',version:'0.9.28',code:'ABCDEF',phase,matchId,results:phase==='ended'?{closed,pending,deadline:500}:null,host:0,size:1,map:'glacier',difficulty:'normal',fillBots:false,members:[{id:0,team:0,name:'P0',character:1,ready:false,online:true},{id:6,team:1,name:'P1',character:2,ready:false,online:true}],ai:[]});
+  const notice=(phase,matchId,closed=[],pending=0)=>({type:'lobby',version:'0.9.29',code:'ABCDEF',phase,matchId,results:phase==='ended'?{closed,pending,deadline:500}:null,host:0,size:1,map:'glacier',difficulty:'normal',fillBots:false,members:[{id:0,team:0,name:'P0',character:1,ready:false,online:true},{id:6,team:1,name:'P1',character:2,ready:false,online:true}],ai:[]});
   const welcome={type:'welcome',code:'ABCDEF',id:0,token:'token'};
   const snapshot=(id,state)=>{const g=new ZodiacGame();g.state=state;g.winner=state==='ended'?0:null;return {type:'state',matchId:id,state:{...g,water:[],waterFormat:1}};};
   const game=new ZodiacGame();let resets=0;

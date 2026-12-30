@@ -1,5 +1,5 @@
 import {saveResult,historySummary} from './player-history.mjs?v=0925';
-import {rankResults,formatScore} from './match-results.mjs?v=0925';
+import {rankResults,formatScore} from './match-results.mjs?v=0929';
 import {celebrationTheme,createFireworks,createFanfare,createCelebrationLedger} from './results-celebration.mjs?v=0927';
 export function createResultsUI({onClose,isSoundEnabled,effectsVolume=()=>1,onReplay=null,closeLabel='닫고 대기실로',online=false}){
  const dialog=document.createElement('dialog');dialog.className='match-results';dialog.setAttribute('aria-labelledby','resultsTitle');

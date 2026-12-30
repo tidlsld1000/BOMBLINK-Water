@@ -179,10 +179,10 @@ test('actual result dialog: replay and Escape each stop audio and effects only o
  ui.show(game(),'r2');x.dialog.cancel({preventDefault(){}});assert.equal(closed,1);assert.equal(x.time.scheduled.size,0);
 }));
 test('both HTML pages, result UI and game entry use the current cache-busted version',async()=>{
- assert.equal(APP_VERSION,'0.9.28');
+ assert.equal(APP_VERSION,'0.9.29');
  for(const f of ['index.html','water.html']){
-  const s=await readFile(new URL('../public/'+f,import.meta.url),'utf8');assert.match(s,/zodiac\.css\?v=0928/);assert.match(s,/zodiac-game\.mjs\?v=0928/);assert.match(s,/V0\.9\.28/);
+  const s=await readFile(new URL('../public/'+f,import.meta.url),'utf8');assert.match(s,/zodiac\.css\?v=0929/);assert.match(s,/zodiac-game\.mjs\?v=0929/);assert.match(s,/V0\.9\.29/);
  }
  const s=await readFile(new URL('../public/results-ui.mjs',import.meta.url),'utf8');assert.match(s,/results-celebration\.mjs\?v=0927/);
- const g=await readFile(new URL('../public/zodiac-game.mjs',import.meta.url),'utf8');assert.match(g,/results-ui\.mjs\?v=0928/);assert.match(g,/resultsUI\.syncSound\(\)/);
+ const g=await readFile(new URL('../public/zodiac-game.mjs',import.meta.url),'utf8');assert.match(g,/results-ui\.mjs\?v=0929/);assert.match(g,/resultsUI\.syncSound\(\)/);
 });

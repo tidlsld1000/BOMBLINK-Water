@@ -67,7 +67,7 @@ test('rank fractional HP accurately, with real shared MVP, no false zero and sta
  assert.deepEqual(rows.map(r=>[r.id,r.damage,r.rank,r.mvp]),[[1,10.4,1,true],[6,10.4,1,true],[0,10.2,3,false],[7,.225,4,false],[2,0,5,false]]);
  assert.equal(rankResults([{id:0,active:true,damageDealt:.225}])[0].mvp,true);
  assert.equal(rankResults([{id:0,active:true,damageDealt:0}])[0].mvp,false);
- assert.equal(formatScore(.225),'0.225');assert.equal(formatScore(1000.14625),'1,000.14625');
+ assert.equal(formatScore(.225),'0.23');assert.equal(formatScore(1000.14625),'1,000.15');
 });
 test('invalid, negative or non-finite score values cannot earn MVP',()=>{
  assert.deepEqual(rankResults([NaN,Infinity,-100,undefined].map((damageDealt,id)=>({id,active:true,damageDealt}))).map(x=>[x.damage,x.rank,x.mvp]),Array(4).fill([0,1,false]));
@@ -156,7 +156,7 @@ test('actual results UI shows exact fractional joint MVP, names, competition ran
   const ui=createResultsUI({onClose:()=>{},isSoundEnabled:()=>false,online:true});ui.show(g,'m1');
   assert.equal(fields.h1.textContent,'그린 팀 승리');
   assert.equal(fields['.results-mvp'].textContent,'🏆 공동 MVP · A, B · 10.4 데미지');
-  assert.deepEqual(fields.tbody.children.map(row=>row.children.map(c=>c.textContent)),[['1위','A ★','블루','10.4'],['1위','B ★','그린','10.4'],['3위',g.players[1].name,'블루','0.225'],['4위',g.players[7].name,'그린','0']]);
+  assert.deepEqual(fields.tbody.children.map(row=>row.children.map(c=>c.textContent)),[['1위','A ★','블루','10.4'],['1위','B ★','그린','10.4'],['3위',g.players[1].name,'블루','0.23'],['4위',g.players[7].name,'그린','0']]);
   ui.dismiss();g.reset();g.winner=null;ui.show(g,'m2');
   assert.equal(fields.h1.textContent,'무승부');assert.equal(fields['.results-mvp'].textContent,'이번 경기에는 기록된 데미지가 없습니다.');
   assert.equal(fields.tbody.children.filter(row=>row.className==='result-mvp-row').length,0);ui.dismiss();
