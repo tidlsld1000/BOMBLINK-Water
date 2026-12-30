@@ -155,10 +155,10 @@ for(const map of ARENA_MAPS)test(map+': visual animation does not mutate authori
  assert.equal(JSON.stringify(g.players),before);
 });
 test('both pages and every updated dependency point at one versioned animation path',async()=>{
- assert.equal(APP_VERSION,'0.9.27');
+ assert.equal(APP_VERSION,'0.9.28');
  for(const file of ['index.html','water.html','zodiac-game.mjs','character-art.mjs','character-picker.mjs','multiplayer.mjs','reference-arena.mjs','guardian-rig.mjs']){
   const source=await readFile(new URL('../public/'+file,import.meta.url),'utf8');
   const refs=[...source.matchAll(/(?:arena-motion-v057|guardian-rig|character-art|character-picker|reference-arena|zodiac-animation|multiplayer|version|zodiac-game)\.mjs\?v=(\d+)/g)];
-  assert.ok(refs.length,file);for(const m of refs)assert.equal(m[1],/^(multiplayer|version|zodiac-game)\.mjs/.test(m[0])?'0927':'0926',file);
+  assert.ok(refs.length,file);for(const m of refs)assert.equal(m[1],/^(multiplayer|version|zodiac-game)\.mjs/.test(m[0])?'0928':'0926',file);
  }
 });

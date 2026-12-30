@@ -1,3 +1,4 @@
+import {effectProgress} from './effect-timing.mjs?v=0928';
 import {createTouchKick} from './touch-anywhere-kick.mjs?v=0918';
 import {arenaFit} from './mobile-arena-fit.mjs?v=0915';
 import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0913';
@@ -13,8 +14,8 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
 import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0926';
 import {createCharacterPicker} from './character-picker.mjs?v=0926';
-import {createMultiplayer} from './multiplayer.mjs?v=0927';
-import {createResultsUI} from './results-ui.mjs?v=0927';
+import {createMultiplayer} from './multiplayer.mjs?v=0928';
+import {createResultsUI} from './results-ui.mjs?v=0928';
 import {returnFromResults} from './results-navigation.mjs?v=0923';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=0926';
@@ -320,13 +321,13 @@ function effects(skipSplashes=false){
  for(const e of game.events){
   if(e.type==='cannon')continue;
   if(e.type==='cannonHit'||e.type==='item'){
-   const f=(game.elapsed-e.at)/.8;if(f>=1)continue;
+   const f=effectProgress(game.elapsed,e.at,.8);if(f===null)continue;
    c.save();c.globalAlpha=1-f;c.strokeStyle=e.type==='cannonHit'?'#ff8856':'#ffe091';c.lineWidth=3;
    c.beginPath();c.ellipse((e.x+.5)*T,(e.y+.5)*T,8+f*26,4+f*14,0,0,Math.PI*2);c.stroke();c.restore();continue;
   }
   if(skipSplashes||!['splash','shock'].includes(e.type))continue;
-  const age=game.elapsed-e.at,duration=.75;if(age>duration)continue;
-  const f=age/duration,x=(e.x+.5)*T,y=(e.y+.5)*T;
+  const f=effectProgress(game.elapsed,e.at,.75);if(f===null)continue;
+  const x=(e.x+.5)*T,y=(e.y+.5)*T;
   c.save();c.globalAlpha=1-f;c.strokeStyle=e.type==='shock'?'#fff38c':'#b8f4ff';c.lineWidth=3*(1-f)+1;
   c.beginPath();c.ellipse(x,y,8+f*35,4+f*17,0,0,Math.PI*2);c.stroke();
   if(e.cells?.length){
