@@ -141,7 +141,7 @@ let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,la
 let mobileKick=null;
 let touchProbe=null;
 if(new URLSearchParams(location.search).get('touchDebug')==='1'){
- import('./touch-diagnostics.mjs?v=summary1').then(({mountProbe})=>{touchProbe=mountProbe(chargePower);})
+ import('./touch-diagnostics.mjs?v=count1').then(({mountProbe})=>{touchProbe=mountProbe(chargePower);})
   .catch(err=>console.warn('Touch diagnostics unavailable',err));
 }
 const chargeInput=createChargeInput({

@@ -50,18 +50,18 @@ export function mountProbe(power){
  panel.style.cssText='position:fixed;top:15%;left:50%;transform:translateX(-50%);z-index:99999;background:#031626eb;color:white;font:bold clamp(10px,1.5vw,14px)/1.35 system-ui;white-space:pre;padding:3px 9px;border-radius:7px;pointer-events:none;user-select:none';
  panel.hidden=true;document.body.append(panel);
  const fingers=new Map();
- let ended=false,ledger=createLedger(),history=[],hold='—',serial=0;
+ let countdown=false,ended=false,ledger=createLedger(),history=[],hold='—',serial=0;
  function beginMatch(){if(ended){ledger=createLedger();history=[];hold='—';ended=false;}}
  function record(s){history.push(s);history=history.slice(-3);}
  function clear(){fingers.clear();}
  document.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'||panel.hidden)return;
+  if(e.pointerType!=='touch'||(panel.hidden&&!countdown))return;
   const role=e.target.closest?.('#mobileJoystick')?'이동':e.target.closest?.('button:not(#touchKick),input,a,dialog')?'기타':'화면';
   fingers.set(e.pointerId,role);
  },true);
  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
   const role=fingers.get(e.pointerId);
-  if(role){fingers.delete(e.pointerId);record(role+(type==='pointerup'?'↑':'취소')+fingers.size);}
+  if(role){fingers.delete(e.pointerId);if(!panel.hidden)record(role+(type==='pointerup'?'↑':'취소')+fingers.size);}
  },true);
  window.addEventListener('blur',clear);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
@@ -72,6 +72,12 @@ export function mountProbe(power){
    ledger.request(++serial,target,{moving,full:Math.round(power(seconds)*100)===100});return serial;
   },
   draw(game,current,moving){
+   countdown=game.state==='countdown'&&!game.spectating;
+   if(countdown){
+    panel.hidden=true;
+    ended=true;
+    return;
+   }
    if(game.state!=='running'||game.spectating){
     panel.hidden=true;clear();
     if(game.state==='ended'&&!game.spectating){
