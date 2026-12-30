@@ -158,7 +158,12 @@ let scaleX=1,scaleY=1;
 const playerPosition=p=>game.renderPositions?.get(p.id)??visualPosition(p,game.elapsed);
 const hitFeedback=createHitFeedback();
 const gaitPresenter=createGaitPresenter();let gaitPositions=new Map();
-const playerPose=(p,shocked)=>guardianMotion(p,game.renderPositions?.get(p.id)?.time??game.elapsed,!!shocked,reduced.matches,gaitPositions.get(p.id));
+const ownFeedback=p=>online?.active&&!game.spectating&&game.selected===p.id&&!reduced.matches?online.feedback:null;
+const playerPose=(p,shocked)=>{
+ const visual=gaitPositions.get(p.id),feedback=ownFeedback(p);
+ return guardianMotion(p,game.renderPositions?.get(p.id)?.time??game.elapsed,!!shocked,reduced.matches,
+  feedback?feedback.gait(p,visual):visual);
+};
 function visibleCarrier(p){
  const local=game.localAuthoritative,pos=playerPosition(p),b=local?.balloonPickup;
  if(online&&p.id===game.selected&&local?.id===p.id&&local.ammo&&b&&
@@ -178,7 +183,11 @@ function locallyCollected(supply){
  const v=visibleCarrier(p),b=v.balloonPickup;
  return v!==p&&b&&supply.x===b.x&&supply.y===b.y&&supply.team===v.team&&supply.at<=b.at;
 }
-const actionKick=p=>kickMotion(actionPhase(game.actions,p.id,game.elapsed),!!chargeInput.current&&chargeInput.current.id===p.id,reduced.matches);
+const actionKick=p=>{
+ const feedback=ownFeedback(p);
+ const phase=feedback?feedback.phase(game.actions,p,game.elapsed):actionPhase(game.actions,p.id,game.elapsed);
+ return kickMotion(phase,!!chargeInput.current&&chargeInput.current.id===p.id,reduced.matches);
+};
 const displayedShot=s=>shotPresentation(s,game.renderSnapshotTime==null?0:game.elapsed-game.renderSnapshotTime);
 
 function ellipse(ctx,x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}

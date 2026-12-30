@@ -57,7 +57,7 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
   // snapshot. The waypoint key deduplicates both copies.
   entry.path.push(p,message.elapsed);
  }
- function sample(now,localId=null){
+ function sample(now,localId=null,early=null){
   if(!frames.length)return null;
   const latestState=frames.at(-1),latest=latestState.elapsed;
   const renderDt=clamp((now-lastFrame)/1000,0,.045);lastFrame=Math.max(lastFrame,now);
@@ -78,7 +78,7 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
    const entry=tracks.get(p.id);
    // Own character consumes newly confirmed moves immediately. Other actors
    // follow the shared delayed match clock. Neither can skip a waypoint.
-   positions.set(p.id,entry?entry.path.sample(p.id===localId?entry.path.horizon:clock,renderDt):sampleConfirmedMotion(p,byId.get(p.id),clock,base.elapsed,next?.elapsed??base.elapsed));
+   positions.set(p.id,entry?entry.path.sample((p.id===localId||early?.(p.id,now))?entry.path.horizon:clock,renderDt):sampleConfirmedMotion(p,byId.get(p.id),clock,base.elapsed,next?.elapsed??base.elapsed));
   }
   return {state:base,time:clock,positions,latestState,latestArrival:lastArrival};
  }
