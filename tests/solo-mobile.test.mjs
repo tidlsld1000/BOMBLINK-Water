@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ZodiacGame,ARENA_MAPS,durationForMap} from '../zodiac-engine.mjs';
+import {ZodiacGame,ARENA_MAPS,durationForMap,canPlayerOccupy} from '../zodiac-engine.mjs';
 import {bindSoloMaps,setupSolo} from '../solo-mobile.mjs';
-import {arenaFit} from '../mobile-arena-fit.mjs';
+import {arenaFit,soloArenaFit} from '../mobile-arena-fit.mjs';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint} from '../reference-arena.mjs';
+import {guardianHeight,balloonRadius} from '../balloon-contact.mjs';
 function fixture(){
  const game=new ZodiacGame({teamSize:2,difficulty:'hard'});
  const buttons=ARENA_MAPS.map(soloMap=>({dataset:{soloMap},duration:{},querySelector(){return this.duration;},
@@ -39,13 +41,13 @@ test('both entry points contain the four tiles with unique control IDs',()=>{
   const html=readFileSync(new URL('../'+name,import.meta.url),'utf8');
   assert.deepEqual([...html.matchAll(/data-solo-map="(.*?)"/g)].map(m=>m[1]),[...ARENA_MAPS]);
   const ids=[...html.matchAll(/ id="(.*?)"/g)].map(m=>m[1]);assert.equal(ids.length,new Set(ids).size);
-  for(const id of ['soloPause','soloBack','soloFull','soloSettings','start','arenaMap'])assert.ok(ids.includes(id));
+  for(const id of ['soloRotate','soloPause','soloBack','soloFull','soloSettings','start','arenaMap'])assert.ok(ids.includes(id));
  }
 });
 test('solo pause and results return to selection without redirecting',t=>{
  const {game,buttons,select}=fixture();let resultButton,closed=0;
  const controls={arenaMap:select};
- for(const id of ['soloSettings','soloPause','soloBack','soloFull','pause'])controls[id]={setAttribute(){}};
+ for(const id of ['soloRotate','soloSettings','soloPause','soloBack','soloFull','pause'])controls[id]={setAttribute(){}};
  const classes=new Set();
  globalThis.matchMedia=()=>({matches:true});
  globalThis.document={body:{dataset:{},classList:{add:k=>classes.add(k),contains:k=>classes.has(k),toggle:(k,b)=>b?classes.add(k):classes.delete(k)}},
@@ -72,4 +74,43 @@ test('four solo rounds can finish and change map without a page reload',()=>{
   assert.ok(game.players.every(p=>Number.isFinite(p.hp)));
   game.reset();assert.equal(game.state,'ready');assert.equal(game.map,map);
  }
+});
+
+test('solo landscape fills the screen without losing a player, balloon or gauge on any tile',()=>{
+ for(const map of ARENA_MAPS)for(const [w,h] of [[568,320],[640,360],[740,360],[844,390],[932,430],[1024,768],[1366,1024]]){
+  const art=VILLAGE_ART_RECTS[map]??{x:0,y:0,w:REF_WIDTH,h:REF_HEIGHT};
+  const {x,y,scaleX,scaleY}=soloArenaFit(w,h,art);
+  const X=n=>n*scaleX+x,Y=n=>n*scaleY+y;
+  assert.ok(X(art.x)<=1e-6&&X(art.x+art.w)>=w-1e-6);
+  assert.ok(Y(art.y)<=1e-6&&Y(art.y+art.h)>=h-1e-6);
+  for(let col=0;col<24;col++)for(let row=0;row<16;row++){
+   if(!canPlayerOccupy(map,col<11?0:1,col,row))continue;
+   const foot=referencePoint(col+.5,row+.75,map),tall=guardianHeight(1,foot);
+   const ball=referencePoint(col+.5,row+.5,map),r=balloonRadius(ball);
+   assert.ok(Y(foot.y-tall-74)>28&&Y(foot.y+6)<h);
+   assert.ok(X(foot.x-tall*.43)>0&&X(foot.x+tall*.43)<w);
+   assert.ok(X(ball.x-r)>0&&X(ball.x+r)<w&&Y(ball.y-r)>0&&Y(ball.y+r)<h);
+  }
+ }
+});
+
+test('portrait selection survives rotation and a declined fullscreen request',t=>{
+ const {game,buttons,select}=fixture(),classes=new Set(),landscape={matches:false};
+ let attempts=0,rotations=0;
+ const controls={arenaMap:select,landscapeButton:{click:()=>rotations++}};
+ for(const id of ['soloSettings','soloPause','soloBack','soloFull','soloRotate'])controls[id]={setAttribute(){},click(){this.onclick()}};
+ globalThis.matchMedia=q=>q.includes('orientation')?landscape:{matches:true};
+ globalThis.document={body:{dataset:{},classList:{add:k=>classes.add(k),contains:k=>classes.has(k),toggle:(k,b)=>b?classes.add(k):classes.delete(k)}},
+  getElementById:id=>controls[id],querySelectorAll:()=>buttons,createElement:()=>({}),
+  documentElement:{requestFullscreen:async()=>{attempts++;throw Error('unsupported')}},
+  addEventListener(){},querySelector:()=>({append(){}})};
+ t.after(()=>{delete globalThis.document;delete globalThis.matchMedia;});
+ const ui=setupSolo(game,durationForMap,()=>game.reset(),{});
+ ui.sync();assert.ok(classes.has('solo-phone'));assert.equal(ui.wide,false);
+ buttons[3].onclick();ui.sync();assert.equal(game.map,'beach');
+ assert.equal(ui.prepareStart(),false);assert.equal(rotations,1);assert.equal(game.state,'ready');
+ landscape.matches=true;
+ assert.equal(ui.wide,true);assert.equal(ui.prepareStart(),true);
+ assert.equal(attempts,1);assert.equal(game.map,'beach');assert.ok(game.startCountdown());
+ assert.equal(game.duration,80);
 });
