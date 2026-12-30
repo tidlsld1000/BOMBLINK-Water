@@ -1,3 +1,4 @@
+import {setupSolo} from './solo-mobile.mjs?v=solo1';
 import {drawGauge,drawLanding} from './charge-hud.mjs?v=hud2';
 import {createChargeInput} from './charge-input.mjs?v=0930';
 import {effectProgress} from './effect-timing.mjs?v=0929';
@@ -137,6 +138,7 @@ const resultsUI=createResultsUI({
   cancelCharge();keys.clear();touch.clear();globalThis.speechSynthesis?.cancel();music.sync('ready',0,[]);
  }})
 });
+const soloView=online?null:setupSolo(game,durationForMap,reset,resultsUI);
 let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,lastShockSpeech=-10,shockedId=null;
 let mobileKick=null;
 let touchProbe=null;
@@ -524,7 +526,7 @@ function referenceObjects(){
  }
 }
 function renderReference(dt){
- const fill=(matchMedia('(pointer:fine)').matches||matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches)&&['countdown','running','paused'].includes(game.state);
+ const fill=!!soloView?.media.matches||(matchMedia('(pointer:fine)').matches||matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches)&&['countdown','running','paused'].includes(game.state);
  const fit=arenaFit(field.width,field.height,REF_WIDTH,REF_HEIGHT,fill);
  c=fieldContext;c.setTransform(fit.scaleX,0,0,fit.scaleY,fit.x,fit.y);
  const village=isVillageMap(game.map);
@@ -758,6 +760,7 @@ for(const [id,[name,english]] of GUARDIANS.entries()){
  roster.push({button,value,fill,title,portrait});
 }
 function updateUI(){
+ soloView?.sync();
  document.body.classList.toggle('match-playing',['countdown','running','paused'].includes(game.state));
  if(game.state!=='running'&&chargeInput.current)cancelCharge();
  if(!['running','countdown'].includes(game.state)||game.spectating)clearSurface();

@@ -381,3 +381,53 @@ body.match-playing .my-hp-alert{position:absolute;top:100%;bottom:auto;left:0;ri
  }
  body.match-playing .net-exit{bottom:auto;top:36px}
 }
+
+/* Solo landscape preview and match share one viewport. */
+.solo-tools,.solo-maps,.solo-return,#soloPause,#soloBack{display:none}
+@media (any-pointer:coarse) and (orientation:landscape){
+ body.solo-mode{--solo-edge:max(10px,env(safe-area-inset-right));--solo-top:max(5px,env(safe-area-inset-top))}
+ body.solo-mode .water-screen{position:fixed;inset:0;width:100%;height:100vh;height:100dvh}
+ body.solo-mode .arena{position:relative;width:100%;height:100%;min-height:0}
+ body.solo-mode .arena .field{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+ .solo-mode .water-toolbar,body.solo-mode :is(.scene,.supply-status,.castle-label,.control-actions,.power-control,#selectedInfo,#touchKick),
+ body.solo-mode:not(.match-playing) :is(.arena-head,.water-controls,.my-hp-panel,.touch){display:none}
+ body.solo-mode[data-solo-state="ready"] .solo-tools{
+  position:fixed;z-index:12;top:var(--solo-top);left:max(10px,env(safe-area-inset-left));right:var(--solo-edge);
+  display:flex;align-items:center;gap:6px;padding:4px 7px;background:#091c32e8;border:1px solid #77cff743;border-radius:12px;font-size:13px
+ }
+ .solo-tools strong{margin-right:auto;color:#d9f8ff}
+ .solo-tools a,.solo-tools button{padding:8px;min-height:36px}
+ .solo-tools a{color:#9ce9ff}
+ body.solo-mode.solo-settings-open .water-toolbar{
+  display:flex;position:fixed;z-index:11;top:calc(var(--solo-top) + 50px);left:3%;right:3%;
+  max-height:calc(100dvh - 64px - var(--solo-top));overflow:auto;gap:12px;padding:14px;
+  border:1px solid #587997;border-radius:14px;background:#0e243bf7;box-shadow:0 10px 32px #00132466
+ }
+ .solo-mode .water-toolbar :is(.water-brand,.quick-nav,.solo-map-original){display:none}
+ .solo-mode .water-toolbar .toolbar-actions{flex-wrap:wrap;margin:0}
+ .solo-mode .water-toolbar :is(button,select){min-height:36px}
+ .solo-mode .roster-panel{z-index:16}
+ body.solo-mode .overlay[data-state="ready"]{align-items:end;padding:0 8px max(8px,env(safe-area-inset-bottom))}
+ body.solo-mode .overlay[data-state="ready"]>div{
+  width:min(650px,95vw);max-width:100%;display:grid;grid-template-columns:1fr 1fr;gap:7px;
+  background:#0a1c33ee;border:1px solid #87d9f77a;padding:9px;border-radius:16px;
+  max-height:calc(100dvh - 76px);overflow:auto
+ }
+ .solo-mode .overlay[data-state="ready"] :is(h1,p){display:none}
+ .solo-mode .overlay[data-state="ready"] .solo-maps{display:grid;grid-column:1/-1;grid-template-columns:repeat(4,1fr);gap:6px}
+ body.solo-mode .overlay[data-state="ready"] button{font-size:14px;font-weight:700;min-height:42px;padding:6px 4px}
+ .solo-maps button{--accent:#8adfff;border:1px solid #52718b;background:#1b354e;color:var(--accent)}
+ .solo-maps [data-solo-map="blossom"]{--accent:#ffbcd4}
+ .solo-maps [data-solo-map="candy"]{--accent:#e4c0ff}
+ .solo-maps [data-solo-map="beach"]{--accent:#79f1d6}
+ .solo-maps button small{font-size:11px;font-weight:500}
+ .solo-maps button[aria-pressed="true"]{background:var(--accent);color:#0a2033;border-color:white}
+ body.solo-mode.match-playing .arena-head{display:flex;position:absolute;top:0;left:0;right:0;height:28px;z-index:5;pointer-events:none;padding:2px var(--solo-edge) 2px max(8px,env(safe-area-inset-left));font-size:clamp(10px,1.5vw,13px)}
+ body.solo-mode.match-playing .water-controls{position:absolute;left:auto;right:var(--solo-edge);bottom:max(6px,env(safe-area-inset-bottom));transform:none;z-index:6;width:auto;height:auto;border:0;background:transparent;padding:0;pointer-events:none}
+ body.solo-mode.match-playing #abilityButton{pointer-events:auto;min-height:44px}
+ body.solo-mode.match-playing .touch{position:fixed;left:max(6px,env(safe-area-inset-left));bottom:max(5px,env(safe-area-inset-bottom));z-index:7}
+ body.solo-mode #soloPause:not([hidden]){display:block;position:fixed;top:34px;right:var(--solo-edge);z-index:8;font-size:12px;min-height:36px;background:#0b233bde}
+ body.solo-mode .overlay[data-state="paused"]{inset:0;align-items:center;z-index:9;background:#03172966}
+ body.solo-mode #soloBack:not([hidden]),.solo-mode .solo-return{display:inline-block}
+ .solo-mode .overlay[data-state="paused"] button,.solo-mode .results-content button{min-height:42px;margin:3px;padding:7px 12px}
+}
