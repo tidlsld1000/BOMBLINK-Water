@@ -1,3 +1,4 @@
+import {connectionRoute} from './connection-route.mjs';
 import {Rooms} from './cloud-rooms.mjs';
 import {session} from './cloud-session.mjs';
 import {Bus} from './cloud-bus.mjs';
@@ -15,12 +16,13 @@ export class CloudSocket{
   this.Peer=Peer;this.readyState=0;this.links=new Map();
   this.bus=new Transport(()=>{this.readyState=1;this.onopen?.()},()=>this.close(),m=>this.signal(m));
  }
+ routeStats(){return connectionRoute(this.peerConnection)}
  emit(obj){if(this.readyState===1)this.onmessage?.({data:JSON.stringify(obj)})}
  error(message){this.emit({type:'error',message})}
  reset(){
   this.rooms=null;
   clearTimeout(this.deadline);clearInterval(this.tick);
-  this.bus.leave();this.pending=null;this.host=null;this.peer=null;
+  this.bus.leave();this.pending=null;this.host=null;this.peer=null;this.peerConnection=null;
   const old=[...this.links.values()];this.links.clear();
   for(const link of old){clearTimeout(link.timer);link.pc.close()}
  }
@@ -89,7 +91,7 @@ export class CloudSocket{
    channel.onclose=link.drop;
    channel.onopen=()=>{
     if(this.pending!==p)return;
-    clearTimeout(link.timer);this.peer=channel;channel.send(p.raw);
+    clearTimeout(link.timer);this.peer=channel;this.peerConnection=link.pc;channel.send(p.raw);
    };
    channel.onmessage=e=>{if(this.peer===channel)this.deliver(e.data)};
    const sdp=await describe(link.pc,'offer');

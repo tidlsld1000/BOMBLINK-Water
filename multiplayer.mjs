@@ -1,5 +1,5 @@
 import {createInputFeedback} from './input-feedback.mjs';
-import {CloudSocket} from './cloud-socket.mjs?v=cloud2';
+import {CloudSocket} from './cloud-socket.mjs?v=cloud3';
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=0923';
 import {unpackWater} from './snapshot-water.mjs?v=071';
@@ -230,6 +230,15 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
      lastPong=now;attempts=0;
      $('netLatency').textContent=(current.host?'방장 · 로컬 판정 ':current.peer?'방장 RTT ':'Supabase RTT ')+sample.latest+' ms'+(sample.count>=5?' · 최근 '+sample.count+'회 p50 '+sample.p50+' / p95 '+sample.p95+' ms':'');
      if(current.host)$('netLatency').textContent='방장 · 이 브라우저에서 경기 판정';
+     if(current.peer&&current.routeStats){
+      current.routeStats().then(route=>{
+       if(socket!==current||!route)return;
+       const label=route.route==='direct'?'직접 연결':route.route==='relay'?'중계 연결':'경로 확인 중';
+       const detail=label+(route.rtt!==null?' · ICE '+route.rtt+' ms':'');
+       badge.textContent=detail+' · RTT '+sample.latest+' ms';
+       $('netLatency').textContent=badge.textContent+' · p50 '+sample.p50+' / p95 '+sample.p95+' ms';
+      });
+     }
      badge.textContent=current.host?'방장 · 로컬 판정':current.peer?'방장 RTT '+sample.latest+' ms':'Supabase '+sample.latest+' ms';
     }
    }else if(msg.type==='welcome'){spectator=msg.role==='spectator';game.spectating=spectator;myId=msg.id;code=msg.code;roomReady=true;rtt.reset();queueMicrotask(ping);saved=(spectator||current.host)?null:{code,token:msg.token,closedMatchId:resultsAck.closedMatchId};save(saved);resuming=false;error('');}
