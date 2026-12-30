@@ -1,5 +1,5 @@
 import {createInputFeedback} from './input-feedback.mjs';
-import {CloudSocket} from './cloud-socket.mjs?v=cloud3';
+import {CloudSocket} from './cloud-socket.mjs?v=touch1';
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=0923';
 import {unpackWater} from './snapshot-water.mjs?v=071';
@@ -355,7 +355,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
   },
   input(dir){const now=performance.now();if(spectator||!this.active||game.state!=='running')return;if(dir!==lastDir||(dir!=null&&now-lastSend>=90)){if(send({type:'input',dir:dir??null})){if(dir!==lastDir)feedback.direction(game.localAuthoritative??game.players[myId],dir,game.map,game.elapsed);lastSend=now;lastDir=dir;}}},
   ability(){if(!spectator&&this.active)send({type:'ability'});},
-  throw(power){if(!spectator&&this.active&&game.state==='running'&&send({type:'throw',power}))feedback.release(game.localAuthoritative??game.players[myId],game.elapsed);},
+  throw(power,probe){if(!spectator&&this.active&&game.state==='running'&&send({type:'throw',power,probe}))feedback.release(game.localAuthoritative??game.players[myId],game.elapsed);},
  };
 }
 

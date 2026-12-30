@@ -1,5 +1,5 @@
 import {connectionRoute} from './connection-route.mjs';
-import {Rooms} from './cloud-rooms.mjs';
+import {Rooms} from './cloud-rooms.mjs?v=touch1';
 import {session} from './cloud-session.mjs';
 import {Bus} from './cloud-bus.mjs';
 

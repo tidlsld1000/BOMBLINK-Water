@@ -15,7 +15,7 @@ import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonP
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
 import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0926';
 import {createCharacterPicker} from './character-picker.mjs?v=0926';
-import {createMultiplayer} from './multiplayer.mjs?v=cloud3';
+import {createMultiplayer} from './multiplayer.mjs?v=touch1';
 import {createResultsUI} from './results-ui.mjs?v=0929';
 import {returnFromResults} from './results-navigation.mjs?v=0923';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
@@ -25,7 +25,7 @@ import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,refe
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0925';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=touch1';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
 import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0926';
 import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0925';
@@ -138,6 +138,11 @@ const resultsUI=createResultsUI({
 });
 let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,lastShockSpeech=-10,shockedId=null;
 let mobileKick=null;
+let touchProbe=null;
+if(new URLSearchParams(location.search).get('touchDebug')==='1'){
+ import('./touch-diagnostics.mjs?v=1').then(({mountProbe})=>{touchProbe=mountProbe(chargePower);})
+  .catch(err=>console.warn('Touch diagnostics unavailable',err));
+}
 const chargeInput=createChargeInput({
  now:()=>performance.now(),
  eligible:()=>{
@@ -149,7 +154,8 @@ const chargeInput=createChargeInput({
  fire:({id},seconds)=>{
   if(game.state==='running'&&id===game.selected){
    const power=chargePower(seconds);
-   if(online)online.throw(power);else game.throwBall(id,power);
+   const probe=touchProbe?.request(seconds,targetForPower(aimTargets(id),power));
+   if(online)online.throw(power,probe);else game.throwBall(id,power,probe);
   }
  }
 });
@@ -947,6 +953,7 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizeField).observe(f
 window.addEventListener('resize',resizeField);
 resizeField();
 function frame(now){
+ touchProbe?.draw(game,chargeInput.current,touch.size>0);
  const dt=last?Math.min(.25,(now-last)/1000):0;last=now;anim+=Math.min(.10,dt);
  // Do not paint the covered arena while the lobby is open.
  if(online?.inLobby&&game.state==='ready'&&previousState==='ready'){

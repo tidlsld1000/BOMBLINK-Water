@@ -1,7 +1,7 @@
 import {packMotionTrail} from './motion-trail.mjs';
 const randomBytes=n=>({toString:()=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>v.toString(16).padStart(2,'0')).join('')});
 const randomInt=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
-import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs';
+import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=touch1';
 import { validCharacter, DEFAULT_CHARACTERS, assignCharacters } from './characters.mjs';
 import { packWater } from './snapshot-water.mjs';
 import { APP_VERSION } from './version.mjs';
@@ -176,7 +176,7 @@ export class Rooms {
   if(room.phase!=='playing'||room.game?.state!=='running')return;
   if(msg.type==='input'){m.dir=Number.isInteger(msg.dir)&&msg.dir>=0&&msg.dir<4?msg.dir:null;m.lastInput=Date.now();}
   if(msg.type==='ability')room.game.useAbility(m.id);
-  if(msg.type==='throw'&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=1)room.game.throwBall(m.id,msg.power);
+  if(msg.type==='throw'&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=1)room.game.throwBall(m.id,msg.power,msg.probe);
  }
  snapshot(room,{periodic=false}={}){
   const g=room.game;if(!g)return;

@@ -284,14 +284,14 @@ export class ZodiacGame {
   return targets;
  }
  useAbility(id){return activateAbility(this,id);}
- throwBall(id,power=.5){
+ throwBall(id,power=.5,probe){
   const p=this.players[id];if(this.state!=='running'||!p||p.hp<=0||p.throwCd>0||(!p.ammo&&!p.charged))return false;
   const targets=this.throwTargets(id);if(!targets.length)return false;
   const target=targetForPower(targets,power);
   const lightningOnly=p.charged&&!p.ammo,launch=visualPosition(p,this.elapsed);
   const [dx,dy]=DIRECTIONS[teamThrowDirection(p.team)];p.throwCd=THROW_COOLDOWN;if(p.ammo)p.ammo--;if(!p.ammo)delete p.balloonPickup;
   this.actions.push({owner:id,at:this.elapsed});
-  this.shots.push({id:++this.serial,owner:id,team:p.team,x:p.x,y:p.y,dx,dy,targetX:target.x,targetY:target.y,
+  this.shots.push({...(Number.isSafeInteger(probe)&&probe>0?{probe}:{}),id:++this.serial,owner:id,team:p.team,x:p.x,y:p.y,dx,dy,targetX:target.x,targetY:target.y,
    distance:target.distance,steps:0,launch,charge:p.charged,lightningOnly,size:Math.min(MAX_BLAST_SIZE,blastSize(p,this.elapsed)+(p.empowerNext?2:0)),clock:0});
   p.empowerNext=false;p.charged=false;this.event('throw',p.x,p.y);return true;
  }
@@ -318,7 +318,7 @@ export class ZodiacGame {
   }
   // New water touching a live electric tile inherits its remaining time.
   this.energize(cells,shot.charge?this.elapsed+ELECTRIC_LIFE:0,shot.owner);
-  this.events.push({type:shot.charge?'shock':'splash',x,y,at:this.elapsed,cells,size,height});
+  this.events.push({...(shot.probe?{probe:shot.probe,id:shot.id,owner:shot.owner}:{}),type:shot.charge?'shock':'splash',x,y,at:this.elapsed,cells,size,height});
  }
  energize(cells,until=this.elapsed+ELECTRIC_LIFE,owner=null){
   const queue=cells.map(([x,y])=>[x,y]),seen=new Set(),connected=[];
