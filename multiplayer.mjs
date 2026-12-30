@@ -1,0 +1,352 @@
+import {createInputFeedback} from './input-feedback.mjs';
+import {CloudSocket} from './cloud-socket.mjs';
+import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
+import {createResultsAcknowledgment} from './results-navigation.mjs?v=0923';
+import {unpackWater} from './snapshot-water.mjs?v=071';
+import {createSnapshotPlayback} from './network-playback.mjs?v=seoul1';
+import {createCharacterPicker} from './character-picker.mjs?v=0926';
+import {APP_VERSION} from './version.mjs?v=0929';
+import {GUARDIANS,validCharacter} from './characters.mjs';
+import { PING_INTERVAL_MS, retryDelay, isStale, armConnectionDeadline, createRttTracker } from './connection-health.mjs?v=0922';
+import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
+export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onRoomReset=()=>{game.reset();},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
+ const params=new URLSearchParams(location.search);
+ if(params.get('online')!=='1')return null;
+ document.body.classList.add('online-mode');
+ const panel=document.createElement('section');panel.className='online-panel';panel.setAttribute('aria-label','온라인 대기실');
+ panel.innerHTML=`<div class="online-card">
+ <div class="online-heading"><div><small>SUPABASE SEOUL · 방장 탭을 열어 두세요</small><h1>온라인 대전</h1></div><a href="./">혼자 플레이</a></div>
+ <p id="netStatus" role="status">서버 연결 중…</p>
+ <div class="net-audio"><button type="button" id="netMusicPrepare">음악 활성화</button><small id="netAudioStatus" role="status"></small></div>
+ <p id="netLatency" aria-live="off">연결 상태 확인 중</p><button id="netReconnect" hidden>지금 다시 연결</button>
+ <section id="netChoiceSection" class="net-character-section"><h2>내 캐릭터 선택</h2><div id="netCharacters"></div><p class="character-note">다른 참가자가 선택한 동물은 선택할 수 없습니다. 대기실에서 원하는 팀을 선택할 수 있습니다.</p></section>
+ <div id="netEntry"><p>방장이 나가면 방이 종료됩니다. 참가 시 직접 연결을 위해 방 참가자와 네트워크 주소가 공유될 수 있습니다. 신뢰하는 사람에게만 코드를 공유하세요.</p>
+ <label>닉네임 <input id="netName" maxlength="16" autocomplete="nickname" placeholder="닉네임"></label>
+ <div class="net-settings"><label>팀당 인원 <select id="netSize"><option value="1">1 vs 1</option><option value="2">2 vs 2</option><option value="3">3 vs 3</option><option value="4">4 vs 4</option><option value="5">5 vs 5</option><option value="6">6 vs 6</option></select></label>
+ <label>경기장 <select id="netMap"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option></select></label></div>
+ <label>참가할 팀 <select id="netEntryTeam"><option value="auto">자동 배정</option><option value="0">블루팀</option><option value="1">그린팀</option></select></label>
+ <button id="netCreate" class="primary">방 만들기</button>
+ <label>초대 코드 <input id="netCode" maxlength="6" autocomplete="off" placeholder="6자리 코드"></label>
+ <button id="netJoin">방 참가</button><button id="netSpectate">경기 관전</button>
+ <details><summary>친구 이름 목록</summary><p>이 브라우저에만 저장됩니다. 친구의 방 코드를 받아 참가하세요.</p>
+ <label>이름 <input id="friendName" maxlength="16" autocomplete="off"></label><button type="button" id="friendAdd">이름 저장</button>
+ <div id="friendList"></div><p id="friendStatus" role="status"></p></details></div>
+ <div id="netLobby" hidden><div class="net-invite">방 코드 <strong id="netRoomCode"></strong> <button id="netCopy">초대 링크 복사</button></div>
+ <label id="netLanLabel" hidden>같은 네트워크 주소 <select id="netLan"></select></label>
+ <label>초대 주소 <input id="netInviteUrl" readonly></label>
+ <section class="net-team-picker" id="netLobbyMapSection">
+ <h2>대기실 경기 설정</h2><label>AI 난이도 <select id="netDifficulty"><option value="easy">초급</option><option value="normal">중급</option><option value="hard">고급</option></select></label>
+ <label>경기장 <select id="netLobbyMap" aria-label="대기실 경기장"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option></select></label>
+ <p id="netLobbyMapStatus" role="status"></p></section>
+ <section id="netTeamPicker" class="net-team-picker" aria-label="팀 선택">
+ <h2>팀 선택</h2><div class="net-team-options">
+ <button type="button" data-team="0">블루팀</button><button type="button" data-team="1">그린팀</button>
+ </div><p>빈자리가 있는 팀으로 이동할 수 있습니다. 팀을 바꾸면 준비가 취소됩니다.</p></section>
+ <div id="netMembers"></div><p id="netResult"></p>
+ <section id="netBotLabel"><h3>팀별 AI 참가</h3><p id="netBotStatus" role="status"></p>
+ <div class="net-actions"><button type="button" data-ai="0" data-delta="-1">블루 −</button><button type="button" data-ai="0" data-delta="1">블루 +</button>
+ <button type="button" data-ai="1" data-delta="-1">그린 −</button><button type="button" data-ai="1" data-delta="1">그린 +</button></div>
+ <label><input type="checkbox" id="netBots"> 남은 자리 모두 AI로 채우기</label></section>
+ <div class="net-actions"><button id="netReady" class="primary">준비</button><button id="netStart">경기 시작</button><button id="netLeave">방 나가기</button></div>
+ </div><p id="netError" role="alert"></p></div>`;
+ document.body.append(panel);
+ const exit=document.createElement('button');exit.className='net-exit';exit.textContent='온라인 방 나가기';exit.hidden=true;document.body.append(exit);
+ const badge=document.createElement('div');
+ badge.setAttribute('aria-label','온라인 연결 지연');
+ badge.style.cssText='position:fixed;top:8px;right:8px;z-index:20;background:#102537dd;color:white;padding:5px 9px;border-radius:8px;font:12px sans-serif;pointer-events:none';
+ badge.hidden=true;document.body.append(badge);
+
+ const $=id=>panel.querySelector('#'+id);
+ // Some private or embedded browsers throw even on reading window.localStorage.
+ let storage;
+ try{storage=window.localStorage;}catch{}
+ function showFriends(){
+  const list=$('friendList');list.replaceChildren();
+  for(const name of listFriends(storage)){
+   const row=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
+   label.textContent=name+' ';remove.type='button';remove.textContent='삭제';remove.setAttribute('aria-label',name+' 삭제');
+   remove.onclick=()=>{try{removeFriend(storage,name);showFriends();$('friendStatus').textContent='삭제했습니다.';}catch{$('friendStatus').textContent='저장소에 접근할 수 없습니다.';}};
+   row.append(label,remove);list.append(row);
+  }
+ }
+ $('friendAdd').onclick=()=>{try{addFriend(storage,$('friendName').value);$('friendName').value='';$('friendStatus').textContent='이름을 저장했습니다.';showFriends();}catch(e){$('friendStatus').textContent=e.message;}};
+ showFriends();
+ createPointerSelect($('netSize'));createPointerSelect($('netMap'));
+ const lobbyMapPicker=createPointerSelect($('netLobbyMap'));
+ const getSaved=()=>{try{return JSON.parse(sessionStorage.getItem('bomblink-seoul-room')||'null');}catch{return null;}};
+ const save=v=>{try{if(v)sessionStorage.setItem('bomblink-seoul-room',JSON.stringify(v));else sessionStorage.removeItem('bomblink-seoul-room');}catch{}};
+ const loopback=false;
+ let lanAddresses=[];
+ if(loopback)fetch('/network').then(r=>r.json()).then(data=>{
+  lanAddresses=data.addresses||[];
+  for(const address of lanAddresses){const opt=document.createElement('option');opt.value=address;opt.textContent=address;$('netLan').append(opt);}
+  $('netLanLabel').hidden=!lanAddresses.length;refreshInvite();
+ }).catch(()=>{});
+ function inviteUrl(){
+  const url=new URL(location.href);url.search='';url.hash='';
+  if(loopback&&$('netLan').value)url.hostname=$('netLan').value;
+  url.searchParams.set('online','1');if(params.get('seoul')==='0')url.searchParams.set('seoul','0');if(code)url.searchParams.set('room',code);
+  return url.toString();
+ }
+ function refreshInvite(){$('netInviteUrl').value=code?inviteUrl():'';}
+ $('netLan').onchange=refreshInvite;
+ let spectator=false,saved=getSaved(),socket=null,lobby=null,myId=null,code=null,lastSend=0,lastDir=undefined,retry=null,stopped=false,resuming=false,roomReady=false;
+ let attempts=0,lastPong=0,entryCharacter=1;
+ const rtt=createRttTracker();
+ const playback=createSnapshotPlayback();
+ const feedback=createInputFeedback();
+ const resultsAck=createResultsAcknowledgment({closedMatchId:saved?.closedMatchId,persist:closedMatchId=>{if(saved){saved={...saved,closedMatchId};save(saved);}}});
+ let applied=null;
+ function clearPlayback(){feedback.clear();playback.clear();lastDir=undefined;game.localAuthoritative=null;applied=null;game.renderPositions=null;game.renderSnapshotTime=null;}
+ function resetRoom(){clearPlayback();onRoomReset();}
+ function applyState(state){
+  const oldMap=game.map;Object.assign(game,state);game.water=unpackWater(state.water,state.waterFormat);game.selected=myId??0;
+  if(oldMap!==game.map)onMapChange();
+  applied=state;
+ }
+ function advance(now){
+  const sample=playback.sample(now,myId,()=>true);if(!sample)return;
+  if(applied!==sample.state)applyState(sample.state);
+  game.elapsed=sample.time;game.renderPositions=sample.positions;game.renderSnapshotTime=sample.state.elapsed;
+  game.localAuthoritative=sample.latestState.players.find(p=>p.id===myId)??null;
+ }
+ const picker=createCharacterPicker($('netCharacters'),character=>{
+  if(!lobby){entryCharacter=character;picker.setSelected(character);return;}
+  if(lobby.phase==='lobby'){if(!send({type:'character',character}))error('서버에 연결되지 않았습니다.');else error('');}
+ });
+ picker.setSelected(entryCharacter);
+ function ping(){
+  if(socket?.readyState!==WebSocket.OPEN)return;
+  const id=rtt.start(performance.now());
+  if(!send({type:'ping',id}))rtt.cancel(id);
+ }
+ function scheduleReconnect(){
+  if(stopped)return;
+  clearTimeout(retry);
+  retry=setTimeout(connect,retryDelay(attempts++));
+  $('netReconnect').hidden=false;
+ }
+ try{$('netName').value=storage?.getItem('bomblink-name')||'';}catch{}
+ $('netCode').value=(params.get('room')||'').toUpperCase().slice(0,6);
+ const teamButtons=[...panel.querySelectorAll('[data-team]')];
+ const send=msg=>{if(socket?.readyState!==WebSocket.OPEN)return false;try{socket.send(JSON.stringify(msg));return true;}catch{return false;}};
+ const error=s=>{$('netError').textContent=s||'';};
+ const status=s=>{$('netStatus').textContent=s;};
+ function display(){
+  $('netEntry').hidden=!!lobby;$('netLobby').hidden=!lobby;
+  panel.hidden=!!lobby&&lobby.phase==='playing'&&game.state!=='ended'&&!resultsAck.closed&&roomReady&&socket?.readyState===WebSocket.OPEN;
+  exit.hidden=!panel.hidden;badge.hidden=!(lobby?.phase==='playing'&&panel.hidden);
+  $('netChoiceSection').hidden=!!lobby&&lobby.phase!=='lobby';
+  const me=lobby?.members.find(m=>m.id===myId);
+  picker.setSelected(me?.character??entryCharacter);
+  picker.setUnavailable(lobby?[...lobby.members.filter(m=>m.id!==myId),...(lobby.ai??[]).filter(b=>!b.auto)].map(m=>m.character):[]);
+  picker.setEnabled(!lobby||lobby.phase==='lobby'&&roomReady&&socket?.readyState===WebSocket.OPEN);
+  if(!lobby)return;
+  const host=lobby.host===myId,compatible=lobby.version===APP_VERSION,connected=roomReady&&socket?.readyState===WebSocket.OPEN;
+  if(!compatible)error('서버와 화면 버전이 다릅니다. 서버를 V'+APP_VERSION+'로 재시작한 뒤 새로고침하세요.');
+  $('netLobbyMapSection').hidden=lobby.phase!=='lobby';
+  $('netDifficulty').value=lobby.difficulty??'normal';
+  $('netDifficulty').disabled=!host||!connected||!compatible||lobby.phase!=='lobby';
+  $('netLobbyMap').value=lobby.map;
+  $('netLobbyMap').disabled=!host||!connected||!compatible||lobby.phase!=='lobby';
+  lobbyMapPicker.sync();
+  $('netLobbyMapStatus').textContent=host?'경기장을 변경하면 모든 참가자의 준비가 취소됩니다.':'방장이 선택한 경기장입니다.';
+  $('netTeamPicker').hidden=lobby.phase!=='lobby';
+  for(const button of teamButtons){
+   const team=Number(button.dataset.team),count=lobby.members.filter(m=>m.team===team).length+(lobby.ai??[]).filter(m=>m.team===team&&!m.auto).length;
+   const selected=me?.team===team;
+   button.textContent=(team?'그린팀':'블루팀')+' '+count+'/'+lobby.size+(selected?' · 내 팀':count>=lobby.size?' · 정원 초과':'');
+   button.setAttribute('aria-pressed',String(selected));
+   button.disabled=selected||count>=lobby.size||lobby.phase!=='lobby'||!connected||!compatible;
+  }
+  $('netRoomCode').textContent=lobby.code;refreshInvite();
+  status(lobby.size+' vs '+lobby.size+' · '+({glacier:'빙하',blossom:'벚꽃 봄 마을',candy:'사탕 디저트 마을',beach:'여름 해변 마을'}[lobby.map]??'빙하')+' · '+lobby.members.filter(m=>m.online).length+'명 접속 · AI '+(lobby.ai??[]).length+'명');
+  const members=$('netMembers');members.replaceChildren();
+  for(const team of [0,1]){
+   const group=document.createElement('div');group.className='net-team';
+   const title=document.createElement('b');const humans=lobby.members.filter(m=>m.team===team);const bots=(lobby.ai??[]).filter(b=>b.team===team);title.textContent=(team?'그린 팀':'블루 팀')+' · '+(humans.length+bots.length)+' / '+lobby.size+'명';group.append(title);
+   for(const m of lobby.members.filter(m=>m.team===team)){
+    const row=document.createElement('div');row.textContent=m.name+' · '+(GUARDIANS[m.character]?.[0]??'캐릭터 미선택')+(m.id===myId?' (나)':'')+(m.id===lobby.host?' · 방장':'')+' · '+(!m.online?'연결 끊김':m.ready?'준비 완료':'대기');group.append(row);
+   }
+   for(const bot of (lobby.ai??[]).filter(b=>b.team===team)){
+    const row=document.createElement('div');row.className='net-ai-member';row.textContent=bot.name+' · '+(GUARDIANS[bot.character]?.[0]??'AI')+' · '+(bot.auto?'자동 배정':'준비 완료');group.append(row);
+   }
+   for(let i=humans.length+bots.length;i<lobby.size;i++){const row=document.createElement('div');row.className='net-empty-slot';row.textContent='빈 자리';group.append(row);}
+   members.append(group);
+  }
+  $('netReady').hidden=lobby.phase!=='lobby'||spectator;$('netReady').disabled=!connected||!compatible;$('netReady').textContent=me?.ready?'준비 취소':'준비';
+  $('netStart').hidden=!host||lobby.phase!=='lobby';$('netStart').textContent=lobby.phase==='ended'?'대기실로 돌아가기':'경기 시작';
+  $('netBotLabel').hidden=!host||lobby.phase!=='lobby';
+  $('netBots').checked=!!lobby.fillBots;
+  $('netBots').disabled=!host||!connected||!compatible||lobby.phase!=='lobby';
+  $('netBotStatus').textContent=lobby.fillBots?'자동 AI 배정 완료 · 새 참가자가 들어오면 자동 AI 자리를 대신합니다.':'블루 AI '+(lobby.ai??[]).filter(b=>b.team===0).length+'명 · 그린 AI '+(lobby.ai??[]).filter(b=>b.team===1).length+'명';
+  for(const b of panel.querySelectorAll('[data-ai]')){
+   const team=Number(b.dataset.ai),delta=Number(b.dataset.delta);
+   const ai=(lobby.ai??[]).filter(x=>x.team===team&&!x.auto).length,humans=lobby.members.filter(x=>x.team===team).length;
+   b.disabled=!host||!connected||!compatible||lobby.phase!=='lobby'||!!lobby.fillBots||(delta>0?ai+humans>=lobby.size:ai===0);
+  }
+  $('netStart').disabled=!compatible||!connected;
+  $('netResult').textContent=lobby.phase==='ended'?(resultsAck.closed?'결과 확인 완료 · 남은 확인 '+(lobby.results?.pending??'')+'명 · 최대 60초 후 자동 복귀':'경기 결과를 확인해 주세요.'):(resultsAck.closed?'대기실 복귀 중…':'');
+ }
+ function connect(){
+
+  if(stopped)return;
+  roomReady=false;
+
+
+  try{
+   socket=new CloudSocket();
+  }catch{
+   status('연결할 수 없습니다. 브라우저의 네트워크 설정을 확인해 주세요.');scheduleReconnect();return;
+  }
+  const current=socket;
+  const cancelDeadline=armConnectionDeadline({
+   isConnecting:()=>socket===current&&current.readyState===WebSocket.CONNECTING,
+   onSlow:()=>{status('서버 응답을 기다리고 있습니다…');$('netReconnect').hidden=false;},
+   onTimeout:()=>{
+    // A stalled handshake must not strand the lobby indefinitely.
+    socket=null;try{current.close();}catch{}
+    $('netLatency').textContent='연결 시간 초과';
+    status('서버 응답이 늦어 자동으로 다시 연결합니다…');
+    scheduleReconnect();
+   }
+  });
+  current.onopen=()=>{
+   cancelDeadline();
+   if(socket!==current)return;
+   current.onopen=null;
+   rtt.reset();lastPong=performance.now();status('서버 연결 완료');error('');$('netReconnect').hidden=true;
+   // Avoid blocking the first pong behind synchronous canvas and UI setup.
+   // Refresh once after the initial paint, then use the normal heartbeat.
+   for(const wait of [0,1000])setTimeout(()=>{if(socket===current)ping();},wait);
+   if(saved&&(!params.get('room')||params.get('room')===saved.code)){resuming=true;send({type:'resume',code:saved.code,token:saved.token});}display();
+  };
+  current.onmessage=e=>{
+   if(socket!==current)return;
+   let msg;try{msg=JSON.parse(e.data);}catch{return;}
+   if(msg.type==='pong'){
+    const now=performance.now(),sample=rtt.accept(msg.id,now);
+    if(sample){
+     lastPong=now;attempts=0;
+     $('netLatency').textContent=(current.host?'방장 · 로컬 판정 ':current.peer?'방장 RTT ':'Supabase RTT ')+sample.latest+' ms'+(sample.count>=5?' · 최근 '+sample.count+'회 p50 '+sample.p50+' / p95 '+sample.p95+' ms':'');
+     if(current.host)$('netLatency').textContent='방장 · 이 브라우저에서 경기 판정';
+     badge.textContent=current.host?'방장 · 로컬 판정':current.peer?'방장 RTT '+sample.latest+' ms':'Supabase '+sample.latest+' ms';
+    }
+   }else if(msg.type==='welcome'){spectator=msg.role==='spectator';game.spectating=spectator;myId=msg.id;code=msg.code;roomReady=true;rtt.reset();queueMicrotask(ping);saved=(spectator||current.host)?null:{code,token:msg.token,closedMatchId:resultsAck.closedMatchId};save(saved);resuming=false;error('');}
+   else if(msg.type==='lobby'){
+    if(!roomReady||msg.code!==code)return;
+    error('');const previous=lobby;lobby=msg;onLobbyMap(msg.map);
+    const changed=resultsAck.onLobby(msg.phase,msg.matchId,msg.results?.closed?.includes(myId));
+    // A confirmed lobby/new round cancels obsolete result dialogs, playback,
+    // input, and sound even when the user never pressed the close button.
+    if((msg.phase==='lobby'&&(previous?.phase!=='lobby'||game.state!=='ready'))||changed||resultsAck.closed&&game.state!=='ready')resetRoom();
+    // Spectators don't occupy slots. Leave the room when its match is over
+    // and everyone returned; do not strand them in an unplayable lobby.
+    if(spectator&&msg.phase==='lobby'){send({type:'leave'});display();return;}
+    const me=msg.members.find(m=>m.id===myId);if(validCharacter(me?.character))entryCharacter=me.character;game.networkNames=Object.fromEntries([...msg.members,...(msg.ai??[])].map(m=>[m.id,m.name]));display();
+   }
+   else if(msg.type==='motion'){if(roomReady&&msg.matchId===resultsAck.matchId&&game.state==='running'&&!resultsAck.closed)playback.pushLocalMotion(msg,myId);}
+   else if(msg.type==='state'){
+    if(!roomReady)return;
+    const state=msg.state,previousState=game.state;
+    // Resuming a socket can replay a finished match. A player who has already
+    // dismissed the result stays in the lobby and re-sends the idempotent ack.
+    if(resultsAck.onSnapshot(state.state,msg.matchId,send)){if(resultsAck.closed){clearPlayback();display();}return;}
+    if(state.state==='running'){
+     playback.push(state,performance.now());if(!applied||game.state!=='running'){applyState(state);display();}
+    }else{clearPlayback();applyState(state);if(game.state==='ended'||(game.state==='countdown'&&previousState!=='countdown'))display();}
+   }else if(msg.type==='left'){
+
+    saved=null;save(null);spectator=false;game.spectating=false;roomReady=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();status('방에서 나왔습니다.');
+   }else if(msg.type==='error'){
+    if(resuming){saved=null;save(null);resuming=false;roomReady=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();}
+    error(msg.message);if(lobby)display();
+   }
+  };
+  current.onclose=e=>{
+   cancelDeadline();
+   if(socket!==current||stopped)return;
+   roomReady=false;lastDir=undefined;resuming=false;clearPlayback();display();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);
+   $('netLatency').textContent='연결 끊김';
+   if(e.code===4001){
+    saved=null;save(null);lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();
+    error('다른 연결에서 이 참가 정보를 사용하고 있습니다.');
+   }else if(spectator){spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();display();error('관전 연결이 종료되었습니다. 방 코드를 입력해 다시 관전하세요.');}else error('서버 연결을 확인하세요.');
+   badge.hidden=true;status('연결이 끊겼습니다. 재연결 중…');scheduleReconnect();
+  };
+  current.onerror=()=>{};
+  if(current.readyState===WebSocket.OPEN)current.onopen();
+ }
+ function enter(type){
+  const name=$('netName').value.trim();if(!validCharacter(entryCharacter)){error('캐릭터를 선택하세요.');return;}if(!name){error('닉네임을 입력하세요.');return;}
+  try{storage?.setItem('bomblink-name',name);}catch{}
+  error('');
+  if(type==='create')onLobbyMap($('netMap').value);
+  const team=$('netEntryTeam').value;
+  if(!send({type,name,...(team==='auto'?{}:{team:Number(team)}),character:entryCharacter,code:$('netCode').value.trim().toUpperCase(),size:Number($('netSize').value),map:$('netMap').value}))error('서버에 연결되지 않았습니다.');
+ }
+ $('netDifficulty').onchange=()=>{if(!send({type:'difficulty',difficulty:$('netDifficulty').value}))error('난이도 변경을 전송할 수 없습니다.');};
+ $('netLobbyMap').onchange=()=>{
+  if(!lobby||lobby.host!==myId||lobby.phase!=='lobby'||!send({type:'map',map:$('netLobbyMap').value})){
+   error('경기장 설정을 전송할 수 없습니다.');display();
+  }else{error('');$('netLobbyMapStatus').textContent='경기장 변경 확인 중…';}
+ };
+ for(const button of teamButtons)button.onclick=()=>{
+  if(!send({type:'team',team:Number(button.dataset.team)}))error('서버에 연결되지 않았습니다.');else error('');
+ };
+ for(const button of panel.querySelectorAll('[data-ai]')){pointerOnlyButton(button);button.onclick=()=>{
+  if(!lobby||lobby.version!==APP_VERSION)return error('서버를 V'+APP_VERSION+'로 재시작하세요.');
+  error('');if(!send({type:'aiDelta',team:Number(button.dataset.ai),delta:Number(button.dataset.delta)}))error('서버에 연결되지 않았습니다.');
+ };}
+ $('netMusicPrepare').onclick=()=>{onAudioUnlock();$('netAudioStatus').textContent=getAudioStatus();};
+ $('netBots').onchange=()=>{error('');if(!send({type:'fillBots',value:$('netBots').checked})){error('서버에 연결되지 않았습니다.');display();}};
+ $('netCreate').onclick=()=>enter('create');$('netSpectate').onclick=()=>enter('spectate');
+ $('netJoin').onclick=()=>enter('join');
+ $('netReady').onclick=()=>send({type:'ready',value:!lobby?.members.find(m=>m.id===myId)?.ready});
+ $('netStart').onclick=()=>send({type:'start',fillBots:!!lobby?.fillBots});
+ exit.onclick=()=>{if(send({type:'leave'}))exit.hidden=true;};
+ $('netLeave').onclick=()=>{if(send({type:'leave'})){lastDir=undefined;}else{saved=null;save(null);location.href='?online=1';}};
+ $('netCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(inviteUrl());error('초대 링크를 복사했습니다.');}
+  catch{$('netInviteUrl').focus();$('netInviteUrl').select();error('초대 주소를 선택했습니다. 복사해서 공유하세요.');}
+ };
+ const heartbeat=setInterval(()=>{
+  if(socket?.readyState!==WebSocket.OPEN||document.hidden)return;
+  if(isStale(lastPong,performance.now())){
+   const previous=socket;socket=null;previous.close();
+   roomReady=false;lastDir=undefined;resuming=false;clearPlayback();if(spectator){spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();}display();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);badge.hidden=true;
+   $('netLatency').textContent='연결 지연';status('연결이 지연되어 재연결 중…');scheduleReconnect();return;
+  }
+  ping();
+ },PING_INTERVAL_MS);
+ $('netReconnect').onclick=()=>{
+  clearTimeout(retry);attempts=0;
+  const previous=socket;socket=null;
+  if(previous&&previous.readyState<2)previous.close();
+  if(spectator){spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();}
+  connect();
+ };
+ let hiddenAt=null;
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){feedback.clear();hiddenAt=performance.now();return;}const now=performance.now();if(hiddenAt!==null&&now-hiddenAt>1000)playback.resume(now);hiddenAt=null;if(socket?.readyState===WebSocket.OPEN){lastPong=now;ping();}});
+ window.addEventListener('beforeunload',()=>{stopped=true;clearTimeout(retry);clearInterval(heartbeat);socket?.close();});
+ connect();
+ return {
+  updateAudioStatus(){$('netAudioStatus').textContent=getAudioStatus();},
+  get inLobby(){return !panel.hidden;},
+  get spectator(){return spectator;},
+  get matchId(){return resultsAck.matchId;},
+  get active(){return roomReady&&socket?.readyState===WebSocket.OPEN&&!!lobby&&lobby.phase==='playing'&&!resultsAck.closed;},
+  advance,feedback:params.get('feedback')==='0'?null:feedback,
+  closeResults(){
+   if(spectator){send({type:'leave'});spectator=false;game.spectating=false;return;}
+   clearPlayback();lastDir=undefined;
+   const sent=resultsAck.close(send);
+   display();panel.hidden=false;exit.hidden=true;badge.hidden=true;
+   if(!sent)status('재연결 후 대기실로 돌아갑니다.');
+  },
+  input(dir){const now=performance.now();if(spectator||!this.active||game.state!=='running')return;if(dir!==lastDir||(dir!=null&&now-lastSend>=90)){if(send({type:'input',dir:dir??null})){if(dir!==lastDir)feedback.direction(game.localAuthoritative??game.players[myId],dir,game.map,game.elapsed);lastSend=now;lastDir=dir;}}},
+  ability(){if(!spectator&&this.active)send({type:'ability'});},
+  throw(power){if(!spectator&&this.active&&game.state==='running'&&send({type:'throw',power}))feedback.release(game.localAuthoritative??game.players[myId],game.elapsed);},
+ };
+}
+

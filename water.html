@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101a30">
+<title>BOMBLINK · 물폭탄 게임</title>
+<style>
+#bootScreen{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 80%,#164977,#0b172d 82%);color:#edfbff;font:16px system-ui,sans-serif}
+#bootScreen strong{font:bold 30px system-ui,sans-serif;letter-spacing:.04em}
+#bootScreen span,#bootScreen a{color:#70e5ff}
+#bootScreen progress{width:100%;accent-color:#70e5ff}
+</style>
+
+<link rel="preload" as="style" href="zodiac.css?v=0929">
+<link rel="modulepreload" href="zodiac-game.mjs?v=cloud1">
+<link rel="modulepreload" href="arena-assets-v057.mjs">
+<link rel="modulepreload" href="arena-motion-v057.mjs?v=0926">
+<link rel="modulepreload" href="center-suppliers.mjs?v=0920">
+<link rel="modulepreload" href="character-art.mjs?v=0926">
+<link rel="modulepreload" href="character-picker.mjs?v=0926">
+<link rel="modulepreload" href="characters.mjs">
+<link rel="modulepreload" href="local-motion.mjs?v=0925">
+<link rel="modulepreload" href="motion-trail.mjs?v=089">
+<link rel="modulepreload" href="multiplayer.mjs?v=0929">
+<link rel="modulepreload" href="network-playback.mjs?v=0925">
+<link rel="modulepreload" href="reference-arena.mjs?v=0926">
+<link rel="modulepreload" href="supplier-dance.mjs?v=090">
+<link rel="modulepreload" href="version.mjs?v=0929">
+<link rel="modulepreload" href="village-layout.mjs?v=0924">
+<link rel="modulepreload" href="zodiac-engine.mjs?v=0925">
+</head>
+<body class="water-game">
+<div id="bootScreen" role="status">
+ <strong>BOMB<span>LINK</span> WATER</strong>
+ <p id="bootMessage">게임을 준비하고 있어요…</p>
+ <progress aria-label="게임 불러오는 중"></progress>
+ <p id="bootRetry" hidden><a href="">다시 불러오기</a></p>
+ <noscript>브라우저에서 자바스크립트를 켜 주세요.</noscript>
+</div>
+<script>
+function bootDelayed(){
+ if(!document.getElementById('bootScreen'))return;
+ document.getElementById('bootMessage').textContent='연결이 늦어지고 있어요. 인터넷 연결을 확인해 주세요.';
+ document.getElementById('bootRetry').hidden=false;
+}
+document.querySelector('#bootRetry a').href=location.href;
+setTimeout(bootDelayed,8000);
+</script>
+<link rel="stylesheet" href="zodiac.css?v=0929">
+<header class="water-toolbar">
+ <a class="water-brand" href="./">BOMB<span>LINK</span></a>
+ <nav class="quick-nav" aria-label="게임 선택"><a href="./" aria-current="page">물폭탄</a><a href="?online=1">온라인 대전</a></nav>
+ <label class="map-setting">경기장
+  <select id="arenaMap" aria-label="물폭탄 경기장 선택">
+   <option value="glacier">빙하 경기장</option>
+   <option value="blossom">벚꽃 봄 마을</option>
+   <option value="candy">사탕 디저트 마을</option>
+   <option value="beach">여름 해변 마을</option>
+  </select>
+ </label>
+ <label class="map-setting monster-setting">몬스터
+  <select id="monsterPosition" aria-label="몬스터 등장 위치"><option value="9">중앙 빙벽</option><option value="3">윗쪽 네 번째 빙벽</option></select>
+ </label>
+ <label class="map-setting">AI 난이도 <select id="aiDifficulty"><option value="easy">초급</option><option value="normal" selected>중급</option><option value="hard">고급</option></select></label>
+ <section class="match-settings" aria-label="경기 인원 설정">
+  <strong>경기 인원</strong>
+  <div class="size-options" role="group" aria-label="양 팀 경기 인원">
+   <button type="button" data-team-size="1" aria-pressed="true">1 vs 1</button>
+   <button type="button" data-team-size="2" aria-pressed="false">2 vs 2</button>
+   <button type="button" data-team-size="3" aria-pressed="false">3 vs 3</button>
+   <button type="button" data-team-size="4" aria-pressed="false">4 vs 4</button>
+   <button type="button" data-team-size="5" aria-pressed="false">5 vs 5</button>
+   <button type="button" data-team-size="6" aria-pressed="false">6 vs 6</button>
+  </div>
+  <span id="sizeStatus" class="sr-only">현재 1 vs 1</span>
+ </section>
+ <div class="toolbar-actions"><button id="rosterToggle" aria-controls="rosterPanel" aria-expanded="false">수호자</button><button id="sound" aria-pressed="true">♪ 사운드 끄기</button><button id="musicUnlock" hidden type="button">음악 재생</button><details class="audio-settings"><summary>볼륨 설정</summary>
+ <label>배경음악 <input id="musicVolume" type="range" min="0" max="100" step="1"><output id="musicLevel"></output></label>
+ <label>효과음 <input id="effectsVolume" type="range" min="0" max="100" step="1"><output id="effectsLevel"></output></label>
+ <p id="audioStatus" role="status"></p><button id="musicPrepare" type="button">음악 활성화</button>
+ </details><button id="helpOpen" aria-haspopup="dialog">도움말</button></div>
+</header>
+<main class="water-screen">
+<section class="arena" aria-label="물폭탄 경기장">
+ <div class="arena-head">
+  <span class="blue-hud">● 블루 팀 체력 합계 <b id="blueTotal">700</b></span>
+  <span class="match-clock"><b id="timer">01:56</b> <small id="status">대기 중</small></span>
+  <span class="green-hud">● 그린 팀 체력 합계 <b id="greenTotal">700</b> <small class="hud-snow"><span id="hudWeatherLabel">적설</span> <b id="hudSnow">0%</b></small></span>
+ </div>
+ <div class="scene">
+  <img data-src="winter-glacier-village.webp" alt="눈 덮인 산골 마을"><img hidden class="sky" alt="">
+  <canvas id="villageSnow" width="1200" height="440" aria-label="마을 적설 배경"></canvas>
+  <div class="scene-label"><b>십이지 수전</b> <span>V0.9.29</span></div>
+  <div class="snow-label">마을 적설 <b id="snowPercent">0%</b><span class="meter"><i id="snowBar"></i></span></div>
+ </div>
+ <div class="field" id="arenaField">
+  <canvas id="field" width="1152" height="768" aria-label="십이지 물폭탄 경기장"></canvas>
+  <div class="castle-label blue-castle" aria-hidden="true">블루 성 →</div>
+  <div class="castle-label green-castle" aria-hidden="true">← 그린 성</div>
+  <div id="assetStatus" role="status" class="asset-status" hidden>경기장 이미지 불러오는 중…</div>
+  <div id="matchCountdown" class="match-countdown" aria-live="polite" hidden></div>
+  <div id="overlay" class="overlay"><div><p class="eyebrow">ZODIAC WATER ARENA</p><h1 id="overlayTitle">경기 준비</h1><p id="overlayText">성에서 물풍선을 받아 상대 진영으로 발로 차세요.</p><button id="chooseCharacter" type="button">캐릭터 · 소</button><button id="start" class="primary">경기 시작</button></div></div>
+ </div>
+ <div class="supply-status"><span id="blueSupply">블루 성 → 물풍선 준비</span><span id="greenSupply">그린 성 ← 물풍선 준비</span></div>
+ <section id="myHpPanel" class="my-hp-panel" aria-label="내 수호자 체력">
+  <div class="my-hp-label"><strong>내 체력</strong><span id="myHpName">소</span><b id="myHpValue">700 / 700</b></div>
+  <div class="my-hp-gauge">
+   <div id="myHpTrack" class="my-hp-track" role="meter" aria-label="내 체력" aria-valuemin="0" aria-valuemax="700" aria-valuenow="700"><i id="myHpFill"></i></div>
+   <div class="my-hp-ticks" aria-hidden="true"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span><span>600</span><span>700</span></div>
+  </div>
+  <div class="my-hp-alert"><span id="myHpWarning" role="status" aria-live="polite" hidden>⚠ 체력 위험! 300 이하</span></div>
+ </section>
+ <footer class="water-controls">
+  <div class="control-actions"><button id="pause" disabled>Ⅱ 정지</button><button id="reset">↻ 다시 시작</button></div>
+  <div class="power-control">
+   <div class="power-caption"><strong>발차기 거리</strong><span id="powerText">스페이스바를 누르고 떼세요</span></div>
+   <div id="powerTrack" class="power-track" role="meter" aria-label="발차기 힘" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="powerFill"></i><b id="powerNeedle"></b></div>
+   <div class="power-ends"><span>짧게</span><span>멀리</span></div>
+  </div>
+  <div class="control-info"><span id="selectedInfo">선택 · 소</span><button id="abilityButton" type="button" disabled>고유 능력 · E</button><button id="touchKick" class="primary">발차기</button></div>
+ </footer>
+</section>
+
+<aside id="rosterPanel" class="roster-panel" hidden>
+ <div class="panel-head"><strong>수호자 선택</strong><button id="rosterClose" aria-label="수호자 목록 닫기">✕</button></div>
+ <h2>블루 팀</h2><p>숫자 1–6 또는 수호자를 눌러 선택</p><div id="blueRoster" class="roster"></div>
+ <h2 class="green-title">그린 팀</h2><div id="greenRoster" class="roster"></div>
+</aside>
+<div class="touch" id="mobileJoystick" aria-label="이동 조이스틱" role="application"><div id="joystickStick" class="joystick-stick"></div></div>
+ <div class="landscape-prompt"><div><strong>가로 화면으로 돌려 주세요</strong><p>대기실과 경기를 가로 화면에 맞춰 표시합니다.</p><button type="button" id="landscapeButton">전체 화면으로 전환</button></div></div>
+</main>
+<dialog id="characterDialog" class="character-dialog"><div class="panel-head"><h2>십이지 캐릭터 선택</h2><button id="characterClose" type="button" aria-label="캐릭터 선택 닫기">✕</button></div><p>원하는 동물을 선택하세요. 기본 체력은 같으며 동물마다 고유 능력이 있습니다. E 키 또는 능력 버튼으로 사용하세요.</p><div id="localCharacters"></div></dialog>
+<dialog id="helpDialog"><div class="panel-head"><h2>게임 방법</h2><button id="helpClose" aria-label="도움말 닫기">✕</button></div>
+ <p>경기 시작 전 원하는 십이지 캐릭터를 선택하세요. 온라인에서는 참가자마다 서로 다른 캐릭터를 선택합니다.</p>
+ <p>방향키로 이동하고 아군 진영에 보급된 물풍선을 받으세요. 블루 팀은 오른쪽, 그린 팀은 왼쪽 상대 진영으로 던집니다.</p>
+ <p>스페이스바를 누르면 거리 바늘과 경기장의 역삼각형 착탄 표시가 함께 움직입니다. 원하는 거리에 바늘이 왔을 때 떼면 즉시 던집니다. 터치 화면에서는 ‘누르고 떼기’ 버튼을 사용하세요.</p>
+ <p>양쪽 성의 물 대포는 20초마다 상대 진영의 빨간 6×6 범위에 발사합니다. 대포알이 도착하면 범위 안 상대에게 150 피해를 줍니다.</p>
+ <p>물은 기본 가로 2×세로 3칸에 15초 남습니다. 빙하 경기장에서는 몬스터가 15초마다 얼음판을 깨고 올라와 각 팀에 아이템 3개씩을 떨어뜨리고 현재 팀별 남은 체력을 표시합니다. 산타도 10초마다 양 팀에 보급품을 떨어뜨립니다. 번개만 주워도 발사할 수 있으며, 물풍선을 함께 들고 있으면 둘을 함께 발사합니다. 착탄 지점과 연결된 물에 5초간 전기가 흐르고, 위의 수호자는 초당 30 피해를 받습니다.</p>
+ <p>신발은 15초간 속도 +30%, 물약은 20초간 범위를 4×5부터 최대 7×8까지 늘립니다. 물폭탄은 10초간 물풍선 하나로 세 번 던집니다.</p>
+ <p>대포는 상대 전원에게 150 피해를 줍니다. 파란 캡슐은 10초간 방향 반전 또는 속도 -40%를 적용합니다. 빨간 캡슐은 신발, 물약, 물폭탄 중 서로 다른 두 효과를 적용합니다.</p>
+ <p>양쪽 성은 팀 인원에 비례해 물풍선을 더 자주 보급합니다. 중앙 빙하벽은 116초에 걸쳐 녹으며 경기 중에는 건널 수 없습니다. 자기 팀 물풍선을 주워 발로 차세요. 경기는 116초이며 눈이 산기슭까지 쌓이면 남은 체력으로 승패를 판정합니다. 내 체력은 경기장 하단에 표시되며 300 이하에서는 경고가 표시됩니다. P 키로 일시 정지합니다.</p>
+</dialog>
+<script type="module" onerror="bootDelayed()" src="zodiac-game.mjs?v=cloud1"></script>
+</body></html>
+

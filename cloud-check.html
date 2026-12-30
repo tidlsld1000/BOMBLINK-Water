@@ -1,0 +1,40 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BOMBLINK · 서울 연결 검사</title>
+<style>body{max-width:580px;margin:10vh auto;padding:24px;font:17px/1.7 system-ui;background:#0b172d;color:#eefaff}button,a{font:inherit;color:#75eeff}button{padding:10px 18px;border:1px solid;border-radius:12px;background:#173e60}pre{white-space:pre-wrap}</style>
+<h1>서울 연결 검사</h1><p>같은 브라우저에서 두 클라이언트를 열어 Supabase 방 연결과 WebRTC 경기 시작을 검사합니다. 다른 기기 간 지연시간은 따로 측정해야 합니다.</p>
+<button>검사 시작</button><pre role="status"></pre><a href="./?online=1">온라인 대전 열기</a>
+<script type="module">
+import {CloudSocket} from './cloud-socket.mjs';
+const button=document.querySelector('button'),log=document.querySelector('pre');
+button.onclick=async()=>{
+ button.disabled=true;log.textContent='서울 Realtime 연결 중…\n';
+ const sockets=[];
+ try{
+  function make(){
+   const c=new CloudSocket();sockets.push(c);
+   c.onmessage=e=>{const m=JSON.parse(e.data);c['last_'+m.type]=m};
+   c.post=(type,data={})=>c.send(JSON.stringify({type,...data}));
+   return c;
+  }
+  async function until(test){
+   const start=performance.now();
+   while(!test()){
+    for(const c of sockets){if(c.last_error)throw Error(c.last_error.message);if(c.readyState===3)throw Error('연결 종료')}
+    if(performance.now()-start>17000)throw Error('응답 시간 초과');
+    await new Promise(r=>setTimeout(r,50));
+   }
+  }
+  const a=make(),b=make();
+  await until(()=>a.readyState===1&&b.readyState===1);
+  a.post('create',{size:1,name:'Tester A'});
+  await until(()=>a.last_welcome);log.textContent+='방 생성 성공\n';
+  b.post('join',{code:a.last_welcome.code,name:'Tester B'});
+  await until(()=>b.last_welcome);log.textContent+='직접 연결과 참가 성공\n';
+  a.post('ready',{value:true});b.post('ready',{value:true});
+  await until(()=>a.last_lobby.members.length===2&&a.last_lobby.members.every(m=>m.ready));
+  a.post('start');await until(()=>b.last_state?.state.state==='running');
+  b.post('ping',{id:42});await until(()=>b.last_pong?.id===42);
+  log.textContent+='경기 시작과 응답 확인 완료';
+ }catch(e){log.textContent+='실패 · '+e.message}finally{for(const s of sockets)s.close();button.disabled=false}
+};
+</script></html>

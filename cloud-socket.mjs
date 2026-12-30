@@ -1,0 +1,129 @@
+import {Rooms} from './cloud-rooms.mjs';
+import {session} from './cloud-session.mjs';
+import {Bus} from './cloud-bus.mjs';
+
+async function describe(pc,type){
+ await pc.setLocalDescription(await (type==='offer'?pc.createOffer():pc.createAnswer()));
+ if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
+  const t=setTimeout(resolve,3200);
+  pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);resolve()}};
+ });
+ return pc.localDescription.sdp;
+}
+export class CloudSocket{
+ constructor(Transport=Bus,Peer=globalThis.RTCPeerConnection){
+  this.Peer=Peer;this.readyState=0;this.links=new Map();
+  this.bus=new Transport(()=>{this.readyState=1;this.onopen?.()},()=>this.close(),m=>this.signal(m));
+ }
+ emit(obj){if(this.readyState===1)this.onmessage?.({data:JSON.stringify(obj)})}
+ error(message){this.emit({type:'error',message})}
+ reset(){
+  this.rooms=null;
+  clearTimeout(this.deadline);clearInterval(this.tick);
+  this.bus.leave();this.pending=null;this.host=null;this.peer=null;
+  const old=[...this.links.values()];this.links.clear();
+  for(const link of old){clearTimeout(link.timer);link.pc.close()}
+ }
+ close(code=1006){
+  if(this.readyState===3)return;
+  this.readyState=3;this.reset();this.bus.close();this.onclose?.({code});
+ }
+ send(raw){
+  const msg=JSON.parse(raw);
+  if(msg.type==='ping'&&!this.host&&!this.peer){
+   this.bus.post('phoenix','heartbeat',{},ok=>{if(ok)this.emit({type:'pong',id:msg.id})});return;
+  }
+  if(this.host){this.host.receive(raw);return}
+  if(this.peer){this.peer.send(raw);return}
+  if(this.pending)return;
+  if(!['create','join','resume','spectate'].includes(msg.type))return;
+  const owner=msg.type==='create',rooms=new Rooms();
+  const code=owner?rooms.code():String(msg.code??'').trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(code))return this.error('방 코드 6자리를 확인하세요.');
+  const pending=this.pending={raw,owner,code,id:crypto.randomUUID()};
+  this.deadline=setTimeout(()=>this.fail('방장과 연결할 수 없습니다. 방 코드와 네트워크를 확인하세요.'),11500);
+  this.bus.join(code,ok=>{
+   if(this.pending!==pending)return;
+   if(!ok)return this.fail('Supabase 채널 참가 실패');
+   if(!owner){this.offer(pending);return}
+   rooms.code=()=>code;
+   const self={readyState:1,bufferedAmount:0,close:()=>this.close(),send:data=>this.deliver(data)};
+   this.rooms=rooms;this.host=session(rooms,self,true);
+   this.host.receive(raw);
+   if(!this.host?.room)return;
+   let last=performance.now(),snapshot=last;
+   this.tick=setInterval(()=>{
+    const now=performance.now();rooms.tick(Math.min(.25,(now-last)/1000));last=now;
+    if(now-snapshot>=50){
+     snapshot=now-(now-snapshot)%50;
+     for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
+    }
+   },12);
+  });
+ }
+ fail(message){this.reset();this.error(message)}
+ deliver(data){
+  const m=JSON.parse(data);
+  if(m.type==='welcome'){clearTimeout(this.deadline);this.pending=null}
+  if(m.type==='left'||(m.type==='error'&&this.pending))this.reset();
+  this.emit(m);
+ }
+ link(id){
+  const pc=new this.Peer({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
+  const link={pc};this.links.set(id,link);
+  const drop=()=>{
+   if(this.links.get(id)!==link)return;
+   this.links.delete(id);clearTimeout(link.timer);link.session?.disconnect();pc.close();
+   if(!this.host){
+    if(this.pending)this.fail('직접 연결 실패. 다른 네트워크에서 시도하세요.');
+    else this.close();
+   }
+  };
+  link.drop=drop;link.timer=setTimeout(drop,12000);
+  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))drop()};
+  return link;
+ }
+ async offer(p){
+  try{
+   const link=this.link(p.id),channel=link.pc.createDataChannel('game',{ordered:true});
+   channel.onclose=link.drop;
+   channel.onopen=()=>{
+    if(this.pending!==p)return;
+    clearTimeout(link.timer);this.peer=channel;channel.send(p.raw);
+   };
+   channel.onmessage=e=>{if(this.peer===channel)this.deliver(e.data)};
+   const sdp=await describe(link.pc,'offer');
+   if(this.pending===p)this.bus.broadcast({kind:'offer',id:p.id,sdp});
+  }catch{if(this.pending===p)this.fail('WebRTC 연결을 시작하지 못했습니다.')}
+ }
+ async signal(m){
+  if(!m||typeof m.sdp!=='string'||m.sdp.length>16000||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return;
+  const id=m.id;
+  if(m.kind==='answer'&&this.pending?.id===id&&!this.host){
+   const link=this.links.get(id);
+   if(link&&!link.answered){link.answered=true;try{await link.pc.setRemoteDescription({type:'answer',sdp:m.sdp})}catch{link.drop()}}
+   return;
+  }
+  if(!this.host||m.kind!=='offer'||this.links.has(id)||this.links.size>=24)return;
+  let link;
+  try{
+   link=this.link(id);const pc=link.pc;
+   pc.ondatachannel=e=>{
+    const ch=e.channel;
+    if(this.links.get(id)!==link||ch.label!=='game'||link.session){ch.close();return}
+    const remote={get readyState(){return ch.readyState==='open'?1:3},get bufferedAmount(){return ch.bufferedAmount},
+     send:data=>{if(ch.readyState==='open')ch.send(data)},close:()=>ch.close()};
+    const client=link.session=session(this.rooms,remote);
+    ch.onclose=link.drop;
+    ch.onmessage=ev=>{
+     if(this.links.get(id)!==link)return;
+     client.receive(ev.data);
+     if(client.room)clearTimeout(link.timer);
+    };
+   };
+   await pc.setRemoteDescription({type:'offer',sdp:m.sdp});
+   const sdp=await describe(pc,'answer');
+   if(this.links.get(id)===link)this.bus.broadcast({kind:'answer',id,sdp});
+  }catch{link?.drop()}
+ }
+}
