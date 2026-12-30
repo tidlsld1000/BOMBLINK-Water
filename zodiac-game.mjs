@@ -141,7 +141,7 @@ let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,la
 let mobileKick=null;
 let touchProbe=null;
 if(new URLSearchParams(location.search).get('touchDebug')==='1'){
- import('./touch-diagnostics.mjs?v=1').then(({mountProbe})=>{touchProbe=mountProbe(chargePower);})
+ import('./touch-diagnostics.mjs?v=summary1').then(({mountProbe})=>{touchProbe=mountProbe(chargePower);})
   .catch(err=>console.warn('Touch diagnostics unavailable',err));
 }
 const chargeInput=createChargeInput({
@@ -152,10 +152,10 @@ const chargeInput=createChargeInput({
   if(!p||p.hp<=0||(!p.ammo&&!p.charged)||p.throwCd>0||!aimTargets(p.id).length)return null;
   return p.id;
  },
- fire:({id},seconds)=>{
+ fire:({id,owner},seconds)=>{
   if(game.state==='running'&&id===game.selected){
    const power=chargePower(seconds);
-   const probe=touchProbe?.request(seconds,targetForPower(aimTargets(id),power));
+   const probe=touchProbe?.request(seconds,targetForPower(aimTargets(id),power),owner==='surface'&&touch.size>0);
    if(online)online.throw(power,probe);else game.throwBall(id,power,probe);
   }
  }
