@@ -2,9 +2,9 @@
 import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=0925';
 import {createConfirmedPath} from './local-motion.mjs?v=0925';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-// One 50 ms snapshot plus a small margin on stable links. The jitter
+// One 33 ms snapshot plus a small margin on stable links. The jitter
 // estimator adds headroom for irregular arrivals independently of RTT.
-export const PLAYBACK_DELAY=.060;
+export const PLAYBACK_DELAY=.045;
 export function sampleConfirmedMotion(p,q,time,baseTime,nextTime){
  const valid=q&&q.character===p.character&&q.hp>0&&p.hp>0&&Math.hypot(q.x-p.x,q.y-p.y)<2;
  // The later snapshot knows the actual start of a turn. Use that motion

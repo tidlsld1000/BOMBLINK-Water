@@ -54,11 +54,11 @@ export class CloudSocket{
    let last=performance.now(),snapshot=last;
    this.tick=setInterval(()=>{
     const now=performance.now();rooms.tick(Math.min(.25,(now-last)/1000));last=now;
-    if(now-snapshot>=50){
-     snapshot=now-(now-snapshot)%50;
+    if(now-snapshot>=33){
+     snapshot=now-(now-snapshot)%33;
      for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
     }
-   },12);
+   },8);
   });
  }
  fail(message){this.reset();this.error(message)}
