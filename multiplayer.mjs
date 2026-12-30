@@ -1,11 +1,11 @@
 import {createInputFeedback} from './input-feedback.mjs';
-import {CloudSocket} from './cloud-socket.mjs?v=touch1';
+import {CloudSocket} from './cloud-socket.mjs?v=0930';
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=0923';
 import {unpackWater} from './snapshot-water.mjs?v=071';
 import {createSnapshotPlayback} from './network-playback.mjs?v=cloud2';
 import {createCharacterPicker} from './character-picker.mjs?v=0926';
-import {APP_VERSION} from './version.mjs?v=0929';
+import {APP_VERSION} from './version.mjs?v=0930';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale, armConnectionDeadline, createRttTracker } from './connection-health.mjs?v=0922';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
@@ -15,7 +15,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  document.body.classList.add('online-mode');
  const panel=document.createElement('section');panel.className='online-panel';panel.setAttribute('aria-label','온라인 대기실');
  panel.innerHTML=`<div class="online-card">
- <div class="online-heading"><div><small>SUPABASE SEOUL · 방장 탭을 열어 두세요</small><h1>온라인 대전</h1></div><a href="./">혼자 플레이</a></div>
+ <div class="online-heading"><div><small>SUPABASE SEOUL · 방장 탭을 열어 두세요</small><h1>온라인 대전</h1></div><a href="./?v=${APP_VERSION}">혼자 플레이</a></div>
  <p id="netStatus" role="status">서버 연결 중…</p>
  <div class="net-audio"><button type="button" id="netMusicPrepare">음악 활성화</button><small id="netAudioStatus" role="status"></small></div>
  <p id="netLatency" aria-live="off">연결 상태 확인 중</p><button id="netReconnect" hidden>지금 다시 연결</button>
@@ -95,7 +95,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  function inviteUrl(){
   const url=new URL(location.href);url.search='';url.hash='';
   if(loopback&&$('netLan').value)url.hostname=$('netLan').value;
-  url.searchParams.set('online','1');if(params.get('seoul')==='0')url.searchParams.set('seoul','0');if(code)url.searchParams.set('room',code);
+  url.searchParams.set('online','1');url.searchParams.set('v',APP_VERSION);if(params.get('seoul')==='0')url.searchParams.set('seoul','0');if(code)url.searchParams.set('room',code);
   return url.toString();
  }
  function refreshInvite(){$('netInviteUrl').value=code?inviteUrl():'';}
@@ -154,7 +154,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
   picker.setEnabled(!lobby||lobby.phase==='lobby'&&roomReady&&socket?.readyState===WebSocket.OPEN);
   if(!lobby)return;
   const host=lobby.host===myId,compatible=lobby.version===APP_VERSION,connected=roomReady&&socket?.readyState===WebSocket.OPEN;
-  if(!compatible)error('서버와 화면 버전이 다릅니다. 서버를 V'+APP_VERSION+'로 재시작한 뒤 새로고침하세요.');
+  if(!compatible)error('게임 버전이 다릅니다. 방장과 참가자 모두 새로고침한 뒤 새 방에서 만나세요.');
   $('netLobbyMapSection').hidden=lobby.phase!=='lobby';
   $('netDifficulty').value=lobby.difficulty??'normal';
   $('netDifficulty').disabled=!host||!connected||!compatible||lobby.phase!=='lobby';
@@ -315,7 +315,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
   if(!send({type:'team',team:Number(button.dataset.team)}))error('서버에 연결되지 않았습니다.');else error('');
  };
  for(const button of panel.querySelectorAll('[data-ai]')){pointerOnlyButton(button);button.onclick=()=>{
-  if(!lobby||lobby.version!==APP_VERSION)return error('서버를 V'+APP_VERSION+'로 재시작하세요.');
+  if(!lobby||lobby.version!==APP_VERSION)return error('방장과 참가자 모두 새로고침한 뒤 방을 다시 만들어 주세요.');
   error('');if(!send({type:'aiDelta',team:Number(button.dataset.ai),delta:Number(button.dataset.delta)}))error('서버에 연결되지 않았습니다.');
  };}
  $('netMusicPrepare').onclick=()=>{onAudioUnlock();$('netAudioStatus').textContent=getAudioStatus();};

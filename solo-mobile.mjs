@@ -20,7 +20,14 @@ export function bindSoloMaps(select,buttons,game,duration){
 export function setupSolo(game,duration,reset,results){
  const body=document.body,$=id=>document.getElementById(id);
  body.classList.add('solo-mode');
- const media=matchMedia('(any-pointer:coarse) and (orientation:landscape)');
+ // Some mobile browsers report a fine primary pointer when a mouse is
+ // connected. Keep the full-size field and controls for their touch screen.
+ const coarse=matchMedia('(any-pointer:coarse), (pointer:coarse)');
+ const landscape=matchMedia('(orientation:landscape)');
+ const isTouch=()=>coarse.matches||globalThis.navigator?.maxTouchPoints>0;
+ const updateDevice=()=>body.classList.toggle('solo-phone',isTouch());
+ updateDevice();
+ coarse.addEventListener?.('change',updateDevice);
  const syncMaps=bindSoloMaps($('arenaMap'),document.querySelectorAll('[data-solo-map]'),game,duration);
  function settings(open){
   body.classList.toggle('solo-settings-open',open);
@@ -31,8 +38,16 @@ export function setupSolo(game,duration,reset,results){
  $('soloPause').onclick=()=>$('pause').click();
  $('soloBack').onclick=()=>{if(game.state==='paused')reset();};
  const full=$('soloFull'),root=document.documentElement;
+ const rotate=$('soloRotate');
+ rotate.onclick=()=>{
+  $('landscapeButton').click();
+  // iPhone browsers may leave rotation entirely up to the device.
+  if(!globalThis.screen?.orientation?.lock)rotate.textContent='기기를 가로로 돌려 주세요';
+ };
+ let autoFull=true;
  full.hidden=!root.requestFullscreen||document.fullscreenEnabled===false;
  full.onclick=async()=>{
+  autoFull=false;
   try{
    if(document.fullscreenElement)await document.exitFullscreen();
    else await root.requestFullscreen();
@@ -46,7 +61,18 @@ export function setupSolo(game,duration,reset,results){
  content.append(back);
  let prev='';
  return {
-  media,
+  get wide(){return isTouch()&&landscape.matches;},
+  prepareStart(){
+   if(!isTouch())return true;
+   if(!landscape.matches){rotate.click();return false;}
+   // Request browser fullscreen synchronously within the Start gesture.
+   // Viewport sizing works even when the browser declines the request.
+   if(autoFull&&!full.hidden&&!document.fullscreenElement){
+    autoFull=false;
+    try{root.requestFullscreen().catch(()=>{});}catch{}
+   }
+   return true;
+  },
   sync(){
    syncMaps();
    if(prev===game.state)return;

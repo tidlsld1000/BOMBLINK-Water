@@ -382,52 +382,120 @@ body.match-playing .my-hp-alert{position:absolute;top:100%;bottom:auto;left:0;ri
  body.match-playing .net-exit{bottom:auto;top:36px}
 }
 
-/* Solo landscape preview and match share one viewport. */
-.solo-tools,.solo-maps,.solo-return,#soloPause,#soloBack{display:none}
-@media (any-pointer:coarse) and (orientation:landscape){
- body.solo-mode{--solo-edge:max(10px,env(safe-area-inset-right));--solo-top:max(5px,env(safe-area-inset-top))}
- body.solo-mode .water-screen{position:fixed;inset:0;width:100%;height:100vh;height:100dvh}
- body.solo-mode .arena{position:relative;width:100%;height:100%;min-height:0}
- body.solo-mode .arena .field{position:absolute;inset:0;width:100%;height:100%;min-height:0}
- .solo-mode .water-toolbar,body.solo-mode :is(.scene,.supply-status,.castle-label,.control-actions,.power-control,#selectedInfo,#touchKick),
- body.solo-mode:not(.match-playing) :is(.arena-head,.water-controls,.my-hp-panel,.touch){display:none}
- body.solo-mode[data-solo-state="ready"] .solo-tools{
-  position:fixed;z-index:12;top:var(--solo-top);left:max(10px,env(safe-area-inset-left));right:var(--solo-edge);
-  display:flex;align-items:center;gap:6px;padding:4px 7px;background:#091c32e8;border:1px solid #77cff743;border-radius:12px;font-size:13px
+/* Ready screen. Both entry points use the same four map buttons. */
+.solo-tools,.solo-maps,.solo-return,.solo-hint,#soloRotate,#soloPause,#soloBack,
+.solo-mode .solo-map-original{display:none}
+body.solo-mode .overlay[data-state="ready"]{
+ align-items:start;padding:10px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))
+}
+body.solo-mode .overlay[data-state="ready"]>div{
+ display:grid;grid-template-columns:minmax(0,1fr) clamp(104px,17vw,148px);
+ gap:6px;width:min(790px,100%);max-width:100%;max-height:100%;overflow:auto;
+ padding:8px;border-radius:15px;background:#091b31f2;border:1px solid #92d6ff66;
+ box-shadow:0 4px 14px #06132955
+}
+.solo-mode .overlay[data-state="ready"] :is(h1,p){display:none}
+.solo-mode .overlay[data-state="ready"] .solo-maps{
+ display:grid;grid-column:1;grid-row:1/3;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px
+}
+body.solo-mode .overlay[data-state="ready"] button{
+ font-size:clamp(13px,1.75vw,15px);font-weight:750;min-height:42px;padding:6px 4px;
+ touch-action:manipulation;line-height:1.2
+}
+.solo-maps [data-solo-map="glacier"]{--accent:#8be9ff;--pic:url('winter-reference-arena-v057.webp')}
+.solo-maps [data-solo-map="blossom"]{--accent:#ffc6dd;--pic:url('arena-blossom-original-v077.webp')}
+.solo-maps [data-solo-map="candy"]{--accent:#ebc8ff;--pic:url('arena-candy-original-v076.webp')}
+.solo-maps [data-solo-map="beach"]{--accent:#86f7da;--pic:url('arena-beach-original-v079.webp')}
+.solo-maps button{
+ position:relative;display:flex;align-items:flex-end;justify-content:center;gap:5px;
+ border:2px solid #44617c;overflow:hidden;color:white;text-shadow:0 1px 3px #000;
+ background:linear-gradient(transparent 24%,#05132959 50%,#06162eee 84%),var(--pic) center/cover #1b354e
+}
+.solo-maps button small{font-size:11px;font-weight:600;line-height:1.5;color:var(--accent)}
+.solo-maps button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.solo-maps button[aria-pressed="true"]::after{
+ content:"✓";position:absolute;top:4px;left:4px;background:var(--accent);
+ color:#081b32;border-radius:50%;width:20px;line-height:20px;text-shadow:none;font-size:14px
+}
+body.solo-mode .overlay[data-state="ready"] #start{background:#94ebff;color:#062139;border-color:#b7faff}
+body.solo-mode .overlay[data-state="paused"]{inset:0;align-items:center;z-index:9;background:#03172966}
+body.solo-mode #soloBack:not([hidden]),.solo-mode .solo-return{display:inline-block}
+.solo-mode .overlay[data-state="paused"] button,.solo-mode .results-content button{min-height:42px;margin:3px;padding:7px 12px}
+
+/* Keep all bars out of the field's layout. Fullscreen is optional on iOS. */
+body.solo-phone{
+ --solo-edge:max(10px,env(safe-area-inset-right));--solo-left:max(10px,env(safe-area-inset-left));
+ --solo-top:max(5px,env(safe-area-inset-top));--solo-bottom:max(6px,env(safe-area-inset-bottom));
+ overscroll-behavior:none
+}
+body.solo-phone .water-screen{position:fixed;inset:0;width:100%;height:100vh;height:100dvh}
+body.solo-phone .arena{position:relative;width:100%;height:100%;min-height:0}
+body.solo-phone .arena .field{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+.solo-phone .water-toolbar,body.solo-phone :is(.scene,.supply-status,.castle-label,.control-actions,.power-control,#selectedInfo,#touchKick),
+body.solo-phone:not(.match-playing) :is(.arena-head,.water-controls,.my-hp-panel,.touch){display:none}
+body.solo-phone[data-solo-state="ready"] .solo-tools{
+ position:fixed;z-index:12;top:var(--solo-top);left:var(--solo-left);right:var(--solo-edge);
+ display:flex;align-items:center;gap:6px;padding:3px 7px;background:#091c32eb;border:1px solid #77cff743;border-radius:12px;font-size:13px
+}
+.solo-tools strong{margin-right:auto;color:#d9f8ff}
+.solo-tools a,.solo-tools button{padding:8px;min-height:36px;white-space:nowrap}
+.solo-tools a{color:#9ce9ff}
+body.solo-phone.solo-settings-open .water-toolbar{
+ display:flex;position:fixed;z-index:11;top:calc(var(--solo-top) + 50px);left:var(--solo-left);right:var(--solo-edge);
+ max-height:calc(100dvh - 64px - var(--solo-top));overflow:auto;gap:12px;padding:14px;
+ border:1px solid #587997;border-radius:14px;background:#0e243bf7;box-shadow:0 10px 32px #00132466
+}
+.solo-phone .water-toolbar :is(.water-brand,.quick-nav,.solo-map-original){display:none}
+.solo-phone .water-toolbar .toolbar-actions{flex-wrap:wrap;margin:0}
+.solo-phone .water-toolbar :is(button,select){min-height:36px}
+.solo-phone .roster-panel{z-index:16}
+body.solo-phone .overlay[data-state="ready"]{
+ align-items:end;padding:calc(50px + var(--solo-top)) var(--solo-edge) var(--solo-bottom) var(--solo-left)
+}
+body.solo-phone .overlay[data-state="ready"]>div{max-height:calc(100dvh - 56px - var(--solo-top) - var(--solo-bottom))}
+body.solo-phone.match-playing .arena-head{
+ display:flex;position:absolute;top:env(safe-area-inset-top);left:0;right:0;height:28px;z-index:5;pointer-events:none;
+ background:#0b213bd9;padding:2px var(--solo-edge) 2px var(--solo-left);font-size:clamp(10px,1.5vw,13px)
+}
+body.solo-phone.match-playing .water-controls{
+ position:absolute;left:auto;right:var(--solo-edge);bottom:var(--solo-bottom);transform:none;z-index:6;
+ width:auto;height:auto;border:0;background:transparent;padding:0;pointer-events:none
+}
+body.solo-phone.match-playing #abilityButton{pointer-events:auto;min-height:44px}
+body.solo-phone.match-playing .touch{
+ display:grid;place-items:center;position:fixed;left:var(--solo-left);bottom:var(--solo-bottom);z-index:7;
+ width:clamp(64px,18dvh,106px);height:clamp(64px,18dvh,106px);border-radius:50%;
+ border:2px solid #c2edff99;background:#102b4999;touch-action:none
+}
+body.solo-phone.match-playing .joystick-stick{
+ width:44%;height:44%;border-radius:50%;background:#d4f4ffe6;border:2px solid #4389b6;pointer-events:none
+}
+body.solo-phone #soloPause:not([hidden]){
+ display:block;position:fixed;top:calc(32px + env(safe-area-inset-top));right:var(--solo-edge);z-index:8;
+ font-size:12px;min-height:36px;background:#0b233bde
+}
+@media (max-width:560px){
+ .solo-maps button{flex-direction:column;justify-content:flex-end;align-items:center;gap:0}
+ .solo-maps button small{line-height:1.15}
+ .solo-tools strong{font-size:12px}
+ .solo-tools button,.solo-tools a{padding:5px;font-size:12px}
+}
+@media (orientation:portrait){
+ body.solo-phone[data-solo-state="ready"] .landscape-prompt,
+ body.solo-phone .overlay[data-state="ready"] #start{display:none}
+ body.solo-phone[data-solo-state="ready"] .field{
+  display:flex;flex-direction:column;padding-top:calc(var(--solo-top) + 48px);
+  background:linear-gradient(#102845,#0b192e)
  }
- .solo-tools strong{margin-right:auto;color:#d9f8ff}
- .solo-tools a,.solo-tools button{padding:8px;min-height:36px}
- .solo-tools a{color:#9ce9ff}
- body.solo-mode.solo-settings-open .water-toolbar{
-  display:flex;position:fixed;z-index:11;top:calc(var(--solo-top) + 50px);left:3%;right:3%;
-  max-height:calc(100dvh - 64px - var(--solo-top));overflow:auto;gap:12px;padding:14px;
-  border:1px solid #587997;border-radius:14px;background:#0e243bf7;box-shadow:0 10px 32px #00132466
+ body.solo-phone[data-solo-state="ready"] .field canvas{width:100%;height:0;min-height:0;flex:1}
+ body.solo-phone .overlay[data-state="ready"]{position:relative;inset:auto;flex:none;padding-top:0}
+ body.solo-phone .overlay[data-state="ready"]>div{grid-template-columns:1fr 1fr}
+ body.solo-phone .overlay[data-state="ready"] .solo-maps{
+  grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(52px,12dvh,115px)
  }
- .solo-mode .water-toolbar :is(.water-brand,.quick-nav,.solo-map-original){display:none}
- .solo-mode .water-toolbar .toolbar-actions{flex-wrap:wrap;margin:0}
- .solo-mode .water-toolbar :is(button,select){min-height:36px}
- .solo-mode .roster-panel{z-index:16}
- body.solo-mode .overlay[data-state="ready"]{align-items:end;padding:0 8px max(8px,env(safe-area-inset-bottom))}
- body.solo-mode .overlay[data-state="ready"]>div{
-  width:min(650px,95vw);max-width:100%;display:grid;grid-template-columns:1fr 1fr;gap:7px;
-  background:#0a1c33ee;border:1px solid #87d9f77a;padding:9px;border-radius:16px;
-  max-height:calc(100dvh - 76px);overflow:auto
- }
- .solo-mode .overlay[data-state="ready"] :is(h1,p){display:none}
- .solo-mode .overlay[data-state="ready"] .solo-maps{display:grid;grid-column:1/-1;grid-template-columns:repeat(4,1fr);gap:6px}
- body.solo-mode .overlay[data-state="ready"] button{font-size:14px;font-weight:700;min-height:42px;padding:6px 4px}
- .solo-maps button{--accent:#8adfff;border:1px solid #52718b;background:#1b354e;color:var(--accent)}
- .solo-maps [data-solo-map="blossom"]{--accent:#ffbcd4}
- .solo-maps [data-solo-map="candy"]{--accent:#e4c0ff}
- .solo-maps [data-solo-map="beach"]{--accent:#79f1d6}
- .solo-maps button small{font-size:11px;font-weight:500}
- .solo-maps button[aria-pressed="true"]{background:var(--accent);color:#0a2033;border-color:white}
- body.solo-mode.match-playing .arena-head{display:flex;position:absolute;top:0;left:0;right:0;height:28px;z-index:5;pointer-events:none;padding:2px var(--solo-edge) 2px max(8px,env(safe-area-inset-left));font-size:clamp(10px,1.5vw,13px)}
- body.solo-mode.match-playing .water-controls{position:absolute;left:auto;right:var(--solo-edge);bottom:max(6px,env(safe-area-inset-bottom));transform:none;z-index:6;width:auto;height:auto;border:0;background:transparent;padding:0;pointer-events:none}
- body.solo-mode.match-playing #abilityButton{pointer-events:auto;min-height:44px}
- body.solo-mode.match-playing .touch{position:fixed;left:max(6px,env(safe-area-inset-left));bottom:max(5px,env(safe-area-inset-bottom));z-index:7}
- body.solo-mode #soloPause:not([hidden]){display:block;position:fixed;top:34px;right:var(--solo-edge);z-index:8;font-size:12px;min-height:36px;background:#0b233bde}
- body.solo-mode .overlay[data-state="paused"]{inset:0;align-items:center;z-index:9;background:#03172966}
- body.solo-mode #soloBack:not([hidden]),.solo-mode .solo-return{display:inline-block}
- .solo-mode .overlay[data-state="paused"] button,.solo-mode .results-content button{min-height:42px;margin:3px;padding:7px 12px}
+ body.solo-phone .overlay[data-state="ready"] .solo-maps button{flex-direction:row;gap:6px;align-items:end;justify-content:center}
+ body.solo-phone .overlay[data-state="ready"] #soloRotate{display:block;grid-column:2;grid-row:2;background:#94ebff;color:#062139}
+ body.solo-phone .overlay[data-state="ready"] #chooseCharacter{grid-column:1;grid-row:2}
+ body.solo-phone .overlay[data-state="ready"] .solo-hint{display:block;grid-column:1/-1;font-size:12px;color:#c5e3fb}
+ body.solo-phone.match-playing .landscape-prompt{display:grid;position:fixed;inset:0;z-index:3000;place-items:center;text-align:center;background:#102237f2}
 }

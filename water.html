@@ -11,8 +11,8 @@
 #bootScreen progress{width:100%;accent-color:#70e5ff}
 </style>
 
-<link rel="preload" as="style" href="zodiac.css?v=solo1">
-<link rel="modulepreload" href="zodiac-game.mjs?v=solo1">
+<link rel="preload" as="style" href="zodiac.css?v=0930">
+<link rel="modulepreload" href="zodiac-game.mjs?v=0930">
 <link rel="modulepreload" href="arena-assets-v057.mjs">
 <link rel="modulepreload" href="arena-motion-v057.mjs?v=0926">
 <link rel="modulepreload" href="center-suppliers.mjs?v=0920">
@@ -21,13 +21,13 @@
 <link rel="modulepreload" href="characters.mjs">
 <link rel="modulepreload" href="local-motion.mjs?v=0925">
 <link rel="modulepreload" href="motion-trail.mjs?v=089">
-<link rel="modulepreload" href="multiplayer.mjs?v=hud2">
+<link rel="modulepreload" href="multiplayer.mjs?v=0930">
 <link rel="modulepreload" href="network-playback.mjs?v=0925">
 <link rel="modulepreload" href="reference-arena.mjs?v=0926">
 <link rel="modulepreload" href="supplier-dance.mjs?v=090">
-<link rel="modulepreload" href="version.mjs?v=0929">
+<link rel="modulepreload" href="version.mjs?v=0930">
 <link rel="modulepreload" href="village-layout.mjs?v=0924">
-<link rel="modulepreload" href="zodiac-engine.mjs?v=touch1">
+<link rel="modulepreload" href="zodiac-engine.mjs?v=0930">
 </head>
 <body class="water-game">
 <div id="bootScreen" role="status">
@@ -46,16 +46,16 @@ function bootDelayed(){
 document.querySelector('#bootRetry a').href=location.href;
 setTimeout(bootDelayed,8000);
 </script>
-<link rel="stylesheet" href="zodiac.css?v=solo1">
+<link rel="stylesheet" href="zodiac.css?v=0930">
 <nav class="solo-tools" aria-label="혼자 플레이">
- <strong>혼자 플레이</strong><a href="?online=1">온라인 대전</a>
+ <strong>혼자 플레이</strong><a href="?online=1&amp;v=0.9.30">온라인 대전</a>
  <button id="soloSettings" type="button" aria-expanded="false" aria-controls="soloToolbar">경기 설정</button>
  <button id="soloFull" type="button">전체 화면</button>
 </nav>
 <button type="button" id="soloPause" hidden>Ⅱ 일시 정지</button>
 <header class="water-toolbar" id="soloToolbar">
  <a class="water-brand" href="./">BOMB<span>LINK</span></a>
- <nav class="quick-nav" aria-label="게임 선택"><a href="./" aria-current="page">물폭탄</a><a href="?online=1">온라인 대전</a></nav>
+ <nav class="quick-nav" aria-label="게임 선택"><a href="./" aria-current="page">물폭탄</a><a href="?online=1&amp;v=0.9.30">온라인 대전</a></nav>
  <label class="map-setting solo-map-original">경기장
   <select id="arenaMap" aria-label="물폭탄 경기장 선택">
    <option value="glacier">빙하 경기장</option>
@@ -96,7 +96,7 @@ setTimeout(bootDelayed,8000);
  <div class="scene">
   <img data-src="winter-glacier-village.webp" alt="눈 덮인 산골 마을"><img hidden class="sky" alt="">
   <canvas id="villageSnow" width="1200" height="440" aria-label="마을 적설 배경"></canvas>
-  <div class="scene-label"><b>십이지 수전</b> <span>V0.9.29</span></div>
+  <div class="scene-label"><b>십이지 수전</b> <span>V0.9.30</span></div>
   <div class="snow-label">마을 적설 <b id="snowPercent">0%</b><span class="meter"><i id="snowBar"></i></span></div>
  </div>
  <div class="field" id="arenaField">
@@ -110,7 +110,10 @@ setTimeout(bootDelayed,8000);
     <button type="button" data-solo-map="blossom">벚꽃 <small></small></button>
     <button type="button" data-solo-map="candy">사탕 <small></small></button>
     <button type="button" data-solo-map="beach">해변 <small></small></button>
-   </div><button id="soloBack" type="button" hidden>맵 다시 선택</button><button id="chooseCharacter" type="button">캐릭터 · 소</button><button id="start" class="primary">경기 시작</button></div></div>
+   </div>
+   <button type="button" id="soloRotate">가로 화면 전환</button>
+   <span class="solo-hint">맵을 고른 뒤 휴대폰을 가로로 돌려 주세요.</span>
+   <button id="soloBack" type="button" hidden>맵 다시 선택</button><button id="chooseCharacter" type="button">캐릭터 · 소</button><button id="start" class="primary">경기 시작</button></div></div>
  </div>
  <div class="supply-status"><span id="blueSupply">블루 성 → 물풍선 준비</span><span id="greenSupply">그린 성 ← 물풍선 준비</span></div>
  <section id="myHpPanel" class="my-hp-panel" aria-label="내 수호자 체력">
@@ -143,14 +146,14 @@ setTimeout(bootDelayed,8000);
 <dialog id="characterDialog" class="character-dialog"><div class="panel-head"><h2>십이지 캐릭터 선택</h2><button id="characterClose" type="button" aria-label="캐릭터 선택 닫기">✕</button></div><p>원하는 동물을 선택하세요. 기본 체력은 같으며 동물마다 고유 능력이 있습니다. E 키 또는 능력 버튼으로 사용하세요.</p><div id="localCharacters"></div></dialog>
 <dialog id="helpDialog"><div class="panel-head"><h2>게임 방법</h2><button id="helpClose" aria-label="도움말 닫기">✕</button></div>
  <p>경기 시작 전 원하는 십이지 캐릭터를 선택하세요. 온라인에서는 참가자마다 서로 다른 캐릭터를 선택합니다.</p>
- <p>방향키로 이동하고 아군 진영에 보급된 물풍선을 받으세요. 블루 팀은 오른쪽, 그린 팀은 왼쪽 상대 진영으로 던집니다.</p>
+ <p>방향키나 조이스틱으로 이동하세요. 바닥에 떨어진 아군 물풍선에 캐릭터가 닿으면 바로 획득합니다. 블루 팀은 오른쪽, 그린 팀은 왼쪽 상대 진영으로 던집니다.</p>
  <p>스페이스바를 누르면 거리 바늘과 경기장의 역삼각형 착탄 표시가 함께 움직입니다. 원하는 거리에 바늘이 왔을 때 떼면 즉시 던집니다. 모바일에서는 화면 왼쪽을 드래그해 이동하고, 오른쪽을 길게 눌렀다가 떼어 물풍선을 발사하세요. 이동 중에는 손가락을 떼지 않고 방향을 바꿀 수 있습니다.</p>
  <p>양쪽 성의 물 대포는 20초마다 상대 진영의 빨간 6×6 범위에 발사합니다. 대포알이 도착하면 범위 안 상대에게 150 피해를 줍니다.</p>
  <p>물은 기본 가로 2×세로 3칸에 15초 남습니다. 빙하 경기장에서는 몬스터가 15초마다 얼음판을 깨고 올라와 각 팀에 아이템 3개씩을 떨어뜨리고 현재 팀별 남은 체력을 표시합니다. 산타도 10초마다 양 팀에 보급품을 떨어뜨립니다. 번개만 주워도 발사할 수 있으며, 물풍선을 함께 들고 있으면 둘을 함께 발사합니다. 착탄 지점과 연결된 물에 5초간 전기가 흐르고, 위의 수호자는 초당 30 피해를 받습니다.</p>
  <p>신발은 15초간 속도 +30%, 물약은 20초간 범위를 4×5부터 최대 7×8까지 늘립니다. 물폭탄은 10초간 물풍선 하나로 세 번 던집니다.</p>
  <p>대포는 상대 전원에게 150 피해를 줍니다. 파란 캡슐은 10초간 방향 반전 또는 속도 -40%를 적용합니다. 빨간 캡슐은 신발, 물약, 물폭탄 중 서로 다른 두 효과를 적용합니다.</p>
- <p>양쪽 성은 팀 인원에 비례해 물풍선을 더 자주 보급합니다. 중앙 빙하벽은 116초에 걸쳐 녹으며 경기 중에는 건널 수 없습니다. 자기 팀 물풍선을 주워 발로 차세요. 경기는 116초이며 눈이 산기슭까지 쌓이면 남은 체력으로 승패를 판정합니다. 내 체력은 경기장 하단에 표시되며 300 이하에서는 경고가 표시됩니다. P 키로 일시 정지합니다.</p>
+ <p>양쪽 성은 팀 인원에 비례해 물풍선을 더 자주 보급합니다. 중앙 빙하벽은 116초에 걸쳐 녹으며 경기 중에는 건널 수 없습니다. 자기 팀 물풍선을 주워 발로 차세요. 경기 시간은 빙하 116초, 벚꽃 70초, 사탕 50초, 해변 80초입니다. 시간이 끝나면 남은 체력으로 승패를 판정합니다. 내 체력은 경기장 왼쪽 위에 표시되며 300 이하에서는 경고가 표시됩니다. P 키로 일시 정지합니다.</p>
 </dialog>
-<script type="module" onerror="bootDelayed()" src="zodiac-game.mjs?v=solo1"></script>
+<script type="module" onerror="bootDelayed()" src="zodiac-game.mjs?v=0930"></script>
 </body></html>
 

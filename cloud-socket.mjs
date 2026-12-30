@@ -1,5 +1,5 @@
 import {connectionRoute} from './connection-route.mjs';
-import {Rooms} from './cloud-rooms.mjs?v=touch1';
+import {Rooms} from './cloud-rooms.mjs?v=0930';
 import {session} from './cloud-session.mjs';
 import {Bus} from './cloud-bus.mjs';
 
@@ -55,9 +55,10 @@ export class CloudSocket{
    if(!this.host?.room)return;
    let last=performance.now(),snapshot=last;
    this.tick=setInterval(()=>{
-    const now=performance.now();rooms.tick(Math.min(.25,(now-last)/1000));last=now;
-    if(now-snapshot>=33){
-     snapshot=now-(now-snapshot)%33;
+    const now=performance.now(),pickedUp=rooms.tick(Math.min(.25,(now-last)/1000));last=now;
+    // Bring the next snapshot forward on contact, then resume normal pacing.
+    if(pickedUp||now-snapshot>=33){
+     snapshot=pickedUp?now:now-(now-snapshot)%33;
      for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
     }
    },8);

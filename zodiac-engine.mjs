@@ -1,3 +1,4 @@
+import {touchingSupply} from './balloon-contact.mjs?v=0930';
 import {winnerForTotals} from './match-results.mjs?v=0929';
 import {activateAbility,abilityDamage} from './zodiac-abilities.mjs?v=093';
 import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=0920';
@@ -198,11 +199,21 @@ export class ZodiacGame {
   return true;
  }
  collect(p){
-  // Grid positions reserve the next cell at move start. Collect only when
-  // the feet actually arrive there, not while still running from the last cell.
+  if(p.hp<=0)return;
+  // The grid reserves the destination before the sprite moves. Check its
+  // interpolated body every simulation tick, including while changing cells.
+  if(!p.ammo&&this.supplies.length){
+   const pos=visualPosition(p,this.elapsed);
+   const i=touchingSupply(this.supplies,p.team,pos,this.map,this.teamSize,this.elapsed);
+   if(i>=0){
+    const [{x,y}]=this.supplies.splice(i,1);
+    p.ammo=p.doubleUntil>this.elapsed?3:1;
+    p.balloonPickup={at:this.elapsed,x,y,px:pos.x,py:pos.y};
+    this.event('supply',x,y);
+   }
+  }
+  // Lightning and bonus items still require arrival at their tile.
   if(p.motion&&this.elapsed+1e-8<p.motion.at+p.motion.duration)return;
-  const i=this.supplies.findIndex(s=>s.team===p.team&&s.x===p.x&&s.y===p.y&&supplyReady(s,this.elapsed));
-  if(i>=0&&!p.ammo){this.supplies.splice(i,1);p.ammo=p.doubleUntil>this.elapsed?3:1;p.balloonPickup={at:this.elapsed,x:p.x,y:p.y};this.event('supply',p.x,p.y);}
   const j=this.lightning.findIndex(l=>l.x===p.x&&l.y===p.y&&pickupAlive(l,this.elapsed));
   if(j>=0&&!p.charged){this.lightning.splice(j,1);p.charged=true;this.event('pickup',p.x,p.y);}
   const k=this.items.findIndex(item=>item.team===p.team&&item.x===p.x&&item.y===p.y&&itemReady(item,this.elapsed));
