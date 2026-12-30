@@ -329,7 +329,11 @@ dialog{width:min(440px,92vw)}dialog p{margin:9px 0;font-size:.9rem}dialog::backd
  body.match-playing .net-exit{top:30px}
 }
 
-/* Touching the play surface charges and releases a kick. */
+/* Split touch uses the screen halves, including space outside the canvas. */
+body.match-playing .arena{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse) and (orientation:landscape){
+ body.match-playing #touchKick{display:none}
+}
 @media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
  body.match-playing .arena{--match-controls:0px}
  body.match-playing .field{bottom:0}

@@ -141,7 +141,7 @@ let sound=music.enabled,last=0,anim=0,previousState='',uiClock=0,powerClock=0,la
 let mobileKick=null;
 let touchProbe=null;
 if(new URLSearchParams(location.search).get('touchDebug')==='1'){
- import('./touch-diagnostics.mjs?v=count1').then(({mountProbe})=>{touchProbe=mountProbe(chargePower);})
+ import('./touch-diagnostics.mjs?v=split1').then(({mountProbe})=>{touchProbe=mountProbe(chargePower);})
   .catch(err=>console.warn('Touch diagnostics unavailable',err));
 }
 const chargeInput=createChargeInput({
@@ -760,6 +760,7 @@ for(const [id,[name,english]] of GUARDIANS.entries()){
 function updateUI(){
  document.body.classList.toggle('match-playing',['countdown','running','paused'].includes(game.state));
  if(game.state!=='running'&&chargeInput.current)cancelCharge();
+ if(!['running','countdown'].includes(game.state)||game.spectating)clearSurface();
  const seconds=Math.ceil(Math.max(0,durationForMap(game.map)-game.elapsed));
  $('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
  const [a,b]=game.totals();$('blueTotal').textContent=Math.ceil(a);$('greenTotal').textContent=Math.ceil(b);
@@ -897,39 +898,82 @@ window.addEventListener('keyup',e=>{keys.delete(e.code);sendDirection();if(e.cod
 window.addEventListener('blur',()=>{cancelCharge();joystickPointer=null;stick.style.transform='translate(0px,0px)';keys.clear();touchDirections.clear();touch.clear();sendDirection();if(!online&&game.state==='running'){game.pause();updateUI();}});
 const touchDirections=createTouchDirections(dir=>{touch.clear();if(dir!==undefined)touch.add(dir);sendDirection();});
 const joystick=$('mobileJoystick'),stick=$('joystickStick');let joystickPointer=null;
-function updateJoystick(e){
- const rect=joystick.getBoundingClientRect(),r=rect.width*.36;
- const v=joystickVector(e.clientX-(rect.left+rect.width/2),e.clientY-(rect.top+rect.height/2),r);
+// One movement owner. Re-anchor at each accepted drag, so reversing never
+// requires travelling back to the initial contact point.
+let padRect=null,dragX=0,dragY=0,dragDir,dragRadius=0;
+function applyDirection(id,v){
  stick.style.transform='translate('+v.x+'px,'+v.y+'px)';
- if(v.direction===undefined)touchDirections.up(e.pointerId);else touchDirections.down(e.pointerId,v.direction);
+ if(v.direction===dragDir)return;
+ dragDir=v.direction;
+ if(dragDir===undefined)touchDirections.up(id);else touchDirections.down(id,dragDir);
+}
+function startMove(e,onPad){
+ if(joystickPointer!==null||game.spectating||!['running','countdown'].includes(game.state))return;
+ e.preventDefault();
+ const rect=joystick.getBoundingClientRect();
+ padRect=onPad?rect:null;
+ joystickPointer=e.pointerId;dragX=e.clientX;dragY=e.clientY;dragDir=undefined;
+ dragRadius=rect.width*.36||26;
+ const surface=onPad?joystick:e.target;
+ try{surface.setPointerCapture?.(e.pointerId);}catch{}
+ if(onPad)applyDirection(e.pointerId,joystickVector(dragX-rect.left-rect.width/2,dragY-rect.top-rect.height/2,dragRadius));
+}
+function updateJoystick(e){
+ if(e.pointerId!==joystickPointer)return;
+ e.preventDefault();
+ if(padRect){
+  const px=e.clientX-padRect.left-padRect.width/2,py=e.clientY-padRect.top-padRect.height/2;
+  applyDirection(e.pointerId,joystickVector(px,py,dragRadius));
+  if(Math.hypot(px,py)>padRect.width/2){
+   padRect=null;dragX=e.clientX;dragY=e.clientY;
+  }
+  return;
+ }
+ const dx=e.clientX-dragX,dy=e.clientY-dragY,d=Math.hypot(dx,dy);
+ if(d<6)return;
+ dragX=e.clientX;dragY=e.clientY;
+ applyDirection(e.pointerId,joystickVector(dx/d*dragRadius,dy/d*dragRadius,dragRadius));
 }
 function releaseJoystick(e){
  if(e.pointerId!==joystickPointer)return;
- touchDirections.up(e.pointerId);joystickPointer=null;stick.style.transform='translate(0px,0px)';
+ touchDirections.up(e.pointerId);joystickPointer=null;dragDir=undefined;
+ stick.style.transform='translate(0px,0px)';
 }
-joystick.onpointerdown=e=>{if(joystickPointer!==null)return;e.preventDefault();joystickPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);updateJoystick(e);};
-joystick.onpointermove=e=>{if(e.pointerId===joystickPointer){e.preventDefault();updateJoystick(e);}};
+joystick.onpointerdown=e=>startMove(e,true);
+joystick.onpointermove=updateJoystick;
 joystick.onpointerup=joystick.onpointercancel=joystick.onlostpointercapture=releaseJoystick;
 $('landscapeButton').onclick=()=>tryLandscape(document,screen.orientation);
-// Gameplay touch begins charging anywhere outside interactive UI. Releasing
-// the same finger kicks, while another finger may continue moving the joystick.
 mobileKick=createTouchKick({
- canStart:()=>game.state==='running'&&!game.spectating&&!chargeInput.current&&matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches,
+ canStart:()=>game.state==='running'&&!game.spectating&&!chargeInput.current,
  begin:()=>beginCharge('surface'),
  release:()=>releaseCharge('surface'),cancel:()=>chargeInput.cancel('surface')
 });
+// Decide the role on pointerdown only. Never transfer ownership at mid-screen.
 document.addEventListener('pointerdown',e=>{
- const excluded=!!e.target.closest?.('#mobileJoystick,button,input,select,textarea,a,dialog,.online-panel,.landscape-prompt,.roster-panel,summary,details');
- if(mobileKick.down({pointerType:e.pointerType,pointerId:e.pointerId,excluded})){e.preventDefault();}
+ if(e.pointerType!=='touch'||e.pointerId===joystickPointer||game.spectating)return;
+ if(e.target.closest?.('#mobileJoystick,button,input,select,textarea,a,dialog,.online-panel,.landscape-prompt,.roster-panel,summary,details,[contenteditable]'))return;
+ if(e.clientX<window.innerWidth/2){startMove(e,false);return;}
+ if(mobileKick.down(e)){
+  e.preventDefault();
+  try{e.target.setPointerCapture?.(e.pointerId);}catch{}
+ }
 },{passive:false});
-document.addEventListener('pointerup',e=>mobileKick.up(e));
-document.addEventListener('pointercancel',e=>mobileKick.cancel(e));
-document.addEventListener('lostpointercapture',e=>mobileKick.cancel(e));
-window.addEventListener('blur',()=>mobileKick.clear());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)mobileKick.clear();});
+document.addEventListener('pointermove',updateJoystick,{passive:false});
+document.addEventListener('pointerup',e=>{releaseJoystick(e);mobileKick.up(e);});
+for(const type of ['pointercancel','lostpointercapture']){
+ document.addEventListener(type,e=>{releaseJoystick(e);mobileKick.cancel(e);});
+}
+function clearSurface(){
+ if(joystickPointer!==null)releaseJoystick({pointerId:joystickPointer});
+ mobileKick.clear();
+}
+window.addEventListener('blur',clearSurface);
+window.addEventListener('orientationchange',clearSurface);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearSurface();});
 const touchThrow=$('touchKick');
 const buttonOwner=id=>'button:'+id;
 touchThrow.onpointerdown=e=>{
+ if(e.pointerType==='touch'&&e.clientX<window.innerWidth/2){startMove(e,false);return;}
  e.preventDefault();
  if(beginCharge(buttonOwner(e.pointerId)))touchThrow.setPointerCapture(e.pointerId);
 };

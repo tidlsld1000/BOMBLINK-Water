@@ -56,7 +56,7 @@ export function mountProbe(power){
  function clear(){fingers.clear();}
  document.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||(panel.hidden&&!countdown))return;
-  const role=e.target.closest?.('#mobileJoystick')?'이동':e.target.closest?.('button:not(#touchKick),input,a,dialog')?'기타':'화면';
+  const role=e.target.closest?.('#mobileJoystick')?'이동':e.target.closest?.('button:not(#touchKick),input,a,dialog')?'기타':e.clientX<window.innerWidth/2?'이동':'화면';
   fingers.set(e.pointerId,role);
  },true);
  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
