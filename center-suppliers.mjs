@@ -1,7 +1,9 @@
 import {drawArenaBreak} from './arena-break.mjs?v=085';
 import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,installSupplierClear,installSupplierDance} from './supplier-dance.mjs?v=090';
 // Shared timing for authoritative supply events and their presentation.
-export const CENTER_MAPS=['beach','candy','blossom'];
+import {isNewArena} from './arena-tiles.mjs?v=0931';
+export const CENTER_MAPS=['beach','candy','blossom','space','aqua'];
+const fliesIn=map=>map==='blossom'||isNewArena(map);
 export const hasCenterSupplier=map=>CENTER_MAPS.includes(map);
 // A single candy or blossom supplier visits every ten seconds.
 // Beach keeps the two established companions.
@@ -11,7 +13,7 @@ export function centerCompanions(map,kind,row){
  return map==='beach'?[{kind:id,row:r-2.1},{kind:(id+1)%4,row:r+2.1}]:[{kind:id,row:r}];
 }
 export function centerTiming(map){
- return map==='blossom'?{entry:4,hold:2,exit:1}:{entry:.8,hold:2,exit:1};
+ return fliesIn(map)?{entry:4,hold:2,exit:1}:{entry:.8,hold:2,exit:1};
 }
 export function centerPhase(map,age){
  const {entry,hold,exit}=centerTiming(map);
@@ -39,7 +41,7 @@ let warmGeneration=0,prepared=new Set(),warmMap=null,warmWorker=null;
 export function prepareSupplierMap(map,canWarm=()=>true){
  if(typeof document==='undefined'||warmMap===map)return;
  warmWorker?.terminate();warmWorker=null;
- if(!hasCenterSupplier(map)||prepared.has(map)){warmGeneration++;warmMap=null;return;}
+ if(!hasCenterSupplier(map)||isNewArena(map)||prepared.has(map)){warmGeneration++;warmMap=null;return;}
  loadSprites(map);
  warmMap=map;const generation=++warmGeneration;
  for(const im of sprites[map]){im.fetchPriority='low';im.decode?.().catch(()=>{});}
@@ -76,10 +78,10 @@ export function prepareSupplierMap(map,canWarm=()=>true){
  }
  fallback();
 }
-const colors={beach:['#7ceaff','#19a9ea','#d1faff'],candy:['#d58b4c','#f1b763','#ffe3a3'],blossom:['#ffb8d4','#f27cae','#fff0f5']};
+const colors={space:['#82edff','#997dff','#ffc05c'],aqua:['#c7fffe','#61dffd','#ffbbe2'],beach:['#7ceaff','#19a9ea','#d1faff'],candy:['#d58b4c','#f1b763','#ffe3a3'],blossom:['#ffb8d4','#f27cae','#fff0f5']};
 const smooth=f=>f*f*(3-2*f);
 export const SUPPLIER_SPRITE_HEIGHT=190*SUPPLIER_SCALE;
-export const SUPPLIER_MAX_HEIGHT=Object.freeze({beach:320,candy:410,blossom:410});
+export const SUPPLIER_MAX_HEIGHT=Object.freeze({beach:320,candy:410,blossom:410,space:410,aqua:410});
 export const SUPPLIER_IDLE_ALPHA=1;
 // Airborne display targets keep the original breach origin on the water,
 // but lift the pair into the clear band above the court. Near the back of
@@ -96,7 +98,7 @@ export function centerVisualPoint(map,buddy,index,project){
   return {...q,airY:air.y,airShift:air.shift,scale:Math.min(q.scale,headroom,SUPPLIER_MAX_HEIGHT.beach/SUPPLIER_SPRITE_HEIGHT)};
  }
  const y=320;
- return {...q,y,scale:Math.min(q.scale,(y-35)/(SUPPLIER_SPRITE_HEIGHT*1.06),SUPPLIER_MAX_HEIGHT[map]/SUPPLIER_SPRITE_HEIGHT)};
+ return {...q,...(isNewArena(map)?{x:836}:{}),y,scale:Math.min(q.scale,(y-35)/(SUPPLIER_SPRITE_HEIGHT*1.06),SUPPLIER_MAX_HEIGHT[map]/SUPPLIER_SPRITE_HEIGHT)};
 }
 export function supplierEntryPose(map,phase,anchor,index=0){
  const {phase:stage,f}=phase,scale=anchor.scale??1;
@@ -111,7 +113,7 @@ export function supplierEntryPose(map,phase,anchor,index=0){
  }
  if(stage!=='enter'||f>=1)return {dx:0,dy:0,k:1};
  const t=smooth(f);
- if(map==='blossom'){
+ if(fliesIn(map)){
   const startX=160+index*125,startY=235+index*48;
   const k=.25+.75*t,dy=(startY-anchor.y)*(1-t)/scale-Math.sin(f*Math.PI)*190;
   return {dx:(startX-anchor.x)*(1-t)/scale,dy:Math.max(dy,(SUPPLIER_SPRITE_HEIGHT*k*scale+25-anchor.y)/scale),k};
@@ -145,7 +147,7 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
  c.save();c.translate(x,y);c.scale(scale,scale);
  const {dx,dy,k}=supplierPresentationPose(map,phase,anchor,options.index??0,elapsed,reduced);
  // No wall or ground shock on blossom. Petals follow the moving fairy.
- if(stage==='enter'&&map==='blossom'){
+ if(stage==='enter'&&fliesIn(map)){
   const n=reduced?10:24;
   c.save();c.globalAlpha=.8*Math.sin(f*Math.PI);
   for(let i=0;i<n;i++){
@@ -154,7 +156,7 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
   }
   c.restore();
  }
- if(stage==='exit'&&map==='blossom'){
+ if(stage==='exit'&&fliesIn(map)){
   const burst=Math.sin(f*Math.PI);c.save();c.globalAlpha=1-f;
   for(let i=0;i<(reduced?12:42);i++){
    const a=i*2.399963,r=22+(i*37%110);
@@ -163,7 +165,7 @@ export function drawCenterSupplier(c,map,anchor,monster,elapsed,reduced=false,op
   c.restore();
  }
  c.save();
- if(stage==='enter'&&map!=='blossom'){
+ if(stage==='enter'&&!fliesIn(map)){
   // The actual ground lip is the lower edge of the opening. The
   // character is never pasted over the surface before it emerges.
   c.beginPath();c.moveTo(-1000,-1400);c.lineTo(1000,-1400);

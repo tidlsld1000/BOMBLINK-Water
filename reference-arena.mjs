@@ -1,7 +1,7 @@
 import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs?v=0926';
 import {EXTRA_MONSTER_BOUNDS} from './arena-assets-v057.mjs';
 import {electricPulse} from './water-visual-style.mjs?v=056';
-import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=0924';
+import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=0931';
 // Camera-aligned reference art. Actors, hit locations and effects all share this mapping.
 export const REF_WIDTH=1672,REF_HEIGHT=941;
 // Use the supplied artwork as-is. Each board has slightly different corners,
@@ -20,7 +20,7 @@ export function referencePoint(x,y,map='glacier'){
   const rect=VILLAGE_ART_RECTS[map],p=villageSourcePoint(map,x,y);
   // The physical floor needs a stronger perspective taper than sprite
   // size; keep the distant guardians readable without shifting their feet.
-  return {x:rect.x+p.x*rect.scale,y:rect.y+p.y*rect.scale,scale:.72+.28*(p.scale-1/villageGeometry[map].perspective)/(1-1/villageGeometry[map].perspective)};
+  return {x:rect.x+p.x*rect.scale,y:rect.y+p.y*rect.scale,...(map==='space'||map==='aqua'?{supplyRadius:31.8}:{}),scale:.72+.28*(p.scale-1/villageGeometry[map].perspective)/(1-1/villageGeometry[map].perspective)};
  }
  const v=Math.max(0,Math.min(1,y/16)),scale=1/(1.20-.20*v),d=v*scale;
  // The winter artwork has no painted checkerboard, but its visible ice
@@ -62,14 +62,32 @@ export function softShadow(c,x,y,rx,ry,alpha=.42){
  g.addColorStop(0,'rgba(17,46,105,'+alpha+')');g.addColorStop(1,'rgba(17,46,105,0)');
  c.fillStyle=g;c.beginPath();c.arc(0,0,1,0,Math.PI*2);c.fill();c.restore();
 }
-export function teamBalloon(c,x,y,size,team=0,charged=false){
- c.save();c.translate(x,y);c.rotate(-.18);let g=c.createRadialGradient(-size*.35,-size*.35,1,0,0,size);
- g.addColorStop(0,charged?'#fffac8':team?'#e8ffac':'#d7f9ff');
- g.addColorStop(.30,charged?'#ffd34c':team?'#79e837':'#38bfff');
- g.addColorStop(1,charged?'#bf7b16':team?'#187b22':'#1751c4');
- c.fillStyle=g;c.beginPath();c.ellipse(0,0,size,size*.88,0,0,Math.PI*2);c.fill();
- c.fillStyle=charged?'#b67f15':team?'#328b2a':'#117ad2';
- c.beginPath();c.moveTo(size*.88,-4);c.lineTo(size*1.22,-7);c.lineTo(size*1.16,6);c.closePath();c.fill();c.restore();
+// Highlights and the reflection on the lower rim follow the balloon at any
+// size. Only a landed supply casts the thin white contact ring.
+const tint=[
+ ['#67ceff','#2186f0','#1535a1','#62dfff'],
+ ['#68edba','#12bb74','#006942','#85ffd2'],
+ ['#fff992','#ffb028','#b44f06','#fff099'],
+ ['#ff8c8d','#ea3643','#9a0b33','#ff9283']
+];
+export function teamBalloon(c,x,y,size,team=0,charged=false,ground=false,color=team){
+ const [light,mid,shade,rim]=tint[charged?2:color];
+ c.save();c.translate(x,y);
+ const matrix=c.getTransform?.();
+ const ratio=matrix?.a&&matrix?.d?Math.abs(matrix.d/matrix.a):1;
+ c.scale(size*Math.sqrt(ratio),size/Math.sqrt(ratio));
+ if(ground){
+  c.beginPath();c.ellipse(0,.83,1.08,.26,0,0,Math.PI*2);
+  c.fillStyle='#0a183c77';c.fill();c.strokeStyle='#ecffff';c.lineWidth=.068;c.stroke();
+ }
+ const g=c.createRadialGradient(-.28,-.42,.06,.05,.03,1.03);
+ for(const [f,t] of [[0,light],[.48,mid],[.84,shade],[1,rim]])g.addColorStop(f,t);
+ c.fillStyle=g;c.beginPath();c.ellipse(0,0,1,.955,0,0,Math.PI*2);c.fill();
+ c.beginPath();c.ellipse(-.32,-.46,.23,.19,-.4,0,Math.PI*2);
+ c.fillStyle='#fffffff3';c.fill();
+ c.beginPath();c.arc(.43,.46,.105,0,Math.PI*2);c.fillStyle='#dcfaffb0';c.fill();
+ c.beginPath();c.ellipse(.08,.12,.78,.69,-.32,.8,1.9);c.strokeStyle=rim+'99';c.lineWidth=.05;c.stroke();
+ c.restore();
 }
 export function monsterVisualPhase(age){
  if(age<0||age>=4.7)return null;

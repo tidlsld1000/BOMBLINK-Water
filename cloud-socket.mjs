@@ -1,30 +1,41 @@
+import {relayIdentity,relayChannel} from './cloud-relay.mjs?v=0931';
 import {connectionRoute} from './connection-route.mjs';
-import {Rooms} from './cloud-rooms.mjs?v=0930';
+import {Rooms} from './cloud-rooms.mjs?v=0931';
 import {session} from './cloud-session.mjs';
 import {Bus} from './cloud-bus.mjs';
 
-async function describe(pc,type){
+// Send the description immediately. ICE candidates discovered later travel
+// independently, including candidates received while applying the remote SDP.
+async function describe(link,type,broadcast){
+ const {pc}=link,held=[];let sent=false;
+ pc.onicecandidate=({candidate})=>{
+  if(!candidate)return;
+  const packet={kind:'ice',candidate:candidate.toJSON()};
+  if(sent)broadcast(packet);else held.push(packet);
+ };
  await pc.setLocalDescription(await (type==='offer'?pc.createOffer():pc.createAnswer()));
- if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
-  const t=setTimeout(resolve,3200);
-  pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);resolve()}};
- });
- return pc.localDescription.sdp;
+ broadcast({kind:type,sdp:pc.localDescription.sdp});sent=true;
+ for(const packet of held)broadcast(packet);
+}
+async function applyDescription(link,description){
+ await link.pc.setRemoteDescription(description);
+ link.remoteReady=true;
+ for(const candidate of link.ice.splice(0))await link.pc.addIceCandidate(candidate).catch(()=>{});
 }
 export class CloudSocket{
  constructor(Transport=Bus,Peer=globalThis.RTCPeerConnection){
   this.Peer=Peer;this.readyState=0;this.links=new Map();
   this.bus=new Transport(()=>{this.readyState=1;this.onopen?.()},()=>this.close(),m=>this.signal(m));
  }
- routeStats(){return connectionRoute(this.peerConnection)}
+ async routeStats(){return this.peer?.relay?{route:'realtime',rtt:null}:connectionRoute(this.peerConnection)}
  emit(obj){if(this.readyState===1)this.onmessage?.({data:JSON.stringify(obj)})}
  error(message){this.emit({type:'error',message})}
  reset(){
   this.rooms=null;
   clearTimeout(this.deadline);clearInterval(this.tick);
-  this.bus.leave();this.pending=null;this.host=null;this.peer=null;this.peerConnection=null;
+  clearTimeout(this.fallback);this.bus.leave();this.pending=null;this.host=null;this.peer=null;this.peerConnection=null;
   const old=[...this.links.values()];this.links.clear();
-  for(const link of old){clearTimeout(link.timer);link.pc.close()}
+  for(const link of old)this.release(link)
  }
  close(code=1006){
   if(this.readyState===3)return;
@@ -47,7 +58,10 @@ export class CloudSocket{
   this.bus.join(code,ok=>{
    if(this.pending!==pending)return;
    if(!ok)return this.fail('Supabase 채널 참가 실패');
-   if(!owner){this.offer(pending);return}
+   if(!owner){
+    this.fallback=setTimeout(()=>this.startRelay(pending),4600);
+    this.offer(pending);return;
+   }
    rooms.code=()=>code;
    const self={readyState:1,bufferedAmount:0,close:()=>this.close(),send:data=>this.deliver(data)};
    this.rooms=rooms;this.host=session(rooms,self,true);
@@ -59,7 +73,7 @@ export class CloudSocket{
     // Bring the next snapshot forward on contact, then resume normal pacing.
     if(pickedUp||now-snapshot>=33){
      snapshot=pickedUp?now:now-(now-snapshot)%33;
-     for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true});
+     for(const room of rooms.rooms.values())if(room.phase==='playing')rooms.snapshot(room,{periodic:true,pickedUp});
     }
    },8);
   });
@@ -67,47 +81,102 @@ export class CloudSocket{
  fail(message){this.reset();this.error(message)}
  deliver(data){
   const m=JSON.parse(data);
-  if(m.type==='welcome'){clearTimeout(this.deadline);this.pending=null}
+  if(m.type==='welcome'){clearTimeout(this.fallback);clearTimeout(this.deadline);this.pending=null}
   if(m.type==='left'||(m.type==='error'&&this.pending))this.reset();
   this.emit(m);
  }
- link(id){
-  const pc=new this.Peer({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
-  const link={pc};this.links.set(id,link);
+ release(link){
+  clearTimeout(link.timer);link.channel?.dispose?.();link.session?.disconnect();link.pc?.close();
+ }
+ link(id,relay=false){
+  const pc=relay?null:new this.Peer({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
+  const link={pc,id,ice:[]};this.links.set(id,link);
   const drop=()=>{
    if(this.links.get(id)!==link)return;
-   this.links.delete(id);clearTimeout(link.timer);link.session?.disconnect();pc.close();
+   this.links.delete(id);this.release(link);
    if(!this.host){
-    if(this.pending)this.fail('직접 연결 실패. 다른 네트워크에서 시도하세요.');
+    if(this.pending&&!relay&&!this.peer)this.startRelay(this.pending);
+    else if(this.pending)this.fail('방 연결이 중단됐습니다. 다시 참가해 주세요.');
     else this.close();
    }
   };
-  link.drop=drop;link.timer=setTimeout(drop,12000);
-  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))drop()};
+  link.drop=drop;link.timer=setTimeout(drop,12500);
+  if(pc)pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))drop()};
   return link;
+ }
+ postSignal(link,message){
+  if(this.links.get(link.id)===link)this.bus.broadcast({...message,id:link.id});
  }
  async offer(p){
   try{
    const link=this.link(p.id),channel=link.pc.createDataChannel('game',{ordered:true});
    channel.onclose=link.drop;
    channel.onopen=()=>{
-    if(this.pending!==p)return;
-    clearTimeout(link.timer);this.peer=channel;this.peerConnection=link.pc;channel.send(p.raw);
+    if(this.pending!==p||p.relay||this.peer||this.links.get(link.id)!==link)return;
+    clearTimeout(this.fallback);clearTimeout(link.timer);
+    this.peer=channel;this.peerConnection=link.pc;channel.send(p.raw);
    };
    channel.onmessage=e=>{if(this.peer===channel)this.deliver(e.data)};
-   const sdp=await describe(link.pc,'offer');
-   if(this.pending===p)this.bus.broadcast({kind:'offer',id:p.id,sdp});
-  }catch{if(this.pending===p)this.fail('WebRTC 연결을 시작하지 못했습니다.')}
+   await describe(link,'offer',m=>this.postSignal(link,m));
+  }catch{if(this.pending===p)this.startRelay(p)}
+ }
+ async startRelay(p){
+  if(!p||p.owner||this.pending!==p||this.peer||p.relay)return;
+  clearTimeout(this.fallback);p.relay=true;
+  const old=this.links.get(p.id);
+  if(old){this.links.delete(p.id);this.release(old)}
+  // A new id prevents late RTC events from affecting the relay.
+  p.id=crypto.randomUUID();
+  const link=this.link(p.id,true);
+  try{
+   link.identity=await relayIdentity();
+   this.postSignal(link,{kind:'relayRequest',pub:link.identity.pub});
+  }catch{if(this.pending===p)this.fail('보조 연결을 시작할 수 없습니다. HTTPS 접속을 확인하세요.')}
+ }
+ async openRelay(link,m,host){
+  try{
+   if(host)link.identity=await relayIdentity();
+   const key=await link.identity.connect(m.pub);
+   if(this.links.get(link.id)!==link)return;
+   const channel=link.channel=relayChannel({bus:this.bus,id:link.id,key,host,onDrop:link.drop,onData:data=>{
+    if(this.links.get(link.id)!==link)return;
+    if(host){
+     link.session.receive(data);
+     if(link.session.room)clearTimeout(link.timer);
+    }else this.deliver(data);
+   }});
+   if(host){
+    link.session=session(this.rooms,channel);
+    this.postSignal(link,{kind:'relayAccept',pub:link.identity.pub});
+   }else{
+    clearTimeout(link.timer);this.peer=channel;channel.send(this.pending.raw);
+   }
+  }catch{link.drop()}
  }
  async signal(m){
-  if(!m||typeof m.sdp!=='string'||m.sdp.length>16000||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return;
-  const id=m.id;
-  if(m.kind==='answer'&&this.pending?.id===id&&!this.host){
-   const link=this.links.get(id);
-   if(link&&!link.answered){link.answered=true;try{await link.pc.setRemoteDescription({type:'answer',sdp:m.sdp})}catch{link.drop()}}
+  if(!m||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return;
+  const id=m.id,existing=this.links.get(id);
+  if(m.kind==='packet'){existing?.channel?.receive(m);return}
+  if(m.kind==='relayRequest'&&this.host&&!existing&&this.links.size<24){
+   return this.openRelay(this.link(id,true),m,true);
+  }
+  if(m.kind==='relayAccept'&&this.pending?.relay&&this.pending.id===id&&existing?.identity&&!existing.answered){
+   existing.answered=true;return this.openRelay(existing,m,false);
+  }
+  if(m.kind==='ice'){
+   const q=m.candidate;
+   if(!existing?.pc||typeof q?.candidate!=='string'||q.candidate.length>2048)return;
+   if(existing.remoteReady)try{await existing.pc.addIceCandidate(q)}catch{}
+   else if(existing.ice.length<48)existing.ice.push(q);
    return;
   }
-  if(!this.host||m.kind!=='offer'||this.links.has(id)||this.links.size>=24)return;
+  if(typeof m.sdp!=='string'||m.sdp.length>16000)return;
+  if(m.kind==='answer'&&this.pending?.id===id&&!this.host&&existing?.pc&&!existing.answered){
+   existing.answered=true;
+   try{await applyDescription(existing,{type:'answer',sdp:m.sdp})}catch{existing.drop()}
+   return;
+  }
+  if(!this.host||m.kind!=='offer'||existing||this.links.size>=24)return;
   let link;
   try{
    link=this.link(id);const pc=link.pc;
@@ -124,9 +193,8 @@ export class CloudSocket{
      if(client.room)clearTimeout(link.timer);
     };
    };
-   await pc.setRemoteDescription({type:'offer',sdp:m.sdp});
-   const sdp=await describe(pc,'answer');
-   if(this.links.get(id)===link)this.bus.broadcast({kind:'answer',id,sdp});
+   await applyDescription(link,{type:'offer',sdp:m.sdp});
+   await describe(link,'answer',m=>this.postSignal(link,m));
   }catch{link?.drop()}
  }
 }

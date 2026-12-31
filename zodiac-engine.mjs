@@ -1,16 +1,17 @@
-import {touchingSupply} from './balloon-contact.mjs?v=0930';
+import {fieldObject,dividerAt} from './arena-tiles.mjs?v=0931';
+import {touchingSupply} from './balloon-contact.mjs?v=0931';
 import {winnerForTotals} from './match-results.mjs?v=0929';
 import {activateAbility,abilityDamage} from './zodiac-abilities.mjs?v=093';
-import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=0920';
+import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=0931';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
-import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=0924';
+import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=0931';
 import {CANDY_FOREST_ORIGIN} from './candy-supply.mjs?v=079';
 import {BALLOON_FLIGHT,supplyReady,itemReady,pickupAlive,addLifetime,itemLanding} from './pickup-lifetime.mjs?v=091';
 export { GUARDIANS };
 // Local water arena simulation.
 export const COUNTDOWN_DURATION=3;
 export const WIDTH=24, HEIGHT=16, DURATION=116, MAX_HP=700, WATER_LIFE=15, ELECTRIC_LIFE=5, ELECTRIC_DPS=30;
-export const MAP_DURATIONS=Object.freeze({glacier:116,blossom:70,candy:50,beach:80});
+export const MAP_DURATIONS=Object.freeze({glacier:116,blossom:70,candy:50,beach:80,space:70,aqua:60});
 export const durationForMap=map=>MAP_DURATIONS[map]??DURATION;
 export const SUPPLY_INTERVAL=4/1.5, THROW_COOLDOWN=1.25/1.5, MAX_SUPPLIES=8;
 // Interpolate between reserved grid positions at a constant speed for rendering.
@@ -63,11 +64,11 @@ export const castleArea=team=>({x:team?22:0,y:7,w:2,h:4});
 export const castleTile=(x,y,map='glacier')=>isVillageMap(map)?villageCastleTile(map,x,y):(x<=1||x>=22)&&y>=7&&y<=10;
 // The redesigned glacier keeps the play field clear around its central wall.
 export const OBSTACLES=Object.freeze([]);
-export const obstacleAt=(x,y)=>OBSTACLES.find(o=>x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h);
+export const obstacleAt=(x,y,map='glacier')=>fieldObject(map,x,y)??OBSTACLES.find(o=>x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h);
 export const glacierStrength=time=>Math.max(0,Math.min(1,1-time/DURATION));
 export const glacierTile=(x,y)=>inside(x,y)&&x===11;
-export const ARENA_MAPS=Object.freeze(['glacier','blossom','candy','beach']);
-export const isVillageMap=map=>['blossom','candy','beach'].includes(map);
+export const ARENA_MAPS=Object.freeze(['glacier','blossom','candy','beach','space','aqua']);
+export const isVillageMap=map=>['blossom','candy','beach','space','aqua'].includes(map);
 // Retain the former garden for local legacy callers while excluding it from
 // the selectable maps and online room creation.
 const supportedMap=map=>ARENA_MAPS.includes(map)||map==='garden';
@@ -94,15 +95,16 @@ export function auroraTile(x,y){
  const localX=x<12?x:WIDTH-1-x;
  return auroraHalf.get(key(localX,y))??null;
 }
-// The four playable arenas share the same integer movement classification.
+// The playable arenas share the same integer movement classification.
  // The glacier's final visual melt must not open the physical divider.
 export function movementCellType(map,x,y){
  if(!inside(x,y))return 'outside';
- if(x===11)return 'divider';
+ const center=dividerAt(map,y);
+ if(x===center)return 'divider';
  if(castleTile(x,y,map))return 'castle';
  if(isVillageMap(map)&&villageOffCourt(map,x,y))return 'edge';
- if(obstacleAt(x,y))return 'obstacle';
- return x<11?'blue':'green';
+ if(obstacleAt(x,y,map))return 'obstacle';
+ return x<center?'blue':'green';
 }
 export function wall(x,y,time=0,map='glacier'){
  if(ARENA_MAPS.includes(map)){const type=movementCellType(map,x,y);return type!=='blue'&&type!=='green';}
@@ -120,13 +122,13 @@ export function canPlayerStep(map,team,x,y,nx,ny,time=0){
 const distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 // Throws always travel toward the opposing side, independently of movement facing.
 export const teamThrowDirection=team=>team===0?1:3;
-export const enemyTerritory=(team,x,map='glacier')=>team===0?x>=(map==='glacier'||isVillageMap(map)?12:13):x<=10;
+export const enemyTerritory=(team,x,map='glacier',y=6)=>map==='space'?(team===0?x>dividerAt(map,y):x<dividerAt(map,y)):team===0?x>=(map==='glacier'||isVillageMap(map)?12:13):x<=10;
 // A triangular wave sweeps from short to long and back while the key is held.
 export function chargePower(seconds){
  const phase=Math.max(0,seconds)/1.15%2;
  return phase<=1?phase:2-phase;
 }
-const inThrowLine=(p,q,map)=>p.y===q.y&&enemyTerritory(p.team,q.x,map)&&(q.x-p.x)*(p.team===0?1:-1)>0;
+const inThrowLine=(p,q,map)=>p.y===q.y&&enemyTerritory(p.team,q.x,map,q.y)&&(q.x-p.x)*(p.team===0?1:-1)>0;
 const neighbors=(x,y)=>DIRECTIONS.map(([dx,dy])=>[x+dx,y+dy]);
 export class ZodiacGame {
  get duration(){return durationForMap(this.map);}
@@ -148,7 +150,10 @@ export class ZodiacGame {
    let x=team?20:3;
    // Perspective crops outer cells in the new village art. Move a spawn
    // inwards until it lies on a real, walkable tile.
-   if(isVillageMap(this.map))while(!this.canOccupy(team,x,y)&&(team?x>12:x<10))x+=team?-1:1;
+   if(isVillageMap(this.map)&&!this.canOccupy(team,x,y)){
+    const cols=Array.from({length:WIDTH},(_,i)=>i).sort((a,b)=>Math.abs(a-x)-Math.abs(b-x));
+    x=cols.find(col=>this.canOccupy(team,col,y));
+   }
    return {id,character,name,english,team,active,x,y,hp:active?MAX_HP:0,damageDealt:0,dir:team?3:1,moveCd:0,throwCd:0,charged:false,ammo:0,speedUntil:0,fistUntil:0,fistStacks:0,doubleUntil:0,reverseUntil:0,slowUntil:0};
   });
   this.water=new Map();this.lightning=[];this.shots=[];this.supplies=[];this.events=[];
@@ -174,18 +179,18 @@ export class ZodiacGame {
   }
   const zone=this.supplyZones[team].shift(),col=zone%3,row=Math.floor(zone/3);
   const candidates=[];
-  const lo=[0,4,8][col],hi=[4,8,11][col];
+  const lo=[0,4,8][col],hi=this.map==='space'&&col===2?WIDTH:[4,8,11][col];
   for(let y=Math.floor(row*HEIGHT/2);y<Math.floor((row+1)*HEIGHT/2);y++)for(let localX=lo;localX<hi;localX++){
    const x=team?WIDTH-1-localX:localX;
-   if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.supplies.some(s=>s.x===x&&s.y===y)&&!this.items.some(i=>i.x===x&&i.y===y))
+   if(this.canOccupy(team,x,y)&&!this.occupied(x,y,-1)&&!this.supplies.some(s=>s.x===x&&s.y===y)&&!this.items.some(i=>i.x===x&&i.y===y))
     candidates.push({x,y});
   }
   // A photographed perspective can crop an outer field region completely.
   // Still supply the team, rather than skip a scheduled drop.
   if(!candidates.length&&isVillageMap(this.map)){
-   for(let y=0;y<HEIGHT;y++)for(let localX=0;localX<11;localX++){
+   for(let y=0;y<HEIGHT;y++)for(let localX=0;localX<WIDTH;localX++){
     const x=team?WIDTH-1-localX:localX;
-    if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.supplies.some(s=>s.x===x&&s.y===y)&&!this.items.some(i=>i.x===x&&i.y===y))candidates.push({x,y});
+    if(this.canOccupy(team,x,y)&&!this.occupied(x,y,-1)&&!this.supplies.some(s=>s.x===x&&s.y===y)&&!this.items.some(i=>i.x===x&&i.y===y))candidates.push({x,y});
    }
   }
   if(!candidates.length)return false;
@@ -252,8 +257,8 @@ export class ZodiacGame {
  dropItems(origin=this.flight?{...flightPoint(this.flight,.5),carrier:this.flight.carrier}:{x:11.5,y:9,z:1.2},count=1){
   for(const team of [0,1]){
    const spots=[];
-   for(let y=1;y<HEIGHT-1;y++)for(let x=team?13:2;x<=(team?21:10);x++)
-    if(!this.isWall(x,y)&&!this.occupied(x,y,-1)&&!this.items.some(i=>i.x===x&&i.y===y))spots.push({x,y});
+   for(let y=1;y<HEIGHT-1;y++)for(let x=2;x<=21;x++)
+    if(this.canOccupy(team,x,y)&&(this.map==='space'||x!==12)&&!this.occupied(x,y,-1)&&!this.items.some(i=>i.x===x&&i.y===y))spots.push({x,y});
    // Place distinct items within each team territory.
    for(let n=0;n<count&&spots.length;n++){
     const index=Math.min(spots.length-1,Math.floor(this.random()*spots.length));
@@ -290,7 +295,7 @@ export class ZodiacGame {
   const p=confirmedPlayer;if(!p||p.hp<=0)return [];
   const sign=p.team===0?1:-1,targets=[];
   for(let x=p.x+sign;inside(x,p.y);x+=sign){
-   if(enemyTerritory(p.team,x,this.map)&&!this.isWall(x,p.y))targets.push({x,y:p.y,distance:Math.abs(x-p.x)});
+   if(enemyTerritory(p.team,x,this.map,p.y)&&!this.isWall(x,p.y))targets.push({x,y:p.y,distance:Math.abs(x-p.x)});
   }
   return targets;
  }
@@ -308,19 +313,19 @@ export class ZodiacGame {
  }
  kick(id){return this.throwBall(id);}
  impact(shot,x,y){
-  if(this.isWall(x,y)||!Number.isInteger(shot.team)||!enemyTerritory(shot.team,x,this.map))return;
+  if(this.isWall(x,y)||!Number.isInteger(shot.team)||!enemyTerritory(shot.team,x,this.map,y))return;
   // Keep the splash centered on the impact. Water can pool under scenery,
   // but solid obstacles remain impassable and do not conduct electricity.
   const size=Math.max(BASE_BLAST_SIZE,Math.min(MAX_BLAST_SIZE,Math.round(shot.size||BASE_BLAST_SIZE)));
   const height=size+1;
-  const minX=shot.team===0?(this.map==='glacier'||isVillageMap(this.map)?12:13):0,maxX=shot.team===0?WIDTH-1:10;
+  const minX=this.map==='space'?0:shot.team===0?(this.map==='glacier'||isVillageMap(this.map)?12:13):0,maxX=this.map==='space'||shot.team===0?WIDTH-1:10;
   const left=Math.max(minX,Math.min(maxX-size+1,x-Math.floor((size-1)/2)));
   const top=Math.max(0,Math.min(HEIGHT-height,y-Math.floor((height-1)/2)));
   const cells=[];
   for(let b=top;b<top+height;b++)for(let a=left;a<left+size;a++){
    // The village images have solid, permanently visible walls. Do not
    // record splash cells underneath their castles or divider.
-   if(isVillageMap(this.map)&&this.isWall(a,b))continue;
+   if(isVillageMap(this.map)&&(!enemyTerritory(shot.team,a,this.map,b)||this.isWall(a,b)))continue;
    cells.push([a,b]);
   }
   for(const [a,b] of cells){
@@ -442,7 +447,7 @@ export class ZodiacGame {
      const progress=this.elapsed-this.monster.start;
      const themed=hasCenterSupplier(this.map),timing=themed?centerTiming(this.map):null;
      const dropAt=themed?timing.entry:2;
-     if(progress+1e-8>=dropAt&&!this.monster.dropped){this.dropItems({x:11.5,y:this.monster.row??this.monsterRow,z:1.2},3);this.monster.dropped=true;}
+     if(progress+1e-8>=dropAt&&!this.monster.dropped){this.dropItems({x:11.5,y:this.monster.row??this.monsterRow,z:1.2,...(['space','aqua'].includes(this.map)?{carrier:'center'}:{})},3);this.monster.dropped=true;}
      if(progress+1e-8>=(themed?timing.entry+timing.hold+timing.exit:MONSTER_DURATION))this.monster=null;
     }
    }

@@ -1,11 +1,11 @@
-import {createInputFeedback} from './input-feedback.mjs';
-import {CloudSocket} from './cloud-socket.mjs?v=0930';
+import {createInputFeedback} from './input-feedback.mjs?v=0931';
+import {CloudSocket} from './cloud-socket.mjs?v=0931';
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
 import {createResultsAcknowledgment} from './results-navigation.mjs?v=0923';
 import {unpackWater} from './snapshot-water.mjs?v=071';
-import {createSnapshotPlayback} from './network-playback.mjs?v=cloud2';
+import {createSnapshotPlayback} from './network-playback.mjs?v=0931';
 import {createCharacterPicker} from './character-picker.mjs?v=0926';
-import {APP_VERSION} from './version.mjs?v=0930';
+import {APP_VERSION} from './version.mjs?v=0931';
 import {GUARDIANS,validCharacter} from './characters.mjs';
 import { PING_INTERVAL_MS, retryDelay, isStale, armConnectionDeadline, createRttTracker } from './connection-health.mjs?v=0922';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
@@ -23,7 +23,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  <div id="netEntry"><p>방장이 나가면 방이 종료됩니다. 참가 시 직접 연결을 위해 방 참가자와 네트워크 주소가 공유될 수 있습니다. 신뢰하는 사람에게만 코드를 공유하세요.</p>
  <label>닉네임 <input id="netName" maxlength="16" autocomplete="nickname" placeholder="닉네임"></label>
  <div class="net-settings"><label>팀당 인원 <select id="netSize"><option value="1">1 vs 1</option><option value="2">2 vs 2</option><option value="3">3 vs 3</option><option value="4">4 vs 4</option><option value="5">5 vs 5</option><option value="6">6 vs 6</option></select></label>
- <label>경기장 <select id="netMap"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option></select></label></div>
+ <label>경기장 <select id="netMap"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option><option value="space">우주전쟁 · 70초</option><option value="aqua">아쿠아 · 60초</option></select></label></div>
  <label>참가할 팀 <select id="netEntryTeam"><option value="auto">자동 배정</option><option value="0">블루팀</option><option value="1">그린팀</option></select></label>
  <button id="netCreate" class="primary">방 만들기</button>
  <label>초대 코드 <input id="netCode" maxlength="6" autocomplete="off" placeholder="6자리 코드"></label>
@@ -36,7 +36,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  <label>초대 주소 <input id="netInviteUrl" readonly></label>
  <section class="net-team-picker" id="netLobbyMapSection">
  <h2>대기실 경기 설정</h2><label>AI 난이도 <select id="netDifficulty"><option value="easy">초급</option><option value="normal">중급</option><option value="hard">고급</option></select></label>
- <label>경기장 <select id="netLobbyMap" aria-label="대기실 경기장"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option></select></label>
+ <label>경기장 <select id="netLobbyMap" aria-label="대기실 경기장"><option value="glacier">빙하 경기장</option><option value="blossom">벚꽃 봄 마을</option><option value="candy">사탕 디저트 마을</option><option value="beach">여름 해변 마을</option><option value="space">우주전쟁 · 70초</option><option value="aqua">아쿠아 · 60초</option></select></label>
  <p id="netLobbyMapStatus" role="status"></p></section>
  <section id="netTeamPicker" class="net-team-picker" aria-label="팀 선택">
  <h2>팀 선택</h2><div class="net-team-options">
@@ -171,7 +171,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
    button.disabled=selected||count>=lobby.size||lobby.phase!=='lobby'||!connected||!compatible;
   }
   $('netRoomCode').textContent=lobby.code;refreshInvite();
-  status(lobby.size+' vs '+lobby.size+' · '+({glacier:'빙하',blossom:'벚꽃 봄 마을',candy:'사탕 디저트 마을',beach:'여름 해변 마을'}[lobby.map]??'빙하')+' · '+lobby.members.filter(m=>m.online).length+'명 접속 · AI '+(lobby.ai??[]).length+'명');
+  status(lobby.size+' vs '+lobby.size+' · '+({glacier:'빙하',blossom:'벚꽃 봄 마을',candy:'사탕 디저트 마을',beach:'여름 해변 마을',space:'우주전쟁',aqua:'아쿠아'}[lobby.map]??'빙하')+' · '+lobby.members.filter(m=>m.online).length+'명 접속 · AI '+(lobby.ai??[]).length+'명');
   const members=$('netMembers');members.replaceChildren();
   for(const team of [0,1]){
    const group=document.createElement('div');group.className='net-team';
@@ -244,7 +244,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
      if(current.peer&&current.routeStats){
       current.routeStats().then(route=>{
        if(socket!==current||!route)return;
-       const label=route.route==='direct'?'직접 연결':route.route==='relay'?'중계 연결':'경로 확인 중';
+       const label=route.route==='realtime'?'Supabase 보조 연결':route.route==='direct'?'직접 연결':route.route==='relay'?'중계 연결':'경로 확인 중';
        const detail=label+(route.rtt!==null?' · ICE '+route.rtt+' ms':'');
        badge.textContent=detail+' · RTT '+sample.latest+' ms';
        $('netLatency').textContent=badge.textContent+' · p50 '+sample.p50+' / p95 '+sample.p95+' ms';

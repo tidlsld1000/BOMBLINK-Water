@@ -1,27 +1,34 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BOMBLINK · 서울 연결 검사</title>
 <style>body{max-width:580px;margin:10vh auto;padding:24px;font:17px/1.7 system-ui;background:#0b172d;color:#eefaff}button,a{font:inherit;color:#75eeff}button{padding:10px 18px;border:1px solid;border-radius:12px;background:#173e60}pre{white-space:pre-wrap}</style>
-<h1>서울 연결 검사</h1><p>같은 브라우저에서 두 클라이언트를 열어 Supabase 방 연결과 WebRTC 경기 시작을 검사합니다. 다른 기기 간 지연시간은 따로 측정해야 합니다.</p>
+<h1>서울 연결 검사</h1><p>같은 브라우저에서 두 클라이언트를 열어 방 생성, 직접 연결 또는 Supabase 보조 연결, 조이스틱 물풍선 획득을 검사합니다. 다른 기기 간 지연시간은 따로 측정해야 합니다.</p>
 <button>검사 시작</button><pre role="status"></pre><a href="./?online=1">온라인 대전 열기</a>
 <script type="module">
-import {CloudSocket} from './cloud-socket.mjs?v=0930';
+import {CloudSocket} from './cloud-socket.mjs?v=0931';
+import {joystickVector} from './mobile-joystick.mjs?v=0913';
 import {Bus} from './cloud-bus.mjs';
 const note=message=>{log.textContent+=message+'\n'};
+const counts={};
 function diagnosticTransport(role){
+ counts[role]={host:0,srflx:0,relay:0};
  return class extends Bus{
   constructor(open,closed,signal){
-   super(()=>{note(role+' 신호 서버 연결');open()},closed,m=>{note(role+' 신호 수신 · '+(m.kind==='offer'?'연결 요청':'연결 응답'));signal(m)});
+   super(()=>{note(role+' 신호 서버 연결');open()},closed,signal);
   }
   join(code,fn){super.join(code,ok=>{note(role+' 방 신호 채널 '+(ok?'참가':'실패'));fn(ok)})}
-  broadcast(message){
-   const counts={host:0,srflx:0,relay:0};
-   for(const match of message.sdp.matchAll(/ typ (host|srflx|relay)/g))counts[match[1]]++;
-   note(role+' 신호 송신 · '+(message.kind==='offer'?'연결 요청':'연결 응답')+' · 연결 후보 '+counts.host+'/'+counts.srflx+'/'+counts.relay+' (로컬/공인/중계)');
-   super.broadcast(message);
+  broadcast(m){
+   if(m.kind==='offer'||m.kind==='answer')note(role+' 직접 연결 '+(m.kind==='offer'?'요청':'응답'));
+   if(m.kind==='ice'){
+    const type=/ typ (host|srflx|relay)/.exec(m.candidate.candidate)?.[1];
+    if(type)counts[role][type]++;
+   }
+   if(m.kind==='relayRequest')note('직접 연결 대기 종료 · Supabase 보조 연결 시도');
+   super.broadcast(m);
   }
  }
 }
 function diagnosticPeer(role){
+ if(!globalThis.RTCPeerConnection)return null;
  return class extends RTCPeerConnection{
   constructor(options){
    super(options);
@@ -51,15 +58,37 @@ button.onclick=async()=>{
   }
   const a=make('방장'),b=make('참가자');
   await until(()=>a.readyState===1&&b.readyState===1);
-  a.post('create',{size:1,name:'Tester A'});
+  a.post('create',{map:'space',size:1,name:'Tester A'});
   await until(()=>a.last_welcome);log.textContent+='방 생성 성공\n';
   b.post('join',{code:a.last_welcome.code,name:'Tester B'});
-  await until(()=>b.last_welcome);log.textContent+='직접 연결과 참가 성공\n';
+  await until(()=>b.last_welcome);
+  for(const [role,n] of Object.entries(counts))note(role+' 연결 후보 '+n.host+'/'+n.srflx+'/'+n.relay+' (로컬/공인/중계)');
+  note((b.peer?.relay?'Supabase 보조 연결':'WebRTC 직접 연결')+' · 참가 성공');
   a.post('ready',{value:true});b.post('ready',{value:true});
   await until(()=>a.last_lobby.members.length===2&&a.last_lobby.members.every(m=>m.ready));
   a.post('start');await until(()=>b.last_state?.state.state==='running');
   b.post('ping',{id:42});await until(()=>b.last_pong?.id===42);
-  log.textContent+='경기 시작과 응답 확인 완료';
+  note('우주전쟁 · 경기 시작과 응답 확인 완료');
+  // Place deterministic drops in this throwaway diagnostic room only.
+  const g=a.host.room.game;
+  g.nextSupply=[100,100];
+  for(const p of g.players)p.ammo=0;
+  g.supplies=[{x:4,y:8,team:0},{x:19,y:8,team:1}].map(s=>({...s,at:g.elapsed,landAt:g.elapsed,expires:g.elapsed+7}));
+  const placed=g.elapsed;
+  a.post('input',{dir:joystickVector(42,0).direction});
+  b.post('input',{dir:joystickVector(-42,0).direction});
+  const collected=c=>{
+   const s=c.last_state?.state;
+   return s?.elapsed>placed&&s.supplies.length===0&&[0,6].every(id=>{
+    const p=s.players[id],hit=p.balloonPickup;
+    return p.ammo===1&&hit?.at>=placed&&hit.y===8&&Math.abs(hit.px-hit.x)>1e-5;
+   });
+  };
+  await until(()=>collected(a)&&collected(b));
+  note('조이스틱 이동 중 물풍선 획득 · 두 클라이언트 일치');
+  b.post('throw',{power:.5});
+  await until(()=>[a,b].every(c=>c.last_state.state.players[6].ammo===0));
+  note('참가자 발사 동기화 완료');
  }catch(e){log.textContent+='실패 · '+e.message+'\n검사 정보에는 IP 주소와 방 코드가 포함되지 않습니다.'}finally{for(const s of sockets)s.close();button.disabled=false}
 };
 </script></html>

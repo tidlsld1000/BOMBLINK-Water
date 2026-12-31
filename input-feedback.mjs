@@ -1,4 +1,4 @@
-import {canPlayerStep,DIRECTIONS} from './zodiac-engine.mjs';
+import {canPlayerStep,DIRECTIONS} from './zodiac-engine.mjs?v=0931';
 import {actionPhase} from './zodiac-animation.mjs?v=0926';
 
 // Visual response only. The network playback still owns every position.

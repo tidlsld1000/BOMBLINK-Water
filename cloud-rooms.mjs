@@ -1,10 +1,10 @@
 import {packMotionTrail} from './motion-trail.mjs';
 const randomBytes=n=>({toString:()=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>v.toString(16).padStart(2,'0')).join('')});
 const randomInt=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
-import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0930';
+import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0931';
 import { validCharacter, DEFAULT_CHARACTERS, assignCharacters } from './characters.mjs';
 import { packWater } from './snapshot-water.mjs';
-import { APP_VERSION } from './version.mjs?v=0930';
+import { APP_VERSION } from './version.mjs?v=0931';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const token=()=>randomBytes(24).toString('hex');
 const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,16):'';
@@ -178,13 +178,15 @@ export class Rooms {
   if(msg.type==='ability')room.game.useAbility(m.id);
   if(msg.type==='throw'&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=1)room.game.throwBall(m.id,msg.power,msg.probe);
  }
- snapshot(room,{periodic=false}={}){
+ snapshot(room,{periodic=false,pickedUp=false}={}){
   const g=room.game;if(!g)return;
   // Only send a periodic full state when the previous outgoing work has
   // drained (including compression). Otherwise that frame is already stale.
   // Reliable initial/final states are deliberately not subject to this policy.
+  const now=performance.now();
   const recipients=[...room.members,...room.spectators].map(m=>m.ws)
-   .filter(ws=>ws?.readyState===1&&(!periodic||ws.bufferedAmount===0));
+   .filter(ws=>ws?.readyState===1&&(!periodic||pickedUp&&ws.bufferedAmount<65536||ws.bufferedAmount===0&&
+    (!ws.relay||now-(ws.lastSnapshot??-Infinity)>=86)));
   if(!recipients.length)return;
   const {elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
   // Only transmit recent movement records; stationary actors cost no
@@ -196,7 +198,7 @@ export class Rooms {
   const payload=JSON.stringify({type:'state',matchId:room.matchId,state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
-  for(const ws of recipients)ws.send(payload);
+  for(const ws of recipients){if(ws.relay)ws.lastSnapshot=now;ws.send(payload);}
  }
  tick(dt){
   const now=Date.now();

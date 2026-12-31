@@ -1,11 +1,11 @@
 // Contact is evaluated on the shared reference canvas before it is resized
 // for a particular device. The room host and solo game use the same shape.
-import {referencePoint} from './reference-arena.mjs?v=0926';
+import {referencePoint} from './reference-arena.mjs?v=0931';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE} from './water-visual-style.mjs?v=058';
 import {supplyReady} from './pickup-lifetime.mjs?v=091';
 
 export const guardianHeight=(size,point)=>(size>=5?140:size>=3?153:182)*point.scale*PLAYER_ART_SCALE;
-export const balloonRadius=point=>19*point.scale*PICKUP_ART_SCALE;
+export const balloonRadius=point=>(point.supplyRadius??19*PICKUP_ART_SCALE)*point.scale;
 
 // A rounded body from head to feet. Ignore the name, shadow, health bar
 // and decorative motion so the result is independent of animation frames.
@@ -13,7 +13,7 @@ function overlaps(foot,h,ball){
  const radius=balloonRadius(ball);
  const dx=ball.x-foot.x;
  const dy=Math.max(0,foot.y-h*.68-ball.y,ball.y-(foot.y-h*.28));
- const rx=h*.36+radius,ry=h*.30+radius*.88;
+ const rx=h*.36+radius,ry=h*.30+radius*.955;
  return dx*dx/(rx*rx)+dy*dy/(ry*ry)<=1;
 }
 

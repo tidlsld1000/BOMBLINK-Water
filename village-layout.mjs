@@ -3,6 +3,10 @@
 // Map every logical column to the visible court, including the outer edge.
 // Castle silhouettes and foreground decorations alone are solid.
 export const VILLAGE_LAYOUTS=Object.freeze({
+ space:{width:1672,height:941,top:266,bottom:897,dividerLeft:[768,768],dividerRight:[828,828],perspective:1.22,
+  floorLeft:[113,113],floorRight:[1543,1543],castleProfile:null,launch:[[350,210],[1322,210]],flat:true},
+ aqua:{width:1672,height:941,top:281,bottom:882,dividerLeft:[942,580],dividerRight:[996,648],perspective:1.22,
+  floorLeft:[81,64],floorRight:[1591,1608],castleProfile:null,launch:[[742,205],[930,205]]},
  candy:{width:1105,height:617,top:220,bottom:557,dividerLeft:[533,516],dividerRight:[566,578],farPitch:38,perspective:1.96,
   // Actual horizontal checkerboard joints in the artwork. The four wide
   // near rows are split into two logical cells to retain the 16-row game.
@@ -18,7 +22,7 @@ const along=(pair,t)=>pair[0]+(pair[1]-pair[0])*t;
 export function villageSourcePoint(map,x,y){
  const g=VILLAGE_LAYOUTS[map];if(!g)return null;
  const v=clamp(y/16);
- let t=v/(g.perspective-(g.perspective-1)*v);
+ let t=g.flat?v:v/(g.perspective-(g.perspective-1)*v);
  if(g.rowEdges){
   const row=v*16,i=Math.min(15,Math.floor(row)),a=g.rowEdges[i],b=g.rowEdges[i+1];
   t=(a+(b-a)*(row-i)-g.top)/(g.bottom-g.top);
@@ -40,6 +44,7 @@ function offCourtImpl(map,x,y){
 function castleTileImpl(map,x,y){
  const g=VILLAGE_LAYOUTS[map];if(!g)return false;
  const foot=villageSourcePoint(map,x+.5,y+.75),profile=g.castleProfile;
+ if(!profile)return false;
  if(foot.y<=profile[0][0]||foot.y>=profile.at(-1)[0])return false;
  let i=1;while(profile[i][0]<foot.y)i++;
  const [a,b]=profile[i-1], [d,e]=profile[i];
