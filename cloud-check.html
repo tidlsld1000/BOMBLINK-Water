@@ -4,14 +4,39 @@
 <h1>서울 연결 검사</h1><p>같은 브라우저에서 두 클라이언트를 열어 Supabase 방 연결과 WebRTC 경기 시작을 검사합니다. 다른 기기 간 지연시간은 따로 측정해야 합니다.</p>
 <button>검사 시작</button><pre role="status"></pre><a href="./?online=1">온라인 대전 열기</a>
 <script type="module">
-import {CloudSocket} from './cloud-socket.mjs';
+import {CloudSocket} from './cloud-socket.mjs?v=0930';
+import {Bus} from './cloud-bus.mjs';
+const note=message=>{log.textContent+=message+'\n'};
+function diagnosticTransport(role){
+ return class extends Bus{
+  constructor(open,closed,signal){
+   super(()=>{note(role+' 신호 서버 연결');open()},closed,m=>{note(role+' 신호 수신 · '+(m.kind==='offer'?'연결 요청':'연결 응답'));signal(m)});
+  }
+  join(code,fn){super.join(code,ok=>{note(role+' 방 신호 채널 '+(ok?'참가':'실패'));fn(ok)})}
+  broadcast(message){
+   const counts={host:0,srflx:0,relay:0};
+   for(const match of message.sdp.matchAll(/ typ (host|srflx|relay)/g))counts[match[1]]++;
+   note(role+' 신호 송신 · '+(message.kind==='offer'?'연결 요청':'연결 응답')+' · 연결 후보 '+counts.host+'/'+counts.srflx+'/'+counts.relay+' (로컬/공인/중계)');
+   super.broadcast(message);
+  }
+ }
+}
+function diagnosticPeer(role){
+ return class extends RTCPeerConnection{
+  constructor(options){
+   super(options);
+   this.addEventListener('connectionstatechange',()=>note(role+' 직접 연결 상태 · '+this.connectionState));
+   this.addEventListener('icecandidateerror',e=>note(role+' 후보 서버 응답 오류 · '+e.errorCode));
+  }
+ }
+}
 const button=document.querySelector('button'),log=document.querySelector('pre');
 button.onclick=async()=>{
  button.disabled=true;log.textContent='서울 Realtime 연결 중…\n';
  const sockets=[];
  try{
-  function make(){
-   const c=new CloudSocket();sockets.push(c);
+  function make(role){
+   const c=new CloudSocket(diagnosticTransport(role),diagnosticPeer(role));sockets.push(c);
    c.onmessage=e=>{const m=JSON.parse(e.data);c['last_'+m.type]=m};
    c.post=(type,data={})=>c.send(JSON.stringify({type,...data}));
    return c;
@@ -24,7 +49,7 @@ button.onclick=async()=>{
     await new Promise(r=>setTimeout(r,50));
    }
   }
-  const a=make(),b=make();
+  const a=make('방장'),b=make('참가자');
   await until(()=>a.readyState===1&&b.readyState===1);
   a.post('create',{size:1,name:'Tester A'});
   await until(()=>a.last_welcome);log.textContent+='방 생성 성공\n';
@@ -35,6 +60,6 @@ button.onclick=async()=>{
   a.post('start');await until(()=>b.last_state?.state.state==='running');
   b.post('ping',{id:42});await until(()=>b.last_pong?.id===42);
   log.textContent+='경기 시작과 응답 확인 완료';
- }catch(e){log.textContent+='실패 · '+e.message}finally{for(const s of sockets)s.close();button.disabled=false}
+ }catch(e){log.textContent+='실패 · '+e.message+'\n검사 정보에는 IP 주소와 방 코드가 포함되지 않습니다.'}finally{for(const s of sockets)s.close();button.disabled=false}
 };
 </script></html>
