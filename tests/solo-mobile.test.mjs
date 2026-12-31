@@ -14,7 +14,7 @@ function fixture(){
  select.addEventListener('change',()=>game.setMap(select.value));
  return {game,buttons,select};
 }
-for(const [map,seconds] of Object.entries({glacier:116,blossom:70,candy:50,beach:80})){
+for(const [map,seconds] of Object.entries({glacier:116,blossom:70,candy:50,beach:80,space:70,aqua:60})){
  test('solo selection, countdown and match lock on '+map,()=>{
   const {game,buttons,select}=fixture();game.setCharacter(4);
   const sync=bindSoloMaps(select,buttons,game,durationForMap);
@@ -36,7 +36,7 @@ test('phone and tablet fill all corners at each landscape size',()=>{
   assert.ok(Math.abs(f.scaleX*1672-w)<1e-6&&Math.abs(f.scaleY*941-h)<1e-6);
  }
 });
-test('both entry points contain the four tiles with unique control IDs',()=>{
+test('both entry points contain all map tiles with unique control IDs',()=>{
  for(const name of ['index.html','water.html']){
   const html=readFileSync(new URL('../'+name,import.meta.url),'utf8');
   assert.deepEqual([...html.matchAll(/data-solo-map="(.*?)"/g)].map(m=>m[1]),[...ARENA_MAPS]);
@@ -62,9 +62,9 @@ test('solo pause and results return to selection without redirecting',t=>{
  controls.soloPause.onclick();ui.sync();assert.equal(game.state,'paused');controls.soloBack.onclick();ui.sync();assert.equal(game.state,'ready');
  game.state='ended';ui.sync();resultButton.onclick();ui.sync();assert.equal(game.state,'ready');assert.equal(closed,1);
 });
-test('four solo rounds can finish and change map without a page reload',()=>{
+test('six solo rounds can finish and change map without a page reload',()=>{
  const game=new ZodiacGame({random:()=>.42});
- for(const map of ['blossom','candy','beach','glacier']){
+ for(const map of ['blossom','candy','beach','glacier','space','aqua']){
   assert.ok(game.setMap(map));assert.equal(game.elapsed,0);assert.ok(game.startCountdown());
   for(let i=0;i<1300&&game.state!=='ended';i++){
    game.step(.1,{dir:Math.floor(i/15)%4,throw:i%14===0,power:.75});
