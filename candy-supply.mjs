@@ -8,7 +8,7 @@ export const CANDY_FOREST_ORIGIN=Object.freeze({
 export const CANDY_ITEM_TRAVEL=1.24;
 export const CANDY_LAUNCH_DELAY=2;
 const clamp=v=>Math.max(0,Math.min(1,v));
-export const itemTravelTime=item=>item.from?.carrier==='candy-forest'?CANDY_ITEM_TRAVEL:.8;
+export const itemTravelTime=item=>item.from?.carrier==='radiance'?1:item.from?.carrier==='meteor'?1.65:item.from?.carrier==='candy-forest'?CANDY_ITEM_TRAVEL:.8;
 export const itemHasLanded=(item,elapsed)=>elapsed-item.at+1e-8>=itemTravelTime(item);
 export function candySupplyPose(item,elapsed,target,origin=CANDY_FOREST_ORIGIN){
  const f=clamp((elapsed-item.at)/CANDY_ITEM_TRAVEL);

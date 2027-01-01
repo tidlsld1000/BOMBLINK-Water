@@ -1,7 +1,9 @@
+import {paintRealm} from './realms.mjs';
+import {setDesertArt,paintDesert} from './desert-world.mjs';
 // Decorations and terrain share the engine's projected locations. All animated
 // events use match time, except for the brief epilogue after simulation stops.
-import {FIELD_OBJECTS,isNewArena} from './arena-tiles.mjs?v=0931';
-import {referencePoint,softShadow} from './reference-arena.mjs?v=0931';
+import {FIELD_OBJECTS,isNewArena} from './arena-tiles.mjs?v=0932';
+import {referencePoint,softShadow} from './reference-arena.mjs?v=0932';
 import {danceFrame} from './supplier-dance.mjs?v=090';
 const W=1672,TAU=2*Math.PI;
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -21,12 +23,19 @@ function fetchSheet(name,init){
 }
 export function prepareWorld(map){
  if(!isNewArena(map))return;
+ if(map==='volcano')fetchSheet('dragon-turn.webp',img=>{sprites.angles=img});
+ if(map==='volcano')fetchSheet('dragon.webp',img=>{sprites.dragon=img});
+ if(map==='sky'||map==='volcano'){fetchSheet(map+'-crew.webp',img=>{crew[map]=img});return}
+ if(map==='desert'){
+  fetchSheet('desert-crew.webp',img=>{crew.desert=img});
+  return;
+ }
  if(map==='space')fetchSheet('space-clean.webp',img=>{sprites.clean=img});
  fetchSheet('arena-atlas.webp',img=>{
   sprites.planet=slice(img,5,13,407,402);
   sprites.ufo=slice(img,415,37,414,341);
   sprites.jet=slice(img,833,86,418,250);
-  sprites.whale=slice(img,0,468,419,310);
+
   sprites.dancer=slice(img,428,424,394,394,150);
   sprites.shell=slice(img,834,437,416,354,148);
   sprites.pillar=slice(img,88,826,256,398,146);
@@ -34,12 +43,13 @@ export function prepareWorld(map){
   sprites.reef=slice(img,838,847,410,371,160);
   crew.space=Array(4).fill(sprites.ufo);
  });
+ if(map==='aqua')fetchSheet('abyss-whale.webp',prepareWhale);
  if(map==='aqua')fetchSheet('aqua-crew.webp',img=>{
   crew.aqua=[[75,42,514,511],[660,2,530,572],[141,585,434,658],[696,575,498,678]]
    .map(rect=>slice(img,...rect,340));
  });
 }
-export const worldReady=map=>!isNewArena(map)||!!crew[map]&&!!sprites.planet&&(map!=='space'||!!sprites.clean);
+export const worldReady=map=>map==='sky'||map==='volcano'?!!crew[map]&&(map!=='volcano'||!!sprites.dragon&&!!sprites.angles):map==='desert'?!!crew.desert:!isNewArena(map)||!!crew[map]&&!!sprites.planet&&(map==='space'?!!sprites.clean:!!sprites.whale);
 export const worldCrew=map=>crew[map];
 function poly(c,points,fill){
  c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fillStyle=fill;c.fill();
@@ -59,6 +69,8 @@ function coral(c,q,w){
 }
 // Baked into the static canvas once per selection.
 export function paintTerrain(c,map,source){
+ if(map==='sky'||map==='volcano'){sprites[map]=source;return}
+ if(map==='desert'){setDesertArt(source);return}
  if(map==='space'){
   // The supplied texture includes sample gameplay markers. Reveal the
   // aligned clean plate only under those markers, retaining the photo.
@@ -73,6 +85,7 @@ export function paintTerrain(c,map,source){
   sprites.core=slice(source,286,9,198,144,252);
   return;
  }
+ deepLight(c);
  const point=(x,y)=>referencePoint(x,y,map);
  for(let i=0;i<43;i++){
   const p=point(11.5,i/42*16);
@@ -194,15 +207,111 @@ function orbit(c,time,p,active,after,reduced,low){
   oval(c,x+Math.sin(i+time)*18,242-f*184,1+rand(i)*1.8,1.4,i%3?'#ffac53bb':'#fff1c7');
  }
 }
+// Trace the temple, distant terraces, statue and arch in the 1672px plate.
+// Restore only this foreground over the moving animal, once per frame.
+function lagoonForeground(canvas){
+ const layer=document.createElement('canvas');layer.width=W;layer.height=244;
+ const b=layer.getContext('2d');
+ const skyline=[[0,116],[33,58],[72,25],[132,2],[151,10],[158,55],[181,91],[191,70],[181,25],[195,3],[213,27],[201,56],[198,93],[237,107],[282,117],[286,92],[291,119],[306,125],[314,175],[395,168],[412,121],[424,164],[490,155],[514,118],[553,106],[566,73],[575,109],[633,105],[663,55],[684,100],[696,96],[699,65],[709,44],[723,67],[724,98],[736,89],[735,55],[742,32],[750,51],[766,46],[773,9],[779,26],[795,13],[803,0],[870,0],[890,19],[897,1],[906,51],[917,27],[923,53],[931,28],[937,57],[933,94],[948,99],[951,66],[964,42],[978,69],[978,103],[990,87],[998,121],[1015,104],[1029,152],[1066,166],[1151,155],[1242,126],[1256,89],[1271,119],[1300,125],[1311,86],[1334,83],[1347,24],[1366,65],[1390,73],[1423,38],[1465,16],[1519,8],[1571,16],[1618,41],[1672,85]];
+ b.beginPath();for(const pt of skyline)b.lineTo(...pt);
+ b.lineTo(W,244);b.lineTo(0,244);b.closePath();
+ // The whale is visible through the opening of the right arch.
+ b.moveTo(1430,135);b.bezierCurveTo(1442,65,1545,43,1580,111);
+ b.lineTo(1578,141);b.lineTo(1520,130);b.lineTo(1508,93);b.lineTo(1495,135);b.closePath();
+ b.clip('evenodd');b.drawImage(canvas,0,0);
+ // Farther rooftops fade into the blue, unlike the solid middle temple.
+ const mist=b.createLinearGradient(0,65,0,196);
+ mist.addColorStop(0,'#000');mist.addColorStop(.55,'#000a');mist.addColorStop(1,'#0000');
+ b.globalCompositeOperation='destination-out';b.fillStyle=mist;
+ b.fillRect(310,0,328,220);b.fillRect(1030,0,272,220);
+ return layer;
+}
+function deepLight(c){
+ c.save();
+ const wash=c.createLinearGradient(0,0,0,941);
+ for(const [at,color] of [[0,'#01102970'],[.22,'#001b3540'],[.36,'#00264349'],[.68,'#00233b30'],[1,'#00133361']])wash.addColorStop(at,color);
+ c.fillStyle=wash;c.fillRect(0,0,W,941);
+ const shade=c.createRadialGradient(836,420,290,836,420,920);
+ shade.addColorStop(0,'#00143100');shade.addColorStop(1,'#00092978');
+ c.fillStyle=shade;c.fillRect(0,0,W,941);
+ c.globalCompositeOperation='screen';
+ glow(c,836,151,200,'#ffbb51',.24,.8);c.restore();
+ sprites.foreground=lagoonForeground(c.canvas);
+}
+const whaleWidth=672,passTime=26;
+// One long, gentle crossing. The cosine term adds a little forward speed
+// on a power stroke without changing the total distance or handoff time.
 export function whalePose(time){
- const cycle=Math.floor(time/13),f=time/13-cycle,dir=cycle%2?-1:1;
- return {dir,x:836+dir*(f-.5)*(W+520),y:118+Math.sin(f*TAU)*28};
+ const cycle=Math.floor(time/passTime),t=time-cycle*passTime,dir=cycle%2?-1:1;
+ const phase=t*TAU/5.2,stroke=.14+.86*(.5+.5*Math.cos(phase/2-.6))**.65;
+ const offset=(t/passTime-.5)*(W+whaleWidth+44)+stroke*8*Math.sin(phase);
+ return {dir,x:836+dir*offset,y:103+Math.sin(t*.47)*5+stroke*2*Math.sin(phase-.6),
+  pitch:.021*Math.sin(t*.47-1.3)+stroke*.015*Math.sin(phase+.8),
+  fin:.069*Math.sin(t*.83-1.4),roll:.13*Math.sin(t*.37),width:whaleWidth,phase,stroke};
+}
+// Joint angles follow the stroke towards the flukes. Projection shortens
+// each bone as it lifts, so the tail keeps its length through the turn.
+export function spine(p,n=36){
+ const joints=[{x:540,y:161}],length=540/n;
+ for(let i=1;i<=n;i++){
+  const s=(i-.5)/n,prev=joints[i-1];
+  const angle=p.stroke*(.27*Math.sin(p.phase-2.1*s)*Math.sin(Math.PI*s)
+    +.37*Math.sin(p.phase-2.65)*clamp((s-.61)*5));
+  joints.push({x:prev.x-length*Math.cos(angle),y:prev.y+length*Math.sin(angle)});
+ }
+ return joints;
+}
+function prepareWhale(img){
+ const body=slice(img,0,0,img.width,img.height,400);
+ const fin=slice(body,0,0,1200,400);
+ const arm=b=>{
+  b.beginPath();b.moveTo(374,374);b.lineTo(535,267);
+  b.bezierCurveTo(629,188,728,161,804,156);b.quadraticCurveTo(849,172,775,214);
+  b.lineTo(723,261);b.lineTo(643,287);b.lineTo(585,354);b.lineTo(390,400);b.closePath();
+ };
+ const a=fin.getContext('2d');a.globalCompositeOperation='destination-in';arm(a);a.fill();
+ const b=body.getContext('2d');b.globalCompositeOperation='destination-out';arm(b);b.fill();
+ b.globalCompositeOperation='destination-over';b.beginPath();b.moveTo(488,199);
+ b.lineTo(828,122);b.lineTo(807,270);b.quadraticCurveTo(703,309,488,256);
+ b.fillStyle='#102c41';b.fill();
+ const pose=document.createElement('canvas');pose.width=1200;pose.height=640;
+ sprites.whale={body,fin,pose};
+}
+function swim(c,p,low){
+ const {pose,body,fin}=sprites.whale;
+ const b=pose.getContext('2d'),n=low?18:36,step=540/n,j=spine(p,n);
+ b.clearRect(0,0,1200,640);b.save();b.translate(0,120);
+ b.drawImage(body,540,0,660,400,540,0,660,400);
+ for(let i=1;i<=n;i++){
+  const a=j[i],v=j[i-1],s=i/n;
+  const scale=1-clamp((s-.56)*4)*(.21+.17*Math.sin(p.phase-2.7)+p.roll*.45);
+  const dx=v.x-a.x;
+  b.save();b.transform(1,(v.y-a.y)/dx,0,scale,a.x,a.y);
+  b.drawImage(body,540-i*step,0,step+1,400,0,-161,dx+1,400);b.restore();
+ }
+ b.translate(778,183);b.rotate(p.fin);b.scale(1,Math.cos(.39+p.roll));b.drawImage(fin,-778,-183);b.restore();
+ c.save();c.translate(p.x,p.y);c.scale(p.dir,1);c.rotate(p.pitch);
+ c.globalAlpha=.87;c.drawImage(pose,-p.width/2,-153.6,p.width,307.2);c.restore();
 }
 function lagoon(c,time,p,reduced,low){
- const {dir,x,y}=whalePose(time);
- c.save();c.translate(x,y);c.scale(dir,1);c.rotate(.14+.073*Math.sin(time*2.25));
- c.globalAlpha=.84;
- if(sprites.whale)c.drawImage(sprites.whale,-208,-98,416,217);
+ const pose=whalePose(time);
+ if(sprites.whale&&sprites.foreground){
+  swim(c,pose,low);
+  c.drawImage(sprites.foreground,0,0);
+ }
+ c.save();c.globalCompositeOperation='screen';
+ for(const side of [-1,1]){
+  c.globalAlpha=.4;
+  const light=c.createLinearGradient(0,0,0,224);
+  light.addColorStop(0,'#72eeff40');light.addColorStop(1,'#4baeff00');
+  for(let j=0;j<6;j++){
+   const a=836+side*(182+42*j+7*Math.sin(time*.42+j));
+   const b=a+side*(130+31*j+18*Math.sin(time*.54+j));
+   poly(c,[[a,0],[a+8+j,0],[b+40+j*2,224],[b,224]],light);
+  }
+  c.globalAlpha=1;
+  glow(c,836+side*288,0,278,'#2ebaff',.31,.57);
+ }
  c.restore();
  for(let i=0;i<(low?24:72);i++){
   const bx=rand(i)*W+Math.sin(time+i)*14,by=252-(rand(i+31)*252+time*(19+i%22))%266;
@@ -225,6 +334,8 @@ function lagoon(c,time,p,reduced,low){
  }
 }
 export function paintWorld(c,map,game,after,reduced,low){
+ if(map==='sky'||map==='volcano'){paintRealm(c,game,sprites[map],crew[map],reduced,low,sprites.dragon,after,sprites.angles);return}
+ if(map==='desert'){paintDesert(c,game,crew.desert,reduced,low);return}
  const p=game.state==='ended'?1:clamp(game.elapsed/game.duration);
  const time=reduced?0:game.elapsed;
  c.save();

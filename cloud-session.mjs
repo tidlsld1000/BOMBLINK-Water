@@ -13,6 +13,7 @@ export function session(rooms,ws,owner=false){
     if(['create','join','resume','spectate'].includes(msg.type)){
      if((msg.type==='create')!==owner)throw Error('잘못된 방 요청');
      if(room)throw Error('먼저 방에서 나가세요.');
+     ws.fastPlay=msg.fastPlay===true;
      room=rooms[msg.type](ws,msg);member=[...room.members,...room.spectators].find(m=>m.ws===ws);return;
     }
     if(!room||!member||member.ws!==ws)throw Error('먼저 방에 참가하세요.');

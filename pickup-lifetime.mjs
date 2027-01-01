@@ -1,4 +1,4 @@
-import {itemTravelTime} from './candy-supply.mjs?v=079';
+import {itemTravelTime} from './candy-supply.mjs?v=0932';
 export const PICKUP_LIFE=5, BALLOON_FLIGHT=.6, PICKUP_TRANSFER=.18;
 const clamp=v=>Math.max(0,Math.min(1,v));
 export const supplyLanding=s=>s.landAt??s.at+BALLOON_FLIGHT;

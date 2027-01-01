@@ -5,6 +5,12 @@
 export const VILLAGE_LAYOUTS=Object.freeze({
  space:{width:1672,height:941,top:266,bottom:897,dividerLeft:[768,768],dividerRight:[828,828],perspective:1.22,
   floorLeft:[113,113],floorRight:[1543,1543],castleProfile:null,launch:[[350,210],[1322,210]],flat:true},
+ sky:{width:1672,height:941,top:310,bottom:896,dividerLeft:[797,776],dividerRight:[875,891],perspective:1.16,
+  floorLeft:[150,93],floorRight:[1522,1579],castleProfile:null,launch:[[740,218],[932,218]],flat:true},
+ volcano:{width:1672,height:941,top:310,bottom:896,dividerLeft:[797,776],dividerRight:[875,891],perspective:1.16,
+  floorLeft:[150,93],floorRight:[1522,1579],castleProfile:null,launch:[[740,218],[932,218]],flat:true},
+ desert:{width:1672,height:941,top:310,bottom:896,dividerLeft:[799,770],dividerRight:[872,892],perspective:1.16,
+  floorLeft:[114,83],floorRight:[1555,1594],castleProfile:null,launch:[[683,245],[989,245]],flat:true},
  aqua:{width:1672,height:941,top:281,bottom:882,dividerLeft:[942,580],dividerRight:[996,648],perspective:1.22,
   floorLeft:[81,64],floorRight:[1591,1608],castleProfile:null,launch:[[742,205],[930,205]]},
  candy:{width:1105,height:617,top:220,bottom:557,dividerLeft:[533,516],dividerRight:[566,578],farPitch:38,perspective:1.96,

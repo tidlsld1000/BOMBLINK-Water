@@ -1,8 +1,8 @@
 import {drawArenaBreak} from './arena-break.mjs?v=085';
 import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,installSupplierClear,installSupplierDance} from './supplier-dance.mjs?v=090';
 // Shared timing for authoritative supply events and their presentation.
-import {isNewArena} from './arena-tiles.mjs?v=0931';
-export const CENTER_MAPS=['beach','candy','blossom','space','aqua'];
+import {isNewArena} from './arena-tiles.mjs?v=0932';
+export const CENTER_MAPS=['beach','candy','blossom','space','aqua','desert','sky','volcano'];
 const fliesIn=map=>map==='blossom'||isNewArena(map);
 export const hasCenterSupplier=map=>CENTER_MAPS.includes(map);
 // A single candy or blossom supplier visits every ten seconds.
@@ -13,6 +13,9 @@ export function centerCompanions(map,kind,row){
  return map==='beach'?[{kind:id,row:r-2.1},{kind:(id+1)%4,row:r+2.1}]:[{kind:id,row:r}];
 }
 export function centerTiming(map){
+ if(map==='sky')return {entry:1.5,hold:1.5,exit:1};
+ if(map==='volcano')return {entry:0,hold:2,exit:.5};
+ if(map==='desert')return {entry:3.8,hold:3.2,exit:1};
  return fliesIn(map)?{entry:4,hold:2,exit:1}:{entry:.8,hold:2,exit:1};
 }
 export function centerPhase(map,age){
@@ -81,7 +84,7 @@ export function prepareSupplierMap(map,canWarm=()=>true){
 const colors={space:['#82edff','#997dff','#ffc05c'],aqua:['#c7fffe','#61dffd','#ffbbe2'],beach:['#7ceaff','#19a9ea','#d1faff'],candy:['#d58b4c','#f1b763','#ffe3a3'],blossom:['#ffb8d4','#f27cae','#fff0f5']};
 const smooth=f=>f*f*(3-2*f);
 export const SUPPLIER_SPRITE_HEIGHT=190*SUPPLIER_SCALE;
-export const SUPPLIER_MAX_HEIGHT=Object.freeze({beach:320,candy:410,blossom:410,space:410,aqua:410});
+export const SUPPLIER_MAX_HEIGHT=Object.freeze({beach:320,candy:410,blossom:410,space:410,aqua:410,desert:260});
 export const SUPPLIER_IDLE_ALPHA=1;
 // Airborne display targets keep the original breach origin on the water,
 // but lift the pair into the clear band above the court. Near the back of

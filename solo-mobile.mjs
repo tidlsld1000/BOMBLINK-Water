@@ -28,6 +28,14 @@ export function setupSolo(game,duration,reset,results){
  const updateDevice=()=>body.classList.toggle('solo-phone',isTouch());
  updateDevice();
  coarse.addEventListener?.('change',updateDevice);
+ // Keep the current arena when moving from practice to room creation.
+ for(const link of document.querySelectorAll('a[href^="?online=1"]')){
+  link.addEventListener('click',()=>{
+   const target=new URL(link.href);
+   target.searchParams.set('map',game.map);
+   link.href=target.href;
+  });
+ }
  const syncMaps=bindSoloMaps($('arenaMap'),document.querySelectorAll('[data-solo-map]'),game,duration);
  function settings(open){
   body.classList.toggle('solo-settings-open',open);

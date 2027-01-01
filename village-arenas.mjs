@@ -1,4 +1,4 @@
-import {CANDY_FOREST} from './candy-supply.mjs?v=079';
+import {CANDY_FOREST} from './candy-supply.mjs?v=0932';
 // Decorations for the illustrated village arenas. Positions use the same
 // projection as players, water, supplies and collision tiles.
 const TAU=Math.PI*2;

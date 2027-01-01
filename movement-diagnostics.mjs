@@ -1,6 +1,6 @@
 // Optional developer overlay. Draw the same collision classifications used
 // by the authoritative engine, at the exact projected tile corners.
-import {ARENA_MAPS,WIDTH,HEIGHT,movementCellType} from './zodiac-engine.mjs?v=0931';
+import {ARENA_MAPS,WIDTH,HEIGHT,movementCellType} from './zodiac-engine.mjs?v=0932';
 const palette={
  blue:['rgba(30,144,255,.22)','#79d9ff'],
  green:['rgba(37,183,82,.22)','#a3f5aa'],

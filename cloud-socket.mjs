@@ -1,21 +1,31 @@
-import {relayIdentity,relayChannel} from './cloud-relay.mjs?v=0931';
+import {decodeRoster} from './roster-wire.mjs';
+import {relayIdentity,relayChannel} from './cloud-relay.mjs?v=0932';
 import {connectionRoute} from './connection-route.mjs';
-import {Rooms} from './cloud-rooms.mjs?v=0931';
-import {session} from './cloud-session.mjs';
+import {Rooms} from './cloud-rooms.mjs?v=0932';
+import {session} from './cloud-session.mjs?v=0932';
 import {Bus} from './cloud-bus.mjs';
 
 // Send the description immediately. ICE candidates discovered later travel
 // independently, including candidates received while applying the remote SDP.
 async function describe(link,type,broadcast){
- const {pc}=link,held=[];let sent=false;
+ const {pc}=link,held=[];let sent=false,found=false,complete=false;
+ const finish=()=>{
+  if(!sent||found||link.empty||/^a=candidate:/m.test(pc.localDescription?.sdp??''))return;
+  link.empty=true;
+  broadcast({kind:'emptyIce'});
+  link.checkRoute();
+ };
  pc.onicecandidate=({candidate})=>{
-  if(!candidate)return;
-  const packet={kind:'ice',candidate:candidate.toJSON()};
+  if(!candidate){complete=true;finish();return}
+  const json=candidate.toJSON();if(!json.candidate)return;
+  found=true;
+  const packet={kind:'ice',candidate:json};
   if(sent)broadcast(packet);else held.push(packet);
  };
  await pc.setLocalDescription(await (type==='offer'?pc.createOffer():pc.createAnswer()));
  broadcast({kind:type,sdp:pc.localDescription.sdp});sent=true;
  for(const packet of held)broadcast(packet);
+ if(complete||pc.iceGatheringState==='complete')finish();
 }
 async function applyDescription(link,description){
  await link.pc.setRemoteDescription(description);
@@ -53,6 +63,7 @@ export class CloudSocket{
   const owner=msg.type==='create',rooms=new Rooms();
   const code=owner?rooms.code():String(msg.code??'').trim().toUpperCase();
   if(!/^[A-Z0-9]{6}$/.test(code))return this.error('방 코드 6자리를 확인하세요.');
+  raw=JSON.stringify({...msg,fastPlay:true});
   const pending=this.pending={raw,owner,code,id:crypto.randomUUID()};
   this.deadline=setTimeout(()=>this.fail('방장과 연결할 수 없습니다. 방 코드와 네트워크를 확인하세요.'),11500);
   this.bus.join(code,ok=>{
@@ -80,17 +91,21 @@ export class CloudSocket{
  }
  fail(message){this.reset();this.error(message)}
  deliver(data){
-  const m=JSON.parse(data);
+  const m=JSON.parse(data);decodeRoster(m);
   if(m.type==='welcome'){clearTimeout(this.fallback);clearTimeout(this.deadline);this.pending=null}
   if(m.type==='left'||(m.type==='error'&&this.pending))this.reset();
   this.emit(m);
  }
  release(link){
-  clearTimeout(link.timer);link.channel?.dispose?.();link.session?.disconnect();link.pc?.close();
+  clearTimeout(link.timer);clearTimeout(link.retry);link.channel?.dispose?.();link.session?.disconnect();link.pc?.close();
  }
  link(id,relay=false){
   const pc=relay?null:new this.Peer({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
   const link={pc,id,ice:[]};this.links.set(id,link);
+  link.checkRoute=()=>{
+   if(this.links.get(id)===link&&this.pending?.id===id&&link.empty&&link.remoteEmpty)
+    this.startRelay(this.pending);
+  };
   const drop=()=>{
    if(this.links.get(id)!==link)return;
    this.links.delete(id);this.release(link);
@@ -130,7 +145,13 @@ export class CloudSocket{
   const link=this.link(p.id,true);
   try{
    link.identity=await relayIdentity();
-   this.postSignal(link,{kind:'relayRequest',pub:link.identity.pub});
+   const retry=[600,1200,2400];
+   const request=attempt=>{
+    if(this.pending!==p||link.answered||this.links.get(link.id)!==link)return;
+    this.postSignal(link,{kind:'relayRequest',pub:link.identity.pub});
+    if(attempt<retry.length)link.retry=setTimeout(()=>request(attempt+1),retry[attempt]);
+   };
+   request(0);
   }catch{if(this.pending===p)this.fail('보조 연결을 시작할 수 없습니다. HTTPS 접속을 확인하세요.')}
  }
  async openRelay(link,m,host){
@@ -147,6 +168,7 @@ export class CloudSocket{
    }});
    if(host){
     link.session=session(this.rooms,channel);
+    link.requestPub=m.pub;
     this.postSignal(link,{kind:'relayAccept',pub:link.identity.pub});
    }else{
     clearTimeout(link.timer);this.peer=channel;channel.send(this.pending.raw);
@@ -157,11 +179,20 @@ export class CloudSocket{
   if(!m||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return;
   const id=m.id,existing=this.links.get(id);
   if(m.kind==='packet'){existing?.channel?.receive(m);return}
+  if(m.kind==='emptyIce'&&existing?.pc){
+   existing.remoteEmpty=true;existing.checkRoute();return;
+  }
+  if(m.kind==='relayRequest'&&this.host&&existing){
+   // Reply to duplicate requests with the same identity and session.
+   if(existing.channel&&existing.requestPub===m.pub&&!existing.session?.room)
+    this.postSignal(existing,{kind:'relayAccept',pub:existing.identity.pub});
+   return;
+  }
   if(m.kind==='relayRequest'&&this.host&&!existing&&this.links.size<24){
    return this.openRelay(this.link(id,true),m,true);
   }
   if(m.kind==='relayAccept'&&this.pending?.relay&&this.pending.id===id&&existing?.identity&&!existing.answered){
-   existing.answered=true;return this.openRelay(existing,m,false);
+   clearTimeout(existing.retry);existing.answered=true;return this.openRelay(existing,m,false);
   }
   if(m.kind==='ice'){
    const q=m.candidate;

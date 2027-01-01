@@ -1,10 +1,11 @@
+import {packRoster,packTiles} from './roster-wire.mjs';
 import {packMotionTrail} from './motion-trail.mjs';
 const randomBytes=n=>({toString:()=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>v.toString(16).padStart(2,'0')).join('')});
 const randomInt=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
-import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0931';
+import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0932';
 import { validCharacter, DEFAULT_CHARACTERS, assignCharacters } from './characters.mjs';
 import { packWater } from './snapshot-water.mjs';
-import { APP_VERSION } from './version.mjs?v=0931';
+import { APP_VERSION } from './version.mjs?v=0932';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const token=()=>randomBytes(24).toString('hex');
 const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,16):'';
@@ -176,7 +177,14 @@ export class Rooms {
   if(room.phase!=='playing'||room.game?.state!=='running')return;
   if(msg.type==='input'){m.dir=Number.isInteger(msg.dir)&&msg.dir>=0&&msg.dir<4?msg.dir:null;m.lastInput=Date.now();}
   if(msg.type==='ability')room.game.useAbility(m.id);
-  if(msg.type==='throw'&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=1)room.game.throwBall(m.id,msg.power,msg.probe);
+  if(msg.type==='throw'&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=1&&room.game.throwBall(m.id,msg.power,msg.probe)){
+   // One private confirmation per accepted launch, independent of room size.
+   const ws=m.ws,g=room.game,p=g.players[m.id];
+   if(ws?.fastPlay&&ws.readyState===1&&ws.bufferedAmount<65536){
+    ws.send(JSON.stringify({type:'launch',matchId:room.matchId,map:g.map,elapsed:g.elapsed,
+     shot:g.shots.at(-1),ammo:p.ammo,charged:p.charged,throwCd:p.throwCd}));
+   }
+  }
  }
  snapshot(room,{periodic=false,pickedUp=false}={}){
   const g=room.game;if(!g)return;
@@ -195,10 +203,17 @@ export class Rooms {
    const recent=packMotionTrail(motionTrail,elapsed);
    return recent?{...p,motionTrail:recent}:p;
   });
-  const payload=JSON.stringify({type:'state',matchId:room.matchId,state:{elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players:wirePlayers,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)}});
+  const frame={elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots,waterFormat:1,water:packWater(g.water)};
+  let compact,full;
+  const compactFields=()=>({roster:packRoster(wirePlayers),...(frame.water.length>=12?{water:undefined,tileTable:packTiles(frame.water)}:{})});
+  const encode=players=>JSON.stringify({type:'state',matchId:room.matchId,state:{...frame,...players}});
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
-  for(const ws of recipients){if(ws.relay)ws.lastSnapshot=now;ws.send(payload);}
+  for(const ws of recipients){if(ws.relay)ws.lastSnapshot=now;
+   ws.send(ws.fastPlay&&teamSize>=3
+    ?(compact??=encode(compactFields()))
+    :(full??=encode({players:wirePlayers})));
+  }
  }
  tick(dt){
   const now=Date.now();

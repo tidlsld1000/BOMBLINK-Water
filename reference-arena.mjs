@@ -1,7 +1,7 @@
 import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs?v=0926';
 import {EXTRA_MONSTER_BOUNDS} from './arena-assets-v057.mjs';
 import {electricPulse} from './water-visual-style.mjs?v=056';
-import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=0931';
+import {VILLAGE_LAYOUTS,villageSourcePoint} from './village-layout.mjs?v=0932';
 // Camera-aligned reference art. Actors, hit locations and effects all share this mapping.
 export const REF_WIDTH=1672,REF_HEIGHT=941;
 // Use the supplied artwork as-is. Each board has slightly different corners,
@@ -20,7 +20,7 @@ export function referencePoint(x,y,map='glacier'){
   const rect=VILLAGE_ART_RECTS[map],p=villageSourcePoint(map,x,y);
   // The physical floor needs a stronger perspective taper than sprite
   // size; keep the distant guardians readable without shifting their feet.
-  return {x:rect.x+p.x*rect.scale,y:rect.y+p.y*rect.scale,...(map==='space'||map==='aqua'?{supplyRadius:31.8}:{}),scale:.72+.28*(p.scale-1/villageGeometry[map].perspective)/(1-1/villageGeometry[map].perspective)};
+  return {x:rect.x+p.x*rect.scale,y:rect.y+p.y*rect.scale,...(map==='space'||map==='aqua'||map==='desert'||map==='sky'||map==='volcano'?{supplyRadius:31.8}:{}),scale:.72+.28*(p.scale-1/villageGeometry[map].perspective)/(1-1/villageGeometry[map].perspective)};
  }
  const v=Math.max(0,Math.min(1,y/16)),scale=1/(1.20-.20*v),d=v*scale;
  // The winter artwork has no painted checkerboard, but its visible ice

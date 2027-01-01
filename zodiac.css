@@ -406,6 +406,9 @@ body.solo-mode .overlay[data-state="ready"] button{
 .solo-maps [data-solo-map="blossom"]{--accent:#ffc6dd;--pic:url('arena-blossom-original-v077.webp')}
 .solo-maps [data-solo-map="candy"]{--accent:#ebc8ff;--pic:url('arena-candy-original-v076.webp')}
 .solo-maps [data-solo-map="space"]{--accent:#ffbc7a;--pic:url('arena-space.webp')}
+.solo-maps [data-solo-map="desert"]{--accent:#ffda77;--pic:url('arena-desert.webp')}
+.solo-maps [data-solo-map="sky"]{--pic:url('arena-sky.webp');--accent:#a2eeff}
+.solo-maps [data-solo-map="volcano"]{--pic:url('arena-volcano.webp');--accent:#ff9764}
 .solo-maps [data-solo-map="aqua"]{--accent:#72f6ff;--pic:url('arena-aqua.webp')}
 .solo-maps [data-solo-map="beach"]{--accent:#86f7da;--pic:url('arena-beach-original-v079.webp')}
 .solo-maps button{
@@ -493,7 +496,7 @@ body.solo-phone #soloPause:not([hidden]){
  body.solo-phone .overlay[data-state="ready"]{position:relative;inset:auto;flex:none;padding-top:0}
  body.solo-phone .overlay[data-state="ready"]>div{grid-template-columns:1fr 1fr}
  body.solo-phone .overlay[data-state="ready"] .solo-maps{
-  grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(52px,12dvh,115px)
+  grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(52px,12dvh,115px)
  }
  body.solo-phone .overlay[data-state="ready"] .solo-maps button{flex-direction:row;gap:6px;align-items:end;justify-content:center}
  body.solo-phone .overlay[data-state="ready"] #soloRotate{display:block;grid-column:2;grid-row:2;background:#94ebff;color:#062139}
@@ -503,3 +506,7 @@ body.solo-phone #soloPause:not([hidden]){
 }
 /* Keep the final explosion visible until the results dialog opens. */
 body.arena-finale :is(.online-panel,.overlay,.water-controls,.touch,.my-hp-panel,.net-strip){display:none!important}
+
+.online-card .arena-note{margin:8px 0;padding:12px 14px;border-radius:10px;font-size:14px;line-height:1.5;color:white;text-shadow:0 1px 3px #000;background:linear-gradient(95deg,#092442ef,#173456ad),var(--plate) center 19%/cover}
+.arena-note[data-arena="sky"]{--plate:url('arena-sky.webp')}
+.arena-note[data-arena="volcano"]{--plate:url('arena-volcano.webp')}

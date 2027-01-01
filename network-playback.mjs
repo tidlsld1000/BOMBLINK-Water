@@ -1,6 +1,6 @@
 // Smooth authoritative remote actors without predicting their physics.
-import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=0931';
-import {createConfirmedPath} from './local-motion.mjs?v=0931';
+import {visualPosition,ARENA_MAPS} from './zodiac-engine.mjs?v=0932';
+import {createConfirmedPath} from './local-motion.mjs?v=0932';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // One 33 ms snapshot plus a small margin on stable links. The jitter
 // estimator adds headroom for irregular arrivals independently of RTT.
@@ -23,8 +23,9 @@ export function sampleConfirmedMotion(p,q,time,baseTime,nextTime){
  return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,moving,dir:moving?(Math.abs(b.x-a.x)>Math.abs(b.y-a.y)?(b.x>a.x?1:3):(b.y>a.y?2:0)):p.dir};
 }
 export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
+ const launches=new Map();
  let frames=[],tracks=new Map(),clock=null,lastFrame=null,lastArrival=null,firstArrival=null,offset=null,jitter=0,started=false;
- function clear(){frames=[];tracks.clear();clock=null;lastFrame=null;lastArrival=null;firstArrival=null;offset=null;jitter=0;started=false;}
+ function clear(){launches.clear();frames=[];tracks.clear();clock=null;lastFrame=null;lastArrival=null;firstArrival=null;offset=null;jitter=0;started=false;}
  function push(state,now){
   if(state.state!=='running'){clear();return;}
   const old=frames.at(-1);
@@ -57,6 +58,14 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
   // snapshot. The waypoint key deduplicates both copies.
   entry.path.push(p,message.elapsed);
  }
+ // A launch arrives before the next full snapshot. Move it from the toe
+ // immediately, then let the delayed simulation clock catch up smoothly.
+ function pushLaunch(m,id,now){
+  const s=frames.at(-1),shot=m.shot;
+  if(!s||!shot||id==null||shot.owner!==id||m.map!==s.map||!Number.isFinite(m.elapsed)
+   ||m.elapsed<s.elapsed-1e-6||launches.has(shot.id))return;
+  launches.set(shot.id,{...m,received:now});
+ }
  function sample(now,localId=null,early=null){
   if(!frames.length)return null;
   const latestState=frames.at(-1),latest=latestState.elapsed;
@@ -80,7 +89,25 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
    // follow the shared delayed match clock. Neither can skip a waypoint.
    positions.set(p.id,entry?entry.path.sample((p.id===localId||early?.(p.id,now))?entry.path.horizon:clock,renderDt):sampleConfirmedMotion(p,byId.get(p.id),clock,base.elapsed,next?.elapsed??base.elapsed));
   }
-  return {state:base,time:clock,positions,latestState,latestArrival:lastArrival};
+  let shots=base.shots??[],localPlayer=latestState.players.find(p=>p.id===localId)??null;
+  for(const [id,m] of launches){
+   if(m.shot.owner!==localId||now-m.received>2000){
+    launches.delete(id);continue;
+   }
+   if(localPlayer&&latest<=m.elapsed+1e-6)localPlayer={...localPlayer,ammo:m.ammo,
+    charged:m.charged,throwCd:m.throwCd,balloonPickup:m.ammo?localPlayer.balloonPickup:null};
+   const age=Math.max(0,(now-m.received)/1000);
+   // Show the initial kick at reduced speed while the world clock catches up.
+   // The visible age never decreases when a snapshot repeats this shot.
+   const visibleAge=age*.58;
+   if(base.elapsed>m.elapsed+1e-6&&!shots.some(s=>s.id===id)||
+      clock-m.elapsed>=visibleAge&&shots.some(s=>s.id===id)){
+    launches.delete(id);continue;
+   }
+   const renderAge=Math.max(visibleAge,clock-m.elapsed);
+   shots=[...shots.filter(s=>s.id!==id),{...m.shot,renderAge}];
+  }
+  return {state:base,time:clock,positions,shots,localPlayer,latestState,latestArrival:lastArrival};
  }
  // A background tab is not presenting a game. Reinitialize only when it is
  // explicitly made visible again, not during normal network jitter/loss.
@@ -89,5 +116,5 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
   if(!latest)return;
   clear();push(latest,Math.min(now,arrival??now));lastFrame=now;
  }
- return {push,pushLocalMotion,sample,clear,resume};
+ return {push,pushLocalMotion,pushLaunch,sample,clear,resume};
 }

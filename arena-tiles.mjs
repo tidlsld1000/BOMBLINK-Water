@@ -13,9 +13,16 @@ const aqua=[
  [7,6,'pillar'],[16,6,'pillar'],[7,10,'chest'],[16,10,'chest'],
  [5,13,'shell'],[17,13,'shell']
 ];
+const desert=[
+ [2,1,'column'],[20,1,'column'],[7,3,'sphinx'],[16,3,'sphinx'],
+ [3,6,'palm'],[19,6,'palm'],[7,9,'vase'],[16,9,'vase'],
+ [3,13,'sarcophagus'],[20,13,'sarcophagus']
+];
+const sky=[[2,1],[20,1],[6,3],[16,3],[3,6],[19,6],[6,9],[16,9],[3,13],[20,13]];
+const volcano=[[2,1],[21,1],[6,3],[16,3],[3,6],[19,6],[6,9],[16,9],[3,13],[20,13]];
 const cells=rows=>Object.freeze(rows.map(([x,y,type='rock'])=>Object.freeze({x,y,w:1,h:1,type})));
-export const FIELD_OBJECTS=Object.freeze({space:cells(space),aqua:cells(aqua)});
-export const isNewArena=map=>map==='space'||map==='aqua';
+export const FIELD_OBJECTS=Object.freeze({space:cells(space),aqua:cells(aqua),desert:cells(desert),sky:cells(sky),volcano:cells(volcano)});
+export const isNewArena=map=>map==='space'||map==='aqua'||map==='desert'||map==='sky'||map==='volcano';
 const masks=new Map(Object.entries(FIELD_OBJECTS).map(([map,objects])=>
  [map,new Map(objects.map(o=>[o.y*24+o.x,o]))]));
 export const fieldObject=(map,x,y)=>x>=0&&x<24&&Number.isInteger(x)&&Number.isInteger(y)?masks.get(map)?.get(y*24+x):undefined;
