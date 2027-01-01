@@ -14,7 +14,7 @@ function fixture(){
  select.addEventListener('change',()=>game.setMap(select.value));
  return {game,buttons,select};
 }
-for(const [map,seconds] of Object.entries({glacier:116,blossom:70,candy:50,beach:80,space:70,aqua:60})){
+for(const [map,seconds] of Object.entries({glacier:116,blossom:70,candy:50,beach:80,space:70,aqua:60,desert:60,sky:50,volcano:60})){
  test('solo selection, countdown and match lock on '+map,()=>{
   const {game,buttons,select}=fixture();game.setCharacter(4);
   const sync=bindSoloMaps(select,buttons,game,durationForMap);
@@ -46,25 +46,31 @@ test('both entry points contain all map tiles with unique control IDs',()=>{
 });
 test('solo pause and results return to selection without redirecting',t=>{
  const {game,buttons,select}=fixture();let resultButton,closed=0;
+ const invite={href:'file:///game.html?online=1',addEventListener(type,fn){this[type]=fn}};
  const controls={arenaMap:select};
  for(const id of ['soloRotate','soloSettings','soloPause','soloBack','soloFull','pause'])controls[id]={setAttribute(){}};
  const classes=new Set();
  globalThis.matchMedia=()=>({matches:true});
  globalThis.document={body:{dataset:{},classList:{add:k=>classes.add(k),contains:k=>classes.has(k),toggle:(k,b)=>b?classes.add(k):classes.delete(k)}},
-  getElementById:id=>controls[id],querySelectorAll:()=>buttons,createElement:()=>({}),documentElement:{},
+  getElementById:id=>controls[id],querySelectorAll:s=>s==='[data-solo-map]'?buttons:s.startsWith('a[')?[invite]:[],createElement:()=>({}),documentElement:{},
   addEventListener(){},querySelector:()=>({append:b=>resultButton=b})};
  t.after(()=>{delete globalThis.document;delete globalThis.matchMedia;});
  controls.pause.click=()=>game.pause();
  const ui=setupSolo(game,durationForMap,()=>game.reset(),{dismiss(){closed++;return true}});
+ for(const map of ['sky','volcano']){
+  game.setMap(map);ui.sync();invite.click();
+  assert.equal(new URL(invite.href).searchParams.get('map'),map);
+  assert.equal(new URL(invite.href).searchParams.get('online'),'1');
+ }
  ui.sync();assert.ok(controls.soloFull.hidden);controls.soloSettings.onclick();assert.ok(classes.has('solo-settings-open'));
  game.startCountdown();ui.sync();assert.ok(!classes.has('solo-settings-open'));
  game.state='running';ui.sync();assert.ok(!controls.soloPause.hidden);
  controls.soloPause.onclick();ui.sync();assert.equal(game.state,'paused');controls.soloBack.onclick();ui.sync();assert.equal(game.state,'ready');
  game.state='ended';ui.sync();resultButton.onclick();ui.sync();assert.equal(game.state,'ready');assert.equal(closed,1);
 });
-test('six solo rounds can finish and change map without a page reload',()=>{
+test('seven solo rounds can finish and change map without a page reload',()=>{
  const game=new ZodiacGame({random:()=>.42});
- for(const map of ['blossom','candy','beach','glacier','space','aqua']){
+ for(const map of ['blossom','candy','beach','glacier','space','aqua','desert','sky','volcano']){
   assert.ok(game.setMap(map));assert.equal(game.elapsed,0);assert.ok(game.startCountdown());
   for(let i=0;i<1300&&game.state!=='ended';i++){
    game.step(.1,{dir:Math.floor(i/15)%4,throw:i%14===0,power:.75});
@@ -101,7 +107,7 @@ test('portrait selection survives rotation and a declined fullscreen request',t=
  for(const id of ['soloSettings','soloPause','soloBack','soloFull','soloRotate'])controls[id]={setAttribute(){},click(){this.onclick()}};
  globalThis.matchMedia=q=>q.includes('orientation')?landscape:{matches:true};
  globalThis.document={body:{dataset:{},classList:{add:k=>classes.add(k),contains:k=>classes.has(k),toggle:(k,b)=>b?classes.add(k):classes.delete(k)}},
-  getElementById:id=>controls[id],querySelectorAll:()=>buttons,createElement:()=>({}),
+  getElementById:id=>controls[id],querySelectorAll:s=>s==='[data-solo-map]'?buttons:[],createElement:()=>({}),
   documentElement:{requestFullscreen:async()=>{attempts++;throw Error('unsupported')}},
   addEventListener(){},querySelector:()=>({append(){}})};
  t.after(()=>{delete globalThis.document;delete globalThis.matchMedia;});

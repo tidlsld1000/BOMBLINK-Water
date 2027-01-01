@@ -1,3 +1,4 @@
+import {directionStream} from '../direction-stream.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -8,7 +9,7 @@ async function until(test){
  for(let i=0;i<150;i++){if(test())return;await wait(10)}
  assert.fail('timeout');
 }
-function fixture(t){
+function fixture(t,deliver=()=>true,delay=0){
  const clients=new Set(),wire=[];
  class LocalBus{
   constructor(open,closed,signal){this.signal=signal;clients.add(this);open()}
@@ -16,12 +17,15 @@ function fixture(t){
   leave(){this.code=null}
   close(){clients.delete(this)}
   broadcast(packet){
-   wire.push(packet);
-   for(const c of clients)if(c!==this&&this.code===c.code)queueMicrotask(()=>c.signal(structuredClone(packet)));
+   wire.push(packet);if(!deliver(packet))return;
+   for(const c of clients)if(c!==this&&this.code===c.code){
+    const receive=()=>c.signal(structuredClone(packet));
+    if(delay)setTimeout(receive,delay);else queueMicrotask(receive);
+   }
   }
  }
- function peer(){
-  const c=new CloudSocket(LocalBus,null);
+ function peer(Peer=null){
+  const c=new CloudSocket(LocalBus,Peer);
   c.messages=[];
   c.onmessage=e=>{const m=JSON.parse(e.data);c.messages.push(m);c[m.type+'Msg']=m};
   c.post=(type,args={})=>c.send(JSON.stringify({type,...args}));
@@ -29,7 +33,7 @@ function fixture(t){
  }
  return {peer,wire};
 }
-for(const map of ['space','aqua'])test(map+' • no WebRTC: join, two-way inputs, single shared pickup and reconnect',async t=>{
+for(const map of ['space','aqua','desert','sky','volcano'])test(map+' • no WebRTC: join, two-way inputs, single shared pickup and reconnect',async t=>{
  const {peer,wire}=fixture(t),a=peer(),b=peer();
  a.post('create',{map,size:2,team:0,name:'testblue'});
  const code=a.welcomeMsg.code;
@@ -98,4 +102,112 @@ test('direct peers send ICE separately and prefer a working data channel',async 
  assert.deepEqual(peers.map(p=>p.ice.length),[1,1]);
  assert.equal(b.peer.relay,undefined);
  assert.deepEqual(wire.map(m=>m.kind),['offer','ice','answer','ice']);
+});
+class EmptyIce {
+ async addIceCandidate(){}
+ createDataChannel(){return {}}
+ createOffer(){return {sdp:'no candidates',type:'offer'}}
+ createAnswer(){return {sdp:'no candidates',type:'answer'}}
+ setLocalDescription(d){this.localDescription=d;this.iceGatheringState='complete';this.onicecandidate({candidate:null})}
+ async setRemoteDescription(){}
+ close(){}
+}
+test('two empty ICE lists switch early without waiting for the direct timeout',async t=>{
+ const {peer,wire}=fixture(t),a=peer(EmptyIce),b=peer(EmptyIce);
+ a.post('create',{name:'host',map:'aqua'});
+ b.post('join',{code:a.welcomeMsg.code,name:'guest'});
+ await until(()=>b.welcomeMsg);
+ assert.equal(b.peer.relay,true);
+ assert.equal(wire.filter(m=>m.kind==='relayRequest').length,1);
+ assert.equal(a.host.room.members.length,2);
+});
+for(const kind of ['relayRequest','relayAccept'])test('recovers a lost '+kind+' without a duplicate guest',async t=>{
+ let dropped=false;
+ const {peer,wire}=fixture(t,m=>{
+  if(!dropped&&m.kind===kind){dropped=true;return false}
+  return true;
+ });
+ const a=peer(),b=peer();
+ a.post('create',{name:'host',map:'aqua'});
+ b.post('join',{code:a.welcomeMsg.code,name:'guest'});
+ await until(()=>b.welcomeMsg);
+ const attempts=wire.filter(m=>m.kind==='relayRequest');
+ assert.equal(attempts.length,2);
+ assert.equal(attempts[0].id,attempts[1].id);
+ assert.equal(a.links.size,1);
+ assert.equal(a.host.room.members.length,2);
+ assert.equal(b.messages.filter(m=>m.type==='welcome').length,1);
+});
+test('35ms each way: two dropped releases still stop the guest on the host',async t=>{
+ let discard=0;
+ const {peer}=fixture(t,m=>{
+  if(discard&&m.kind==='packet'&&m.from==='guest'){discard--;return false}
+  return true;
+ },35);
+ const a=peer(),b=peer();
+ a.post('create',{name:'host',map:'aqua',size:1,team:0});
+ b.post('join',{name:'guest',team:1,code:a.welcomeMsg.code});
+ await until(()=>b.welcomeMsg);
+ a.post('ready',{value:true});b.post('ready',{value:true});
+ await until(()=>a.lobbyMsg.members.every(m=>m.ready));
+ a.post('start');await until(()=>b.stateMsg?.state.state==='countdown');
+ const room=a.host.room,guest=room.members.find(m=>m.id===b.welcomeMsg.id);
+ room.game.countdown=0;room.game.state='running';
+ const pad=directionStream(m=>{b.send(JSON.stringify(m));return true},()=>{});
+ pad.update(joystickVector(-48,0).direction,b.peer.relay);
+ await until(()=>guest.dir===3);
+ discard=2;
+ pad.update(undefined,true);
+ await wait(65);pad.update(undefined,true);
+ await wait(65);pad.update(undefined,true);
+ await until(()=>guest.dir===null);
+ assert.equal(discard,0);
+ // Expiring a direction after 300ms alone never sets guest.dir to null.
+ assert.equal(guest.ws.readyState,1);
+ await wait(240);
+ a.rooms.snapshot(room);
+ await until(()=>b.stateMsg.state.players[guest.id].x===room.game.players[guest.id].x);
+ assert.equal(b.stateMsg.state.state,'running');
+});
+test('only one side reporting empty ICE does not preempt the direct route',async t=>{
+ class HasIce extends EmptyIce {
+  setLocalDescription(d){
+   this.onicecandidate({candidate:{toJSON:()=>({candidate:'host candidate'})}});
+   super.setLocalDescription(d);
+  }
+  async addIceCandidate(){}
+ }
+ const {peer,wire}=fixture(t),a=peer(HasIce),b=peer(EmptyIce);
+ a.post('create',{name:'host',map:'space'});
+ b.post('join',{code:a.welcomeMsg.code,name:'guest'});
+ await until(()=>wire.some(m=>m.kind==='answer'));
+ assert.equal(wire.filter(m=>m.kind==='emptyIce').length,1);
+ assert.equal(b.pending.relay,undefined);
+ assert.ok(!wire.some(m=>m.kind==='relayRequest'));
+});
+test('12 local relay clients share the same volley, each receives only its own launch early',async t=>{
+ const {peer}=fixture(t),peers=Array.from({length:12},()=>peer()),host=peers[0];
+ host.post('create',{map:'aqua',size:6,team:0,name:'host'});
+ const code=host.welcomeMsg.code;
+ peers.slice(1).forEach((c,i)=>c.post('join',{name:'guest'+i,team:(i+1)%2,code}));
+ await until(()=>peers.every(c=>c.welcomeMsg));
+ for(const c of peers)c.post('ready',{value:true});
+ await until(()=>host.host.room.members.every(m=>m.ready));
+ host.post('start');
+ await until(()=>peers.every(c=>c.stateMsg?.state.state==='countdown'));
+ clearInterval(host.tick);
+ const room=host.host.room,g=room.game;
+ g.state='running';g.countdown=0;
+ for(const p of g.players){p.ammo=1;p.y=8}
+ for(const c of peers)c.post('throw',{power:.5});
+ await until(()=>peers.every(c=>c.launchMsg));
+ host.rooms.snapshot(room);
+ await until(()=>peers.every(c=>c.stateMsg.state.shots.length===12));
+ for(const c of peers){
+  const list=c.messages.filter(m=>m.type==='launch'),s=c.stateMsg.state;
+  assert.equal(list.length,1);assert.equal(list[0].shot.owner,c.welcomeMsg.id);
+  assert.equal(s.players.length,12);assert.ok(s.players.every(p=>p.ammo===0));
+  assert.equal(new Set(s.shots.map(v=>v.owner)).size,12);
+  assert.deepEqual(s.shots,host.stateMsg.state.shots);
+ }
 });
