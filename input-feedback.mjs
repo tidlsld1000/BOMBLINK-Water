@@ -1,5 +1,6 @@
-import {canPlayerStep,DIRECTIONS} from './zodiac-engine.mjs?v=0963';
-import {actionPhase} from './zodiac-animation.mjs?v=0963';
+import {lastMatching} from './compat69.mjs?v=0969';
+import {canPlayerStep,DIRECTIONS} from './zodiac-engine.mjs?v=0969';
+import {actionPhase} from './zodiac-animation.mjs?v=0969';
 
 // Visual response only. The network playback still owns every position.
 export function createInputFeedback(clock=()=>performance.now()){
@@ -29,7 +30,7 @@ export function createInputFeedback(clock=()=>performance.now()){
  function phase(actions,p,elapsed){
   if(!kick||kick.id!==p.id)return actionPhase(actions,p.id,elapsed);
   if(p.hp<=0){kick=null;return null}
-  const action=actions.findLast(a=>a.owner===p.id&&a.at>=kick.elapsed&&a.at<=elapsed);
+  const action=lastMatching(actions,a=>a.owner===p.id&&a.at>=kick.elapsed&&a.at<=elapsed);
   if(action&&kick.seen===null)kick.seen=action.at;
   if(action&&action.at!==kick.seen){kick=null;return actionPhase(actions,p.id,elapsed)}
   const age=clock()-kick.start;

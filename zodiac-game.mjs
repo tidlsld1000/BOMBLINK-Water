@@ -1,14 +1,15 @@
-import {mountQaMetrics} from './qa-metrics.mjs?v=0963';
-import {APP_VERSION} from './version.mjs?v=0963';
-import {prepareResort,drawResort,discharge,startled,stormPhase} from './resort-finale.mjs?v=0963';
-import {paintInferno,paintArrival,floorSpirit} from './realms.mjs?v=0963';
-import {prepareWorld,paintWorld,paintTerrain,worldReady,worldCrew} from './arena-worlds.mjs?v=0963';
+import {roundedPath} from './compat69.mjs?v=0969';
+import {mountQaMetrics} from './qa-metrics.mjs?v=0969';
+import {APP_VERSION} from './version.mjs?v=0969';
+import {prepareResort,drawResort,discharge,startled,stormPhase} from './resort-finale.mjs?v=0969';
+import {paintInferno,paintArrival,floorSpirit} from './realms.mjs?v=0969';
+import {prepareWorld,paintWorld,paintTerrain,worldReady,worldCrew} from './arena-worlds.mjs?v=0969';
 import {isNewArena} from './arena-tiles.mjs?v=0932';
-import {guardianHeight,balloonRadius} from './balloon-contact.mjs?v=0963';
+import {guardianHeight,balloonRadius} from './balloon-contact.mjs?v=0969';
 import {setupSolo} from './solo-mobile.mjs?v=0932';
 import {drawGauge,drawLanding} from './charge-hud.mjs?v=hud2';
-import {createChargeInput} from './charge-input.mjs?v=0963';
-import {effectProgress,accumulationProgress,finaleDuration} from './effect-timing.mjs?v=0963';
+import {createChargeInput} from './charge-input.mjs?v=0969';
+import {effectProgress,accumulationProgress,finaleDuration} from './effect-timing.mjs?v=0969';
 import {createTouchKick} from './touch-anywhere-kick.mjs?v=0918';
 import {arenaFit,soloArenaFit} from './mobile-arena-fit.mjs?v=0930';
 import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0941';
@@ -17,38 +18,38 @@ import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
 import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
-import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0963';
-import {createRenderBudget,renderDimensions,layerSize,surfaceNeeded,overlayNeeded,impactKey,createCachedBackdrop} from './render-budget.mjs?v=0963';
+import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0969';
+import {createRenderBudget,renderDimensions,layerSize,surfaceNeeded,overlayNeeded,impactKey,createCachedBackdrop,releaseRaster,pruneArenaRasters} from './render-budget.mjs?v=0969';
 import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=0926';
-import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=0963';
+import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=0969';
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
-import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0963';
-import {createCharacterPicker} from './character-picker.mjs?v=0963';
-import {createMultiplayer} from './multiplayer.mjs?v=0963';
+import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0969';
+import {createCharacterPicker} from './character-picker.mjs?v=0969';
+import {createMultiplayer} from './multiplayer.mjs?v=0969';
 import {createResultsUI} from './results-ui.mjs?v=0929';
-import {returnFromResults} from './results-navigation.mjs?v=0963';
+import {returnFromResults} from './results-navigation.mjs?v=0969';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=0926';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0963';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0969';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0963';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0969';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
-import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0963';
-import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0963';
+import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0969';
+import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0969';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
-import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=071';
+import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=0969';
 import {drawGardenBlock,drawGardenTree,drawAuroraTree,drawAuroraCrystal} from './garden-arena.mjs?v=073';
-import {drawVillageDivider,drawVillageMonster,drawVillageDrift,drawCandyBalloons,drawCandySugarAccumulation} from './village-arenas.mjs?v=0911';
+import {drawVillageDivider,drawVillageMonster,drawVillageDrift,drawCandyBalloons,drawCandySugarAccumulation} from './village-arenas.mjs?v=0969';
 import {CANDY_FOREST_ORIGIN,itemTravelTime,candySupplyPose,drawCandyForest,drawCandyLaunch} from './candy-supply.mjs?v=0932';
 import {supplyProgress,pickupOpacity,carryBalloon} from './pickup-lifetime.mjs?v=091';
 import {drawVillageCarrier} from './village-supply.mjs?v=078';
 import {createGameAudio} from './game-audio.mjs?v=082';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
-import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0963';
+import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0969';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
@@ -107,9 +108,9 @@ function castleProjectPoint(x,y){
 const staticReference=document.createElement('canvas');
 const mobileBackdrop=createCachedBackdrop();
 let staticReferenceKey='';
-const candySugarLayer=document.createElement('canvas');candySugarLayer.width=REF_WIDTH;candySugarLayer.height=REF_HEIGHT;
+const candySugarLayer=document.createElement('canvas');releaseRaster(candySugarLayer);
 let candySugarStep=-1;
-const themedLayer=document.createElement('canvas');themedLayer.width=REF_WIDTH;themedLayer.height=310;
+const themedLayer=document.createElement('canvas');releaseRaster(themedLayer);
 let themedKey='',themedAt=-Infinity;
 const iceFloor=new Image();
 const winterMonsters=new Image();
@@ -118,14 +119,14 @@ const winterVillage=new Image();
 const frontWallDecor=new Image();
 const referenceFloor=new Image();
 const referenceCrater=new Image();
-const referenceSnow=document.createElement('canvas');referenceSnow.width=REF_WIDTH;referenceSnow.height=310;
-const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width=REF_WIDTH;referenceSideSnow.height=REF_HEIGHT;
+const referenceSnow=document.createElement('canvas');releaseRaster(referenceSnow);
+const referenceSideSnow=document.createElement('canvas');releaseRaster(referenceSideSnow);
 let referenceSnowStep=-1,previousHealth=null;
-const referenceEffectLayer=document.createElement('canvas');
+const referenceEffectLayer=document.createElement('canvas');releaseRaster(referenceEffectLayer);
 
 const referenceEffectCtx=referenceEffectLayer.getContext('2d');
 let effectFrameTime=-1,effectState=null,effectMap=null,effectLow=null,effectPriority=null,effectWaterKey=null;
-const centerEventLayer=document.createElement('canvas');
+const centerEventLayer=document.createElement('canvas');releaseRaster(centerEventLayer);
 
 
 const winterCastles=[new Image(),new Image()];
@@ -217,7 +218,7 @@ const displayedShot=s=>shotPresentation(s,s.renderAge??(game.renderSnapshotTime=
 
 function ellipse(ctx,x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
 function polygon(ctx,points,color){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();}
-function rounded(ctx,x,y,w,h,r,color){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=color;ctx.fill();}
+function rounded(ctx,x,y,w,h,r,color){ctx.beginPath();roundedPath(ctx,x,y,w,h,r);ctx.fillStyle=color;ctx.fill();}
 function bolt(ctx,x,y,size,color){
  const s=size;polygon(ctx,[[x+s*.12,y-s],[x-s*.65,y+s*.12],[x-s*.08,y+s*.12],[x-s*.22,y+s],[x+s*.72,y-s*.18],[x+s*.12,y-s*.18]],color);
 }
@@ -601,6 +602,8 @@ function renderReference(dt){
  }
  const level=Math.max(0,Math.min(100,Math.floor(game.elapsed/durationForMap(game.map)*100)));
  if(!village&&level!==referenceSnowStep){
+  if(referenceSnow.width!==REF_WIDTH){referenceSnow.width=REF_WIDTH;referenceSnow.height=310;}
+  if(referenceSideSnow.width!==REF_WIDTH){referenceSideSnow.width=REF_WIDTH;referenceSideSnow.height=REF_HEIGHT;}
   const sc=referenceSnow.getContext('2d');sc.clearRect(0,0,REF_WIDTH,310);
   drawVillageAccumulation(sc,level/100,REF_WIDTH,310,REFERENCE_SNOW_FINAL_SURFACE,true);
   const side=referenceSideSnow.getContext('2d');side.clearRect(0,0,REF_WIDTH,REF_HEIGHT);
@@ -618,6 +621,7 @@ function renderReference(dt){
   if(game.map==='candy'){
    drawCandyForest(c,candyForestImage);
    if(candySugarStep!==level){
+    if(candySugarLayer.width!==REF_WIDTH){candySugarLayer.width=REF_WIDTH;candySugarLayer.height=REF_HEIGHT;}
     const sugar=candySugarLayer.getContext('2d');
     sugar.clearRect(0,0,REF_WIDTH,REF_HEIGHT);
     drawCandySugarAccumulation(sugar,level/100);candySugarStep=level;
@@ -676,7 +680,7 @@ function renderReference(dt){
  const surface=surfaceNeeded(game.castleShots,game.events);
  if(overlayNeeded(visibleWater,surface,game.events)){
   const ratio=Math.min(density,low?.65:1);
-  if(effectLow!==low||referenceEffectLayer.width!==Math.round(REF_WIDTH*ratio)){
+  if(effectLow!==low||referenceEffectLayer.width!==Math.round(REF_WIDTH*ratio)||referenceEffectLayer.height!==Math.round(REF_HEIGHT*ratio)){
    referenceEffectLayer.width=Math.round(REF_WIDTH*ratio);
    referenceEffectLayer.height=Math.round(REF_HEIGHT*ratio);
    effectLow=low;effectFrameTime=-1;
@@ -735,7 +739,17 @@ function renderReference(dt){
   paintInferno(c,Math.max(0,finaleAge()),reduced.matches);
 }
 
+let rasterMap=null;
+function recycleArenaRasters(map){
+ const dropped=pruneArenaRasters(map,{snow:referenceSnow,sideSnow:referenceSideSnow,sugar:candySugarLayer,themed:themedLayer});
+ if(dropped.snow)referenceSnowStep=-1;
+ if(dropped.sugar)candySugarStep=-1;
+ if(dropped.themed)themedKey='';
+ releaseRaster(centerEventLayer);releaseRaster(referenceEffectLayer);effectFrameTime=-1;
+ rasterMap=map;
+}
 function render(dt){
+ if(rasterMap!==game.map)recycleArenaRasters(game.map);
  if(game.map==='glacier'&&referenceArena.complete&&referenceArena.naturalWidth){renderReference(dt);return;}
  if(isVillageMap(game.map)&&villageArenas[game.map].complete&&villageArenas[game.map].naturalWidth){renderReference(dt);return;}
  mobileBackdrop.invalidate();
@@ -825,9 +839,11 @@ function finaleAge(){
 function updateUI(){
  if(!['running','countdown'].includes(game.state)||game.spectating)clearSurface();
  if(game.state!=='running'&&chargeInput.current)cancelCharge();
- const seconds=Math.ceil(Math.max(0,durationForMap(game.map)-game.elapsed));
+ // HUD displays the latest host-confirmed time, not the delayed art timeline.
+ const hudElapsed=online?.confirmedElapsed??game.elapsed;
+ const seconds=Math.ceil(Math.max(0,durationForMap(game.map)-hudElapsed));
  $('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
- const pct=Math.floor(accumulationProgress(game.map,game.elapsed,game.duration)*100);
+ const pct=Math.floor(accumulationProgress(game.map,hudElapsed,game.duration)*100);
  $('snowPercent').textContent=pct+'%';$('snowBar').style.width=pct+'%';$('hudSnow').textContent=pct+'%';
  const hold=game.state==='ended'?finaleDuration(game.map,game.elapsed,game.duration,reduced.matches):0;
  if(hold>0&&finaleAge()<hold){
@@ -911,7 +927,7 @@ function resetPresentation(){
  countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();
  clearSurface();cancelCharge();keys.clear();touch.clear();touchDirections.clear();
  gaitPresenter.clear();gaitPositions=new Map();hitFeedback.update([],0,false);previousHealth=null;
- mobileBackdrop.invalidate();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;
+ mobileBackdrop.invalidate();recycleArenaRasters(null);game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;
 }
 function reset(){resetPresentation();villageLayout=createVillageLayout();game.reset();music.sync('ready',0,[]);updateUI();}
 function start(){
@@ -1108,22 +1124,22 @@ function frame(now){
  // evaluate visual poses, effects, HUD or input on a throttled animation frame.
  // The host simulation and heartbeat are independent of requestAnimationFrame.
  if(online&&document.hidden){
-  online.advance(now);
+  online.advance(now,false);
   renderBudget.begin(now,['running','countdown'].includes(game.state),false);
-  qa?.sample({map:game.map,mode:'multi',state:game.state,now,elapsed:game.elapsed,duration:game.duration,visible:false});
+  qa?.sample({map:game.map,mode:'multi',state:game.state,now,elapsed:online.confirmedElapsed,duration:game.duration,visible:false});
   requestAnimationFrame(frame);return;
  }
- touchProbe?.draw(game,chargeInput.current,touch.size>0);anim+=Math.min(.10,dt);
  // Do not paint the covered arena while the lobby is open.
  if(online?.inLobby&&game.state==='ready'&&previousState==='ready'){
   qa?.sample({map:game.map,mode:'multi',state:game.state,now,elapsed:game.elapsed,duration:game.duration,visible:!document.hidden});
   uiClock+=dt;if(uiClock>=.5){updateAudioStatus();uiClock=0;}
   requestAnimationFrame(frame);return;
  }
+ touchProbe?.draw(game,chargeInput.current,touch.size>0);anim+=Math.min(.10,dt);
  const wasCountdown=game.state==='countdown';
  if(online)online.advance(now);
  else if(wasCountdown)game.step(dt);
- const go=game.state==='running'&&game.elapsed<.75;
+ const go=game.state==='running'&&(online?.confirmedElapsed??game.elapsed)<.75;
  const countdown=game.state==='countdown'?String(Math.max(1,Math.ceil(game.countdown-1e-8))):go?'START!!!':'';
  const countEl=$('matchCountdown');
  if(game.state==='countdown')$('overlay').hidden=true;

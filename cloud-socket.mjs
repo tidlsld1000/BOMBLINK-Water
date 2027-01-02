@@ -1,11 +1,11 @@
-import {APP_VERSION} from './version.mjs?v=0963';
-import {RoomRecovery} from './room-recovery.mjs?v=0963';
-import {checkpoint,restore,successor} from './host-transfer.mjs?v=0963';
-import {decodeRoster} from './roster-wire.mjs?v=0963';
-import {relayIdentity,relayChannel,relayCompressionAvailable,selectRelayBatchPacket} from './cloud-relay.mjs?v=0963';
+import {APP_VERSION} from './version.mjs?v=0969';
+import {RoomRecovery} from './room-recovery.mjs?v=0969';
+import {checkpoint,restore,successor} from './host-transfer.mjs?v=0969';
+import {decodeRoster} from './roster-wire.mjs?v=0969';
+import {relayIdentity,relayChannel,relayCompressionAvailable,selectRelayBatchPacket} from './cloud-relay.mjs?v=0969';
 import {connectionRoute} from './connection-route.mjs';
-import {Rooms} from './cloud-rooms.mjs?v=0963';
-import {session} from './cloud-session.mjs?v=0963';
+import {Rooms} from './cloud-rooms.mjs?v=0969';
+import {session} from './cloud-session.mjs?v=0969';
 import {Bus} from './cloud-bus.mjs';
 
 // Send the description immediately. ICE candidates discovered later travel
@@ -113,7 +113,7 @@ export class CloudSocket{
   });
  }
  runRoom(rooms,waiting=[]){
-   let last=performance.now(),snapshot=last;
+   let last=performance.now(),snapshot=last,lastPhase=null;
    const deadline=last+6500;
    this.tick=setInterval(()=>{
     const now=performance.now();
@@ -125,6 +125,10 @@ export class CloudSocket{
      waiting=[];last=now;return
     }
     const pickedUp=advanceHostClock(rooms,(now-last)/1000);last=now;
+    // Phase boundaries are recovery-critical: do not wait for the regular
+    // 250 ms checkpoint monitor after a result or return to the lobby.
+    const active=this.host?.room,phase=active?active.matchId+':'+active.phase:null;
+    if(phase!==lastPhase){lastPhase=phase;this.recovery.poll(now);}
     // Bring the next snapshot forward on contact, then resume normal pacing.
     if(pickedUp||now-snapshot>=33){
      snapshot=pickedUp?now:now-(now-snapshot)%33;
@@ -174,7 +178,7 @@ export class CloudSocket{
   if(!this.peer||!this.identity||this.identity.role==='spectator'||m.data.host!==this.identity.id||m.data.code!==this.identity.code)return;
   const self={readyState:1,bufferedAmount:0,fastPlay:true,volleyTables:true,sharedTables:true,recovery:true,close:()=>this.close(),send:data=>this.deliver(data)};
   this.recovery.clear();
-  const adopted=restore(m.data,self,this.identity);
+  const adopted=restore(m.data,self,this.identity,{checkpointAgeMs:m.recovery?m.checkpointAgeMs:0});
   const rooms=new Rooms();rooms.rooms.set(adopted.room.code,adopted.room);
   const old=[...this.links.values()];this.links.clear();
   this.peer=null;this.peerConnection=null;this.relayReason=null;

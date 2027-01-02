@@ -1,10 +1,17 @@
+import {lastMatching} from './compat69.mjs?v=0969';
 // Smooth authoritative remote actors without predicting their physics.
-import {visualPosition,ARENA_MAPS,targetForPower} from './zodiac-engine.mjs?v=0963';
-import {createConfirmedPath} from './local-motion.mjs?v=0963';
+import {visualPosition,ARENA_MAPS,targetForPower} from './zodiac-engine.mjs?v=0969';
+import {createConfirmedPath} from './local-motion.mjs?v=0969';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // One 33 ms snapshot plus a small margin on stable links. The jitter
 // estimator adds headroom for irregular arrivals independently of RTT.
 export const PLAYBACK_DELAY=.045;
+// When no frames can be presented for half a second or more, replaying
+// seconds of old artwork at the normal per-frame cap never catches up.
+// A confirmed snapshot is the only allowed rebase; ordinary network loss
+// at normal render cadence keeps the existing waypoint-preserving path.
+export const RENDER_STALL_MS=500, RENDER_STALL_LAG_SECONDS=.75;
+
 export function sampleConfirmedMotion(p,q,time,baseTime,nextTime){
  const valid=q&&q.character===p.character&&q.hp>0&&p.hp>0&&Math.hypot(q.x-p.x,q.y-p.y)<2;
  // The later snapshot knows the actual start of a turn. Use that motion
@@ -118,8 +125,23 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
  function sample(now,localId=null,early=null){
   if(!frames.length)return null;
   const latestState=frames.at(-1),latest=latestState.elapsed;
-  const renderDt=clamp((now-lastFrame)/1000,0,.045);lastFrame=Math.max(lastFrame,now);
-  let dt=renderDt;
+  const renderGap=now-lastFrame;
+  const renderDt=clamp(renderGap/1000,0,.045);lastFrame=Math.max(lastFrame,now);
+  let rebased=false;
+  if(renderGap>=RENDER_STALL_MS&&latest-clock>=RENDER_STALL_LAG_SECONDS&&
+     now-lastArrival<=RENDER_STALL_MS){
+   // A frame stall is distinct from missing network packets. Do not
+   // extrapolate through uncertainty: use the newest accepted snapshot.
+   frames=[latestState];tracks.clear();
+   if(ARENA_MAPS.includes(latestState.map))for(const p of latestState.players){
+    if(!p.active&&p.hp<=0)continue;
+    tracks.set(p.id,{identity:latestState.map+':'+p.character,
+     path:createConfirmedPath(p,latest,latestState.map)});
+   }
+   clock=motionClock=latest;offset=lastArrival/1000-latest;
+   started=true;rebased=true;
+  }
+  let dt=rebased?0:renderDt;
   const buffer=delay+Math.min(.16,jitter*3);
   if(!started){started=(frames.length>1&&now-firstArrival>=delay*1000)||now-firstArrival>=220;dt=0;}
   const target=clamp(now/1000-offset-buffer,Math.min(clock,frames[0].elapsed),latest);
@@ -193,7 +215,7 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
   function present(shot,frame,index){
    if(shot.owner===localId||!shot.launch)return;
    const at=frame.elapsed-shot.steps*.065-shot.clock;
-   const kick=frame.actions?.findLast(a=>a.owner===shot.owner&&Math.abs(a.at-at)<.002);
+   const kick=lastMatching(frame.actions,a=>a.owner===shot.owner&&Math.abs(a.at-at)<.002);
    if(!kick)return;
    const age=clock-kick.at;
    const window=Math.min(.22,shot.distance*.065*.65);
@@ -228,5 +250,5 @@ export function createSnapshotPlayback({delay=PLAYBACK_DELAY}={}){
   if(!latest)return;
   clear();push(latest,Math.min(now,arrival??now));lastFrame=now;
  }
- return {previewKick,cancelKick,direction,resetInput,push,pushLocalMotion,pushLaunch,sample,clear,resume};
+ return {previewKick,cancelKick,direction,resetInput,push,pushLocalMotion,pushLaunch,sample,clear,resume,get latestElapsed(){return frames.at(-1)?.elapsed??null;}};
 }

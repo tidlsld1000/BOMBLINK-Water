@@ -1,5 +1,5 @@
-import {APP_VERSION} from './version.mjs?v=0963';
-import {verifier} from './host-transfer.mjs?v=0963';
+import {APP_VERSION} from './version.mjs?v=0969';
+import {verifier} from './host-transfer.mjs?v=0969';
 export function session(rooms,ws,owner=false,adopt=null){
  let room=adopt?.room??null,member=adopt?.member??null,closed=false,resuming=false,count=0,windowStart=0;
  return {async receive(raw){
@@ -13,7 +13,7 @@ export function session(rooms,ws,owner=false,adopt=null){
     if(msg.type==='ping'){
      if(Number.isSafeInteger(msg.id)&&msg.id>=0){
       ws.send(JSON.stringify({type:'pong',id:msg.id}),{compress:false});
-      if(room&&member?.ws===ws&&Object.hasOwn(msg,'lobbyPhase'))rooms.repairLobby(room,member,msg.lobbyPhase,msg.lobbyMatchId);
+      if(room&&member?.ws===ws&&Object.hasOwn(msg,'lobbyPhase'))rooms.repairLobby(room,member,msg.lobbyPhase,msg.lobbyMatchId,msg.lobbyRevision);
      }
      return;
     }

@@ -1,4 +1,4 @@
-import {ZodiacGame} from './zodiac-engine.mjs?v=0963';
+import {ZodiacGame} from './zodiac-engine.mjs?v=0969';
 import {scoreValue} from './match-results.mjs?v=0929';
 
 // members retains arrival order through team changes and reconnections.
@@ -38,13 +38,13 @@ export async function checkpoint(room,next,recovery=false){
  state.members.forEach((m,i)=>{m.tokenHash=hashes[i]});
  return state;
 }
-export function restore(data,self,identity){
+export function restore(data,self,identity,{checkpointAgeMs=0}={}){
  if(!identity||data.code!==identity.code||data.host!==identity.id)throw Error('방장 정보 불일치');
  const {remaining,game,resultsSeen,members,waiting,...meta}=data;
  const now=Date.now();
  const room={...meta,spectators:[],game:null,
   resultsSeen:resultsSeen?new Set(resultsSeen):null,
-  resultsDeadline:remaining===null?null:now+remaining,lastResultRetry:null,
+  resultsDeadline:remaining===null?null:now+Math.max(0,remaining-(Number.isFinite(checkpointAgeMs)?Math.max(0,checkpointAgeMs):0)),lastResultRetry:null,
   members:members.map(({away,...m})=>({...m,dir:null,lastInput:0,ws:null,disconnected:now-away}))};
  const owner=room.members.find(m=>m.id===room.host);
  if(!owner)throw Error('방장 정보 없음');

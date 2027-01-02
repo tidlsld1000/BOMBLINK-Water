@@ -80,3 +80,10 @@ export function createMatchHealth(){
  };
 }
 export const resumeErrorTerminal=code=>code==='RESUME_EXPIRED'||code==='SESSION_REPLACED';
+
+// A recovery can expose the lobby before world frames resume. Reconcile the
+// view once a *fresh* current-round running frame arrives. Duplicate frames,
+// results and normal already-visible gameplay must not redraw the lobby.
+export function shouldRestoreMatchView({phase,frameFreshness,panelHidden,resultsClosed}){
+ return phase==='playing'&&frameFreshness==='fresh'&&!panelHidden&&!resultsClosed;
+}

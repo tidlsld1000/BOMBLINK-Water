@@ -1,7 +1,7 @@
 // Offline 6v6 presentation benchmark. Simulated clock, no network access.
-import {Rooms} from './cloud-rooms.mjs?v=0963';
-import {ZodiacGame} from './zodiac-engine.mjs?v=0963';
-import {createSnapshotPlayback} from './network-playback.mjs?v=0963';
+import {Rooms} from './cloud-rooms.mjs?v=0969';
+import {ZodiacGame} from './zodiac-engine.mjs?v=0969';
+import {createSnapshotPlayback} from './network-playback.mjs?v=0969';
 import {decodeRoster} from './roster-wire.mjs';
 export function benchmark(relay,loss=false,preview=false){
  const first=new Map();

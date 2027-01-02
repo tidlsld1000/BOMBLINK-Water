@@ -1,6 +1,6 @@
 // A private recovery copy is usable only by the selected player. The public
 // channel carries probes and single-use takeover notices, never game state.
-import {checkpoint,successor,verifier} from './host-transfer.mjs?v=0963';
+import {checkpoint,successor,verifier} from './host-transfer.mjs?v=0969';
 export const RECOVERY={copy:1500,probe:6000,wait:1800,expiry:19000,hostLimit:5200};
 // Structural changes invalidate pending copies; advancing game time does not.
 const roomStamp=room=>JSON.stringify([room.matchId,room.phase,room.map,room.host,room.difficulty,room.fillBots,room.lobbyBots,room.game?.state,room.resultsSeen?[...room.resultsSeen]:null,room.members.map(m=>[m.id,m.team,m.name,m.character,m.ready,!!m.ws,m.previousScore])]);
@@ -13,7 +13,7 @@ export class RoomRecovery{
  stop(){clearInterval(this.timer);this.clear()}
  clear(){
   this.plan=this.backup=this.query=this.designation=null;
-  this.lastSeen=this.lastCheck=this.lastReceipt=0;
+  this.lastSeen=this.lastCheck=this.lastReceipt=0;this.terminalMatchId=null;this.observedMatchId=null;this.retiredMatchId=null;
 
  }
  // Pending work is scoped to this exact room generation.
@@ -57,15 +57,31 @@ export class RoomRecovery{
   if(!s.peer||!s.identity)return;
   this.lastSeen=now;this.query=null;
   if(m.type==='lobby'){
-   if(this.plan&&m.nextHost!==this.plan.slot)this.clear();
+   const prior=this.observedMatchId??this.backup?.data.matchId??null;
+   if(this.plan&&m.nextHost!==this.plan.slot){
+    const terminal=this.terminalMatchId,retired=this.retiredMatchId;this.clear();this.terminalMatchId=terminal;this.retiredMatchId=retired;this.lastSeen=now;
+   }
+   this.observedMatchId=m.matchId??null;
+   if(prior&&prior!==this.observedMatchId)this.retiredMatchId=prior;
    const saved=this.backup?.data;
    if(saved&&(saved.matchId!==m.matchId||saved.phase!==m.phase))this.backup=null;
+   if(m.phase==='ended'&&typeof m.matchId==='string')this.terminalMatchId=m.matchId;
+   else if(m.matchId!==this.terminalMatchId)this.terminalMatchId=null;
+  }
+  // A final world frame can arrive before its lobby, or the lobby can be
+  // lost. Never promote a pre-final checkpoint of that confirmed round.
+  if(m.type==='state'&&m.state?.state==='ended'&&typeof m.matchId==='string'&&
+     (m.matchId===this.observedMatchId||m.matchId===this.backup?.data.matchId)){
+   this.terminalMatchId=m.matchId;
+   if(this.backup?.data.matchId===m.matchId&&this.backup.data.phase!=='ended')this.backup=null;
   }
   if(m.type==='watch'&&m.code===s.identity.code){
    if(this.plan?.tag!==m.tag)this.backup=null;
    this.plan=m;
   }
-  if(m.type==='standby'&&m.data?.code===s.identity.code&&m.data.host===s.identity.id&&this.plan?.tag===m.tag){
+  if(m.type==='standby'&&m.data?.code===s.identity.code&&m.data.host===s.identity.id&&this.plan?.tag===m.tag&&
+     !(this.terminalMatchId!==null&&this.terminalMatchId===m.data.matchId&&m.data.phase!=='ended')&&
+     !(this.retiredMatchId!==null&&this.retiredMatchId===m.data.matchId)){
    this.backup={...m,at:now};
   }
  }
@@ -98,7 +114,7 @@ export class RoomRecovery{
   if(!q.live||now-q.at>4000){s.close();return}
   if(this.plan.slot!==s.identity.id||this.plan.tag!==b.tag)return;
   const proof=b.proof;
-  s.acceptRoom({data:b.data,id:proof,recovery:true});
+  s.acceptRoom({data:b.data,id:proof,recovery:true,checkpointAgeMs:Math.max(0,now-b.at)});
   const rooms=s.rooms;
   if(!rooms)return;
   const tell=()=>{if(s.rooms===rooms)s.bus.broadcast({kind:'takeover',id:proof})};

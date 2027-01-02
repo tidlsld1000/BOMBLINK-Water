@@ -1,6 +1,6 @@
-import {accumulationProgress,FINALE_SECONDS} from './effect-timing.mjs?v=0963';
+import {accumulationProgress,FINALE_SECONDS} from './effect-timing.mjs?v=0969';
 export {FINALE_SECONDS};
-import {layerSize,decorationFrameKey} from './render-budget.mjs?v=0963';
+import {layerSize,decorationFrameKey} from './render-budget.mjs?v=0969';
 import {flightPose,paintDragon} from './dragon-flight.mjs';
 // Coordinates match the illustrated plates, normalized to 1450 x 1084.
 const {sin,cos,PI,abs}=Math,tau=2*PI,cl=x=>Math.max(0,Math.min(1,x)),ease=x=>cl(x)**2*(3-2*cl(x)),frac=x=>x-Math.floor(x),rand=n=>frac(43978*sin(n*635.31+17));

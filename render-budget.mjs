@@ -96,3 +96,19 @@ export function decorationFrameKey({map,state,time,width,height,hz,low,reduced,m
  return JSON.stringify([map,state,width,height,Math.floor(time*hz+1e-8),!!low,!!reduced,
   monster?[monster.start,monster.kind,monster.row,monster.dropped]:null,...assets]);
 }
+
+// Shrinking a canvas drops its backing store without deleting its context.
+// Idempotent: avoid resetting a context again on every frame.
+export function releaseRaster(canvas){
+ if(canvas.width===1&&canvas.height===1)return false;
+ canvas.width=1;canvas.height=1;return true;
+}
+// Only the current reference arena needs its map-specific accumulation art.
+// Return invalidations so the caller redraws the layer even at the same level.
+export function pruneArenaRasters(map,{snow,sideSnow,sugar,themed}){
+ let snowReleased=false;
+ if(map!=='glacier'){const front=releaseRaster(snow),side=releaseRaster(sideSnow);snowReleased=front||side;}
+ const sugarReleased=map!=='candy'&&releaseRaster(sugar);
+ const themedReleased=map!=='blossom'&&releaseRaster(themed);
+ return {snow:!!snowReleased,sugar:!!sugarReleased,themed:!!themedReleased};
+}

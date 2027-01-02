@@ -1,14 +1,14 @@
 import {directionStream} from './direction-stream.mjs?v=0939';
-import {createInputFeedback} from './input-feedback.mjs?v=0963';
-import {CloudSocket} from './cloud-socket.mjs?v=0963';
+import {createInputFeedback} from './input-feedback.mjs?v=0969';
+import {CloudSocket} from './cloud-socket.mjs?v=0969';
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
-import {createResultsAcknowledgment} from './results-navigation.mjs?v=0963';
+import {createResultsAcknowledgment} from './results-navigation.mjs?v=0969';
 import {unpackWater} from './snapshot-water.mjs?v=071';
-import {createSnapshotPlayback} from './network-playback.mjs?v=0963';
-import {createCharacterPicker} from './character-picker.mjs?v=0963';
-import {APP_VERSION} from './version.mjs?v=0963';
+import {createSnapshotPlayback} from './network-playback.mjs?v=0969';
+import {createCharacterPicker} from './character-picker.mjs?v=0969';
+import {APP_VERSION} from './version.mjs?v=0969';
 import {GUARDIANS,validCharacter} from './characters.mjs';
-import { PING_INTERVAL_MS, retryDelay, heartbeatAction, armConnectionDeadline, createRttTracker,createMatchHealth,resumeErrorTerminal } from './connection-health.mjs?v=0963';
+import { PING_INTERVAL_MS, retryDelay, heartbeatAction, armConnectionDeadline, createRttTracker,createMatchHealth,resumeErrorTerminal,shouldRestoreMatchView } from './connection-health.mjs?v=0969';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
 export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onRoomReset=()=>{game.reset();},onControlReset=()=>{},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
  const params=new URLSearchParams(location.search);
@@ -131,7 +131,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
   if(oldMap!==game.map)onMapChange();
   applied=state;
  }
- function advance(now){
+ function advance(now,visible=true){
   if(roomReady&&lobby?.phase==='playing'){
    const state=health.status(resultsAck.matchId,now);
    if(state==='stale'||state==='waiting'){
@@ -141,6 +141,8 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
    }
    if(state==='slow'){badge.textContent='연결 불안정';badge.style.color='#ffd378';}
   }
+  // Incoming messages and host clock remain authoritative while hidden.
+  if(!visible)return;
   const sample=playback.sample(now,myId);if(!sample)return;
   if(applied!==sample.state)applyState(sample.state);
   game.shots=sample.shots;game.actions=sample.actions;game.elapsed=sample.time;game.renderPositions=sample.positions;game.renderSnapshotTime=sample.state.elapsed;
@@ -155,7 +157,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  function ping(){
   if(socket?.readyState!==WebSocket.OPEN)return;
   const id=rtt.start(performance.now(),{measure:!document.hidden});
-  if(!send({type:'ping',id,lobbyPhase:lobby?.phase??null,lobbyMatchId:lobby?.matchId??null}))rtt.cancel(id);
+  if(!send({type:'ping',id,lobbyPhase:lobby?.phase??null,lobbyMatchId:lobby?.matchId??null,lobbyRevision:lobby?.revision??null}))rtt.cancel(id);
  }
  function scheduleReconnect(){
   if(stopped)return;
@@ -237,7 +239,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
    b.disabled=!host||!connected||!compatible||lobby.phase!=='lobby'||!!lobby.fillBots||(delta>0?ai+humans>=lobby.size:ai===0);
   }
   $('netStart').disabled=!compatible||!connected;
-  $('netResult').textContent=lobby.phase==='ended'?(resultsAck.closed?'결과 확인 완료 · 남은 확인 '+(lobby.results?.pending??'')+'명 · 최대 60초 후 자동 복귀':'경기 결과를 확인해 주세요.'):(resultsAck.closed?'대기실 복귀 중…':'');
+  $('netResult').textContent=lobby.phase==='ended'?(resultsAck.closed?'결과 확인 완료 · 남은 확인 '+(lobby.results?.pending??'')+'명'+(lobby.results?.reconnecting?' (재접속 대기 '+lobby.results.reconnecting+'명)':'')+' · 최대 60초 후 자동 복귀':'경기 결과를 확인해 주세요.'):(resultsAck.closed?'대기실 복귀 중…':'');
  }
  function connect(){
 
@@ -337,7 +339,13 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
      if(recovering&&applied&&oldStatus!=='stale'){playback.clear();applied=null;}
      controlsBlocked=false;
      if(oldStatus!=='live'){badge.style.color='white';badge.textContent=recovering?'연결 복구 완료':'온라인 연결';}
-     playback.push(state,performance.now());if(!applied||game.state!=='running'){applyState(state);display();}
+     playback.push(state,performance.now());
+     if(!applied||game.state!=='running'){applyState(state);display();}
+     // During host adoption the restored room may wait for other players.
+     // A lobby broadcast while its world clock is temporarily stale opens
+     // the lobby overlay. A subsequently fresh running frame must close it
+     // even when a previous running snapshot is already applied.
+     else if(shouldRestoreMatchView({phase:lobby?.phase,frameFreshness:freshness,panelHidden:panel.hidden,resultsClosed:resultsAck.closed}))display();
     }else{clearPlayback(true);applyState(state);if(game.state==='ended'||(game.state==='countdown'&&previousState!=='countdown'))display();}
    }else if(msg.type==='left'){
 
@@ -439,6 +447,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
   get inLobby(){return !panel.hidden;},
   get spectator(){return spectator;},
   get matchId(){return resultsAck.matchId;},
+  get confirmedElapsed(){return game.state==='running'?(playback.latestElapsed??game.elapsed):game.elapsed;},
   qaNetwork(now){const transport=!roomReady?'disconnected':socket?.host?'host-local':socket?.peer?.relay?'relay':socket?.peer?'direct':'connecting';return {transport,status:health.status(resultsAck.matchId,now),rtt:transport==='relay'||transport==='direct'?qaRtt:null};},
   get active(){return roomReady&&socket?.readyState===WebSocket.OPEN&&!!lobby&&lobby.phase==='playing'&&!resultsAck.closed&&!controlsBlocked&&health.allows(resultsAck.matchId,performance.now());},
   advance,feedback:params.get('feedback')==='0'?null:feedback,

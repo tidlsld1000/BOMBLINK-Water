@@ -96,8 +96,12 @@ export function packFrameTables(frame,players){
  }
  if(frame.water.length>=12){
   const {effects,tiles}=packTiles(frame.water);
-  const tiles64=encodeInts(tiles,3);
-  const table=size(tiles64)<size(tiles)?{effects,tiles64}:{effects,tiles};
+  // Most water tiles share a small palette of exact expiry/ownership
+  // records. A 16-bit word is sufficient when the largest code fits.
+  // Retain the existing 24-bit / numeric formats as lossless fallbacks.
+  const short=tiles.every(n=>n<=65535),packed=encodeInts(tiles,short?2:3);
+  // The base64 field name is two characters longer than "tiles".
+  const table=size(packed)+2<size(tiles)?{effects,[short?'tiles16':'tiles64']:packed}:{effects,tiles};
   if(size(table)<size(frame.water)){out.water=undefined;out.tileTable=table;}
  }
  return out;
@@ -122,8 +126,8 @@ export function decodeRoster(m){
   event.cells=decodeInts(event.cells,2).map(n=>[n%24,Math.floor(n/24)]);
  delete m.state.roster;
  if(m.state.tileTable){
-  const {effects,tiles,tiles64}=m.state.tileTable;
-  m.state.water=(tiles??decodeInts(tiles64,3)).map(n=>[n%24,Math.floor(n/24)%16,...effects[Math.floor(n/384)]]);
+  const {effects,tiles,tiles64,tiles16}=m.state.tileTable;
+  m.state.water=(tiles??(tiles16!==undefined?decodeInts(tiles16,2):decodeInts(tiles64,3))).map(n=>[n%24,Math.floor(n/24)%16,...effects[Math.floor(n/384)]]);
   delete m.state.tileTable;
  }
 }

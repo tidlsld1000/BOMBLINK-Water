@@ -1,5 +1,6 @@
+import {roundedPath} from './compat69.mjs?v=0969';
 // Presentation only. Times are relative to the local receipt of the final state.
-import {RESORT_END} from './effect-timing.mjs?v=0963';
+import {RESORT_END} from './effect-timing.mjs?v=0969';
 export {RESORT_END};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
@@ -85,7 +86,7 @@ export function startled(c,p,x,y,h,age,reduced){
  c.closePath();c.strokeStyle='#ffcf24';c.lineWidth=6;c.stroke();c.strokeStyle='#fffedb';c.lineWidth=2;c.stroke();
  c.save();if(Boolean(p.team)!==[2,7].includes(id))c.scale(-1,1);
  c.drawImage(shock,id%4*240,Math.floor(id/4)*240,240,240,-52,-102,104,104);c.restore();
- c.translate(x<130?93:x>1542?-93:p.team?93:-93,58);c.fillStyle='#fff7dc';c.beginPath();c.roundRect(-46,-146,92,33,16);c.fill();
+ c.translate(x<130?93:x>1542?-93:p.team?93:-93,58);c.fillStyle='#fff7dc';c.beginPath();roundedPath(c,-46,-146,92,33,16);c.fill();
  c.textAlign='center';c.textBaseline='middle';c.fillStyle='#341c15';c.font='bold 19px system-ui';c.fillText('앗따거!',0,-130);
  c.restore();return true;
 }

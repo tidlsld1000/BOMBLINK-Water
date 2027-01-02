@@ -1,6 +1,6 @@
 // Contact is evaluated on the shared reference canvas before it is resized
 // for a particular device. The room host and solo game use the same shape.
-import {referencePoint} from './reference-arena.mjs?v=0963';
+import {referencePoint} from './reference-arena.mjs?v=0969';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE} from './water-visual-style.mjs?v=058';
 import {supplyReady} from './pickup-lifetime.mjs?v=091';
 

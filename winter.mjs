@@ -1,3 +1,4 @@
+import {roundedPath} from './compat69.mjs?v=0969';
 import {drawFestivalGround} from './festival.mjs';
 // Original festive illustrations, drawn directly on the game's canvas.
 // Decoration is strictly visual: use exactly the existing wall coordinates.
@@ -10,7 +11,7 @@ function ellipse(c,x,y,rx,ry,fill,stroke=null,width=1){
 }
 function line(c,points,stroke,width=1){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.lineCap='round';c.lineJoin='round';c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}
 function shape(c,points,fill,stroke=null,width=1){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.lineJoin='round';c.stroke()}}
-function rect(c,x,y,w,h,r,fill,stroke=null,width=1){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
+function rect(c,x,y,w,h,r,fill,stroke=null,width=1){c.beginPath();roundedPath(c,x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
 function star(c,x,y,r,fill){const p=[];for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?r*.45:r;p.push([x+Math.cos(a)*rr,y+Math.sin(a)*rr])}shape(c,p,fill)}
 function gift(c,x,y,w,h,col){rect(c,x,y,w,h,2,col,'#794e51',.8);rect(c,x+w*.44,y,w*.13,h,0,'#ffda75');rect(c,x,y+h*.34,w,h*.15,0,'#ffda75');line(c,[[x+w*.49,y],[x+w*.28,y-4],[x+w*.19,y-1],[x+w*.49,y],[x+w*.71,y-4],[x+w*.81,y-1],[x+w*.49,y]],'#f4c95e',1.5)}
 function tree(c,x,y,t,seed){
