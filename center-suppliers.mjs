@@ -1,5 +1,5 @@
 import {drawArenaBreak} from "./arena-break.mjs";
-import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,releaseSupplierFrames,supplierFrameStats} from "./supplier-dance.mjs?v=0960";
+import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,releaseSupplierFrames,supplierFrameStats} from "./supplier-dance.mjs?v=0963";
 // Shared timing for authoritative supply events and their presentation.
 import {isNewArena} from "./arena-tiles.mjs";
 export const CENTER_MAPS=['beach','candy','blossom','space','aqua','desert','sky','volcano'];

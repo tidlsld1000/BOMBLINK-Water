@@ -1,11 +1,11 @@
-import {APP_VERSION} from './version.mjs?v=0960';
-import {RoomRecovery} from './room-recovery.mjs?v=0960';
-import {checkpoint,restore,successor} from './host-transfer.mjs?v=0960';
-import {decodeRoster} from './roster-wire.mjs?v=0960';
-import {relayIdentity,relayChannel} from './cloud-relay.mjs?v=0932';
+import {APP_VERSION} from './version.mjs?v=0963';
+import {RoomRecovery} from './room-recovery.mjs?v=0963';
+import {checkpoint,restore,successor} from './host-transfer.mjs?v=0963';
+import {decodeRoster} from './roster-wire.mjs?v=0963';
+import {relayIdentity,relayChannel,relayCompressionAvailable,selectRelayBatchPacket} from './cloud-relay.mjs?v=0963';
 import {connectionRoute} from './connection-route.mjs';
-import {Rooms} from './cloud-rooms.mjs?v=0960';
-import {session} from './cloud-session.mjs?v=0960';
+import {Rooms} from './cloud-rooms.mjs?v=0963';
+import {session} from './cloud-session.mjs?v=0963';
 import {Bus} from './cloud-bus.mjs';
 
 // Send the description immediately. ICE candidates discovered later travel
@@ -34,6 +34,22 @@ async function applyDescription(link,description){
  await link.pc.setRemoteDescription(description);
  link.remoteReady=true;
  for(const candidate of link.ice.splice(0))await link.pc.addIceCandidate(candidate).catch(()=>{});
+}
+// Browser timers can be throttled to one callback per second in background
+// tabs. Recover ordinary gaps using the engine's existing bounded steps.
+// Do not replay minutes of suspended-device time or retroactively apply a
+// newly received direction to the missed interval.
+export const HOST_MAX_CATCHUP_SECONDS=2;
+export function advanceHostClock(rooms,elapsedSeconds){
+ if(!Number.isFinite(elapsedSeconds)||elapsedSeconds<=0)return false;
+ const elapsed=Math.min(HOST_MAX_CATCHUP_SECONDS,elapsedSeconds);
+ let past=Math.max(0,elapsed-.25),pickedUp=false;
+ while(past>1e-8){
+  const step=Math.min(.25,past);past-=step;
+  if(rooms.tick(step,{catchUp:true}))pickedUp=true;
+ }
+ if(rooms.tick(Math.min(.25,elapsed)))pickedUp=true;
+ return pickedUp;
 }
 export class CloudSocket{
  constructor(Transport=Bus,Peer=globalThis.RTCPeerConnection){
@@ -108,7 +124,7 @@ export class CloudSocket{
      }
      waiting=[];last=now;return
     }
-    const pickedUp=rooms.tick(Math.min(.25,(now-last)/1000));last=now;
+    const pickedUp=advanceHostClock(rooms,(now-last)/1000);last=now;
     // Bring the next snapshot forward on contact, then resume normal pacing.
     if(pickedUp||now-snapshot>=33){
      snapshot=pickedUp?now:now-(now-snapshot)%33;
@@ -246,7 +262,7 @@ export class CloudSocket{
    const retry=JSON.parse(p.raw).type==='resume'?[600,1200,2400,1500,1500,1500,1500]:[600,1200,2400];
    const request=attempt=>{
     if(this.pending!==p||link.answered||this.links.get(link.id)!==link)return;
-    this.postSignal(link,{kind:'relayRequest',pub:link.identity.pub});
+    this.postSignal(link,{kind:'relayRequest',pub:link.identity.pub,zip:relayCompressionAvailable(),bundle:true});
     if(attempt<retry.length)link.retry=setTimeout(()=>request(attempt+1),retry[attempt]);
    };
    request(0);
@@ -257,7 +273,8 @@ export class CloudSocket{
    if(host)link.identity=await relayIdentity();
    const key=await link.identity.connect(m.pub);
    if(this.links.get(link.id)!==link)return;
-   const channel=link.channel=relayChannel({bus:this.bus,id:link.id,key,host,onDrop:link.drop,onData:data=>{
+   link.compression=m.zip===true&&relayCompressionAvailable();link.bundle=m.bundle===true;
+   const channel=link.channel=relayChannel({bus:this.bus,id:link.id,key,host,compression:link.compression,bundle:link.bundle,onDrop:link.drop,onData:data=>{
     if(this.links.get(link.id)!==link)return;
     if(host){
      if(this.transfer)return;
@@ -267,13 +284,21 @@ export class CloudSocket{
    if(host){
     link.session=session(this.rooms,channel);
     link.requestPub=m.pub;
-    this.postSignal(link,{kind:'relayAccept',pub:link.identity.pub});
+    this.postSignal(link,{kind:'relayAccept',pub:link.identity.pub,zip:link.compression,bundle:link.bundle});
    }else{
     clearTimeout(link.timer);this.peer=channel;channel.send(this.pending.raw);
    }
   }catch{link.drop()}
  }
  async signal(m){
+  if(m?.kind==='packets'){
+   if(this.host||this.transfer)return;
+   for(const link of this.links.values())if(link.bundle&&link.channel){
+    const packet=selectRelayBatchPacket(m,link.id);
+    if(packet)link.channel.receive(packet);
+   }
+   return;
+  }
   if(!m||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return;
   if(['hostProbe','hostAlive','takeover'].includes(m.kind))return this.recovery.signal(m);
   if(this.transfer){
@@ -288,7 +313,7 @@ export class CloudSocket{
   if(m.kind==='relayRequest'&&this.host&&existing){
    // Reply to duplicate requests with the same identity and session.
    if(existing.channel&&existing.requestPub===m.pub&&!existing.session?.room)
-    this.postSignal(existing,{kind:'relayAccept',pub:existing.identity.pub});
+    this.postSignal(existing,{kind:'relayAccept',pub:existing.identity.pub,zip:existing.compression,bundle:existing.bundle});
    return;
   }
   if(m.kind==='relayRequest'&&this.host&&!existing&&this.links.size<24){

@@ -1,0 +1,212 @@
+{
+  "simulated": true,
+  "scope": "host outbound Realtime state messages only; 11 relay guests, 9 maps x 12 seconds, 96ms samples; mixed: every fifth frame priority bypass, every fourth frame a late guest",
+  "before": {
+    "messages": 12474,
+    "bytes": 48441866,
+    "packets": 12474
+  },
+  "normal": {
+    "messages": 1167,
+    "bytes": 47141188,
+    "packets": 12474
+  },
+  "mixed": {
+    "messages": 3626,
+    "bytes": 47424847,
+    "packets": 12474
+  },
+  "normalReductionPct": 90.64454064454064,
+  "mixedReductionPct": 70.93153759820426,
+  "maps": [
+    {
+      "map": "glacier",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5430678,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 129,
+        "bytes": 5286080,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 403,
+        "bytes": 5317690,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.6926406926407,
+      "mixedReductionPct": 70.92352092352093
+    },
+    {
+      "map": "blossom",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5274082,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 126,
+        "bytes": 5129128,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 401,
+        "bytes": 5160856,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.9090909090909,
+      "mixedReductionPct": 71.06782106782107
+    },
+    {
+      "map": "candy",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5529106,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 142,
+        "bytes": 5386048,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 410,
+        "bytes": 5416947,
+        "packets": 1386
+      },
+      "normalReductionPct": 89.75468975468975,
+      "mixedReductionPct": 70.41847041847042
+    },
+    {
+      "map": "beach",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5351082,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 126,
+        "bytes": 5206128,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 401,
+        "bytes": 5237856,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.9090909090909,
+      "mixedReductionPct": 71.06782106782107
+    },
+    {
+      "map": "space",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5637302,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 137,
+        "bytes": 5493650,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 407,
+        "bytes": 5524786,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.11544011544011,
+      "mixedReductionPct": 70.63492063492063
+    },
+    {
+      "map": "aqua",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5297798,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 126,
+        "bytes": 5152844,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 401,
+        "bytes": 5184572,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.9090909090909,
+      "mixedReductionPct": 71.06782106782107
+    },
+    {
+      "map": "desert",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5308314,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 127,
+        "bytes": 5163478,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 401,
+        "bytes": 5195088,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.83694083694084,
+      "mixedReductionPct": 71.06782106782107
+    },
+    {
+      "map": "sky",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5302946,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 127,
+        "bytes": 5158110,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 401,
+        "bytes": 5189720,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.83694083694084,
+      "mixedReductionPct": 71.06782106782107
+    },
+    {
+      "map": "volcano",
+      "frames": 126,
+      "old": {
+        "messages": 1386,
+        "bytes": 5310558,
+        "packets": 1386
+      },
+      "normal": {
+        "messages": 127,
+        "bytes": 5165722,
+        "packets": 1386
+      },
+      "mixed": {
+        "messages": 401,
+        "bytes": 5197332,
+        "packets": 1386
+      },
+      "normalReductionPct": 90.83694083694084,
+      "mixedReductionPct": 71.06782106782107
+    }
+  ]
+}

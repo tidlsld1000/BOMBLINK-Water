@@ -12,22 +12,22 @@
 </style>
 
 <link rel="preload" as="style" href="zodiac.css?v=0932">
-<link rel="modulepreload" href="zodiac-game.mjs?v=0960">
+<link rel="modulepreload" href="zodiac-game.mjs?v=0963">
 <link rel="modulepreload" href="arena-assets-v057.mjs">
 <link rel="modulepreload" href="arena-motion-v057.mjs?v=0926">
-<link rel="modulepreload" href="center-suppliers.mjs?v=0960">
-<link rel="modulepreload" href="character-art.mjs?v=0960">
-<link rel="modulepreload" href="character-picker.mjs?v=0960">
+<link rel="modulepreload" href="center-suppliers.mjs?v=0963">
+<link rel="modulepreload" href="character-art.mjs?v=0963">
+<link rel="modulepreload" href="character-picker.mjs?v=0963">
 <link rel="modulepreload" href="characters.mjs">
-<link rel="modulepreload" href="local-motion.mjs?v=0960">
+<link rel="modulepreload" href="local-motion.mjs?v=0963">
 <link rel="modulepreload" href="motion-trail.mjs?v=089">
-<link rel="modulepreload" href="multiplayer.mjs?v=0960">
-<link rel="modulepreload" href="network-playback.mjs?v=0960">
-<link rel="modulepreload" href="reference-arena.mjs?v=0960">
-<link rel="modulepreload" href="supplier-dance.mjs?v=0960">
-<link rel="modulepreload" href="version.mjs?v=0960">
+<link rel="modulepreload" href="multiplayer.mjs?v=0963">
+<link rel="modulepreload" href="network-playback.mjs?v=0963">
+<link rel="modulepreload" href="reference-arena.mjs?v=0963">
+<link rel="modulepreload" href="supplier-dance.mjs?v=0963">
+<link rel="modulepreload" href="version.mjs?v=0963">
 <link rel="modulepreload" href="village-layout.mjs?v=0932">
-<link rel="modulepreload" href="zodiac-engine.mjs?v=0960">
+<link rel="modulepreload" href="zodiac-engine.mjs?v=0963">
 </head>
 <body class="water-game">
 <div id="bootScreen" role="status">
@@ -48,14 +48,14 @@ setTimeout(bootDelayed,8000);
 </script>
 <link rel="stylesheet" href="zodiac.css?v=0932">
 <nav class="solo-tools" aria-label="혼자 플레이">
- <strong>혼자 플레이</strong><a href="?online=1&amp;v=0.9.60">온라인 대전</a>
+ <strong>혼자 플레이</strong><a href="?online=1&amp;v=0.9.63">온라인 대전</a>
  <button id="soloSettings" type="button" aria-expanded="false" aria-controls="soloToolbar">경기 설정</button>
  <button id="soloFull" type="button">전체 화면</button>
 </nav>
 <button type="button" id="soloPause" hidden>Ⅱ 일시 정지</button>
 <header class="water-toolbar" id="soloToolbar">
  <a class="water-brand" href="./">BOMB<span>LINK</span></a>
- <nav class="quick-nav" aria-label="게임 선택"><a href="./" aria-current="page">물폭탄</a><a href="?online=1&amp;v=0.9.60">온라인 대전</a></nav>
+ <nav class="quick-nav" aria-label="게임 선택"><a href="./" aria-current="page">물폭탄</a><a href="?online=1&amp;v=0.9.63">온라인 대전</a></nav>
  <label class="map-setting solo-map-original">경기장
   <select id="arenaMap" aria-label="물폭탄 경기장 선택">
    <option value="glacier">빙하 경기장</option>
@@ -96,7 +96,7 @@ setTimeout(bootDelayed,8000);
  <div class="scene">
   <img data-src="winter-glacier-village.webp" alt="눈 덮인 산골 마을"><img hidden class="sky" alt="">
   <canvas id="villageSnow" width="1200" height="440" aria-label="마을 적설 배경"></canvas>
-  <div class="scene-label"><b>십이지 수전</b> <span>V0.9.60</span></div>
+  <div class="scene-label"><b>십이지 수전</b> <span>V0.9.63</span></div>
   <div class="snow-label"><span id="weatherTitle">마을 적설</span> <b id="snowPercent">0%</b><span class="meter"><i id="snowBar"></i></span></div>
  </div>
  <div class="field" id="arenaField">
@@ -159,6 +159,6 @@ setTimeout(bootDelayed,8000);
  <p>대포는 상대 전원에게 150 피해를 줍니다. 파란 캡슐은 10초간 방향 반전 또는 속도 -40%를 적용합니다. 빨간 캡슐은 신발, 물약, 물폭탄 중 서로 다른 두 효과를 적용합니다.</p>
  <p>양쪽 성은 팀 인원에 비례해 물풍선을 더 자주 보급합니다. 중앙 빙하벽은 116초에 걸쳐 녹으며 경기 중에는 건널 수 없습니다. 자기 팀 물풍선을 주워 발로 차세요. 경기 시간은 빙하 116초, 벚꽃 70초, 사탕 50초, 해변 80초입니다. 시간이 끝나면 남은 체력으로 승패를 판정합니다. 내 체력은 경기장 왼쪽 위에 표시되며 300 이하에서는 경고가 표시됩니다. P 키로 일시 정지합니다.</p>
 </dialog>
-<script type="module" onerror="bootDelayed()" src="zodiac-game.mjs?v=0960"></script>
+<script type="module" onerror="bootDelayed()" src="zodiac-game.mjs?v=0963"></script>
 </body></html>
 

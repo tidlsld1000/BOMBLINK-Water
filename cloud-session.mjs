@@ -1,5 +1,5 @@
-import {APP_VERSION} from './version.mjs?v=0960';
-import {verifier} from './host-transfer.mjs?v=0960';
+import {APP_VERSION} from './version.mjs?v=0963';
+import {verifier} from './host-transfer.mjs?v=0963';
 export function session(rooms,ws,owner=false,adopt=null){
  let room=adopt?.room??null,member=adopt?.member??null,closed=false,resuming=false,count=0,windowStart=0;
  return {async receive(raw){

@@ -1,0 +1,117 @@
+{
+  "simulated": true,
+  "scope": "host outbound state only, 11 relay guests, 96ms samples, 12 seconds per map; JSON encrypted/base64 packet model",
+  "oldBytes": 111569282,
+  "newBytes": 48441866,
+  "savingPct": 56.58135901600585,
+  "results": [
+    {
+      "map": "glacier",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 135,
+      "oldBytes": 12631674,
+      "newBytes": 5430678,
+      "savingPct": 57.00745601889346,
+      "encodeP95Ms": 1.7941700000000083,
+      "decodeP95Ms": 1.0734899999999925
+    },
+    {
+      "map": "blossom",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 125,
+      "oldBytes": 12247906,
+      "newBytes": 5274082,
+      "savingPct": 56.9389085775152,
+      "encodeP95Ms": 2.3212169999999333,
+      "decodeP95Ms": 1.3115880000000288
+    },
+    {
+      "map": "candy",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 130,
+      "oldBytes": 12855678,
+      "newBytes": 5529106,
+      "savingPct": 56.99094205688724,
+      "encodeP95Ms": 1.4287459999999328,
+      "decodeP95Ms": 0.6309380000000147
+    },
+    {
+      "map": "beach",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 125,
+      "oldBytes": 12343166,
+      "newBytes": 5351082,
+      "savingPct": 56.64741120714085,
+      "encodeP95Ms": 1.1809029999999439,
+      "decodeP95Ms": 0.5955069999999978
+    },
+    {
+      "map": "space",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 120,
+      "oldBytes": 12530826,
+      "newBytes": 5637302,
+      "savingPct": 55.0125267081356,
+      "encodeP95Ms": 1.2154250000000957,
+      "decodeP95Ms": 0.5871030000000701
+    },
+    {
+      "map": "aqua",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 119,
+      "oldBytes": 12212750,
+      "newBytes": 5297798,
+      "savingPct": 56.62076108984463,
+      "encodeP95Ms": 1.0209270000000288,
+      "decodeP95Ms": 0.47975700000006327
+    },
+    {
+      "map": "desert",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 123,
+      "oldBytes": 12250238,
+      "newBytes": 5308314,
+      "savingPct": 56.667666375134914,
+      "encodeP95Ms": 1.0569679999998698,
+      "decodeP95Ms": 0.4555239999999685
+    },
+    {
+      "map": "sky",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 123,
+      "oldBytes": 12244694,
+      "newBytes": 5302946,
+      "savingPct": 56.69188629785277,
+      "encodeP95Ms": 1.1430970000001253,
+      "decodeP95Ms": 0.6080369999999675
+    },
+    {
+      "map": "volcano",
+      "frames": 126,
+      "compressedFrames": 126,
+      "shots": 144,
+      "maxWater": 123,
+      "oldBytes": 12252350,
+      "newBytes": 5310558,
+      "savingPct": 56.656820936391796,
+      "encodeP95Ms": 1.144894000000022,
+      "decodeP95Ms": 0.42789600000014616
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import {layerSize,decorationFrameKey} from './render-budget.mjs?v=0960';
+import {layerSize,decorationFrameKey} from './render-budget.mjs?v=0963';
 // The backdrop and animation use coordinates in the original 784 x 578 plate.
 // The four-pixel screenshot border is outside the playable viewport.
 function createCanvas(w,h){

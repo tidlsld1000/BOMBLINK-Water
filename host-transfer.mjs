@@ -1,4 +1,4 @@
-import {ZodiacGame} from './zodiac-engine.mjs?v=0960';
+import {ZodiacGame} from './zodiac-engine.mjs?v=0963';
 import {scoreValue} from './match-results.mjs?v=0929';
 
 // members retains arrival order through team changes and reconnections.
