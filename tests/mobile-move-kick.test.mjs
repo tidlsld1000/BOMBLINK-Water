@@ -9,12 +9,12 @@ import {createChargeInput} from '../charge-input.mjs';
 
 function fixture(){
  const source=readFileSync(new URL('../zodiac-game.mjs',import.meta.url),'utf8');
- const events=new Map(),moves=[],shots=[],touch=new Set(),stick={style:{}};
+ const events=new Map(),moves=[],shots=[],qaEvents=[],touch=new Set(),stick={style:{}};
  const joystick={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),setPointerCapture(){}};
  const button={setPointerCapture(){}},doc={hidden:false,addEventListener:(name,fn)=>events.set(name,fn)};
  let now=1000,team=0,ready=true;
  const chargeInput=createChargeInput({now:()=>now,eligible:()=>ready?team:null,fire:(c,t)=>shots.push({id:c.id,t})});
- const ctx={document:doc,window:{innerWidth:800,addEventListener:(n,f)=>events.set(n,f)},game:{state:'running',spectating:false},
+ const ctx={qa:{input:e=>qaEvents.push(e)},document:doc,window:{innerWidth:800,addEventListener:(n,f)=>events.set(n,f)},game:{state:'running',spectating:false},
   $:id=>({mobileJoystick:joystick,joystickStick:stick,touchKick:button,landscapeButton:{}}[id]),
   touch,sendDirection:()=>moves.push([...touch][0]),createTouchDirections,joystickVector,createTouchKick,
   chargeInput,beginCharge:o=>chargeInput.begin(o),releaseCharge:o=>chargeInput.release(o),matchMedia:()=>({matches:true})};
@@ -25,7 +25,7 @@ function fixture(){
  vm.runInNewContext(source.slice(start,end).replace('mobileKick=createTouchKick','let mobileKick=createTouchKick'),ctx);
  const event=(id,x=650,y=50,excluded=false)=>({pointerType:'touch',pointerId:id,clientX:x,clientY:y,
   target:{closest:()=>excluded},preventDefault(){}});
- return {game:ctx.game,events,doc,joystick,button,chargeInput,moves,shots,stick,event,advance:n=>now+=n,
+ return {game:ctx.game,events,qaEvents,doc,joystick,button,chargeInput,moves,shots,stick,event,advance:n=>now+=n,
   setTeam:n=>team=n,setReady:v=>ready=v,dir:()=>[...touch][0]};
 }
 for(const team of [0,1]){
@@ -116,4 +116,85 @@ test('visible stick hands off to relative drag outside its ring',()=>{
  f.move(1,300,50);assert.equal(f.dir(),1);
  f.move(1,292,50);assert.equal(f.dir(),3);
  f.up(1,292,50);assert.equal(f.dir(),undefined);assert.equal(f.shots.length,0);
+});
+test('diagonal jitter keeps direction but a deliberate turn changes it immediately',()=>{
+ const f=split();f.joystick.onpointerdown(f.event(1,90,50));
+ for(let i=0;i<100;i++){
+  f.move(1,80+(i%2),80+(1-i%2));
+  assert.equal(f.dir(),1);
+ }
+ f.move(1,75,86);assert.equal(f.dir(),2);
+ f.move(1,48,14);assert.equal(f.dir(),0);
+ f.up(1,48,14);assert.equal(f.dir(),undefined);
+});
+test('dead-zone boundary does not repeatedly turn movement on and off',()=>{
+ const f=split();f.joystick.onpointerdown(f.event(1,60,50));
+ for(const x of [56,57,56,57,56]){f.move(1,x,50);assert.equal(f.dir(),1)}
+ f.move(1,53,50);assert.equal(f.dir(),undefined);
+ f.move(1,56,50);assert.equal(f.dir(),undefined);
+ f.move(1,57,50);assert.equal(f.dir(),1);
+});
+test('rotation or hidden page cancels the dedicated kick button even while moving',()=>{
+ for(const event of ['orientationchange','visibilitychange']){
+  const f=split();f.joystick.onpointerdown(f.event(1,90,50));
+  f.button.onpointerdown(f.event(2,700));assert.ok(f.chargeInput.current);
+  if(event==='visibilitychange')f.doc.hidden=true;
+  f.events.get(event)();
+  assert.equal(f.dir(),undefined);assert.equal(f.chargeInput.current,null);
+  f.button.onpointerup(f.event(2,700));assert.equal(f.shots.length,0);
+ }
+});
+test('dedicated kick release reaches the document if pointer capture fails',()=>{
+ const f=split();f.button.setPointerCapture=()=>{throw Error('capture lost')};
+ f.button.onpointerdown(f.event(2,700));f.advance(575);
+ f.up(2,700);f.button.onpointerup(f.event(2,700));
+ assert.deepEqual(f.shots,[{id:0,t:.575}]);
+});
+
+test('rapid turn during charge uses the final drag, not the net displacement',()=>{
+ for(const id of [0,1]){
+  const f=split();f.setTeam(id);f.down(1,100);f.move(1,120);f.down(2,700);
+  const e=f.event(1,121,150);
+  e.getCoalescedEvents=()=>[f.event(1,150,150),f.event(1,121,150)];
+  f.events.get('pointermove')(e);
+  assert.equal(f.dir(),3);f.advance(360);f.up(2,700);
+  assert.deepEqual(f.shots,[{id,t:.36}]);assert.equal(f.dir(),3);
+  f.up(1,121);assert.equal(f.dir(),undefined);
+ }
+});
+test('one bundled event emits only the final direction and ignores other fingers',()=>{
+ const f=split();f.down(1,100);f.down(2,710);
+ const e=f.event(1,150,100);
+ e.getCoalescedEvents=()=>[f.event(1,150,150),f.event(1,150,100),f.event(2,710,100)];
+ f.events.get('pointermove')(e);assert.deepEqual(f.moves,[0]);
+ f.up(1,150);assert.ok(f.chargeInput.current);f.up(2,710);assert.equal(f.shots.length,1);
+});
+test('free drag accepts five pixels, rejects smaller jitter and handles an empty sample list',()=>{
+ const f=split();f.down(1,120);f.move(1,124);assert.equal(f.dir(),undefined);
+ const e=f.event(1,125,150);e.getCoalescedEvents=()=>[];
+ f.events.get('pointermove')(e);assert.equal(f.dir(),1);
+ f.move(1,121);assert.equal(f.dir(),1);f.move(1,120);assert.equal(f.dir(),3);
+});
+
+import {ZodiacGame,chargePower} from '../zodiac-engine.mjs';
+for(const multi of [false,true])test('6v6 '+(multi?'multiplayer':'solo')+' engine continues moving after one release',()=>{
+ const f=split(),g=new ZodiacGame({map:'beach',teamSize:6,random:()=>.34});
+ g.start();g.supplies=[];g.selected=0;
+ const p=g.players[0];Object.assign(p,{x:5,y:7,ammo:1});
+ function step(){const dir=f.dir();g.step(.025,multi?{multiplayer:true,players:{0:{dir}},bots:[]}:{dir});f.advance(25)}
+ f.down(1,100);f.move(1,105);f.down(2,700);step();assert.equal(p.x,6);
+ const e=f.event(1,106,150);
+ e.getCoalescedEvents=()=>[f.event(1,124,150),f.event(1,106,150)];f.events.get('pointermove')(e);
+ for(let j=0;j<5;j++)step();
+ assert.equal(p.x,5);
+ f.up(2,700);f.up(2,700);assert.equal(f.shots.length,1);
+ assert.ok(g.throwBall(0,chargePower(f.shots[0].t)));
+ for(let j=0;j<5;j++)step();
+ assert.equal(p.x,4);assert.equal(p.ammo,0);
+ assert.equal(g.shots.filter(s=>s.owner===0).length,1);f.up(1,106);assert.equal(f.dir(),undefined);
+});
+
+ test('QA records accepted joystick turns and one pointer release without duplicates',()=>{
+ const f=split();f.down(1,100);f.move(1,120);f.move(1,130);f.move(1,110);f.up(1,110);f.up(1,110);
+ assert.deepEqual(f.qaEvents,['touchMove','touchMove','touchEnd']);
 });
