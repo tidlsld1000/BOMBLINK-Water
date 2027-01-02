@@ -1,10 +1,11 @@
-import {paintRealm} from './realms.mjs';
-import {setDesertArt,paintDesert} from './desert-world.mjs';
+import {accumulationProgress} from './effect-timing.mjs?v=0960';
+import {paintRealm} from './realms.mjs?v=0960';
+import {setDesertArt,paintDesert} from './desert-world.mjs?v=0960';
 // Decorations and terrain share the engine's projected locations. All animated
 // events use match time, except for the brief epilogue after simulation stops.
 import {FIELD_OBJECTS,isNewArena} from './arena-tiles.mjs?v=0932';
-import {referencePoint,softShadow} from './reference-arena.mjs?v=0932';
-import {danceFrame} from './supplier-dance.mjs?v=090';
+import {referencePoint,softShadow} from './reference-arena.mjs?v=0960';
+import {danceFrame} from './supplier-dance.mjs?v=0960';
 const W=1672,TAU=2*Math.PI;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const rand=i=>{const a=Math.sin(8.341*i+356)*92743;return a-Math.floor(a)};
@@ -140,7 +141,7 @@ function fighter(c,i,time,progress,radius,active,reduced){
 }
 // A continuous disk splits into individually spinning, textured, ballistic
 // sectors. Nested rings share their cut points before the explosion.
-function detonate(c,age,r,reduced){
+function detonate(c,age,r,reduced,low){
  if(age>=1.65)return;
  const fade=clamp((1.65-age)/.65);
  c.save();c.translate(836,150);c.globalAlpha=fade;
@@ -164,7 +165,7 @@ function detonate(c,age,r,reduced){
   poly(c,[u,v,w,z],'#ff801a');c.clip();
   if(sprites.core)c.drawImage(sprites.core,-r,-r,r*2,r*2);
   line(c,...u,...v,'#ffa544',2);c.restore();
-  if(!reduced){
+  if(!reduced&&(!low||j%2===0)){
    const dx=px*1.4+cx,dy=py*1.1+cy;
    glow(c,dx,dy,6+j%16,'#ff6807',.83);
    line(c,dx,dy,dx-px*.042,dy-py*.04,'#ffdc86',1.8);
@@ -184,7 +185,7 @@ function orbit(c,time,p,active,after,reduced,low){
   hole.addColorStop(0,'#080f22');hole.addColorStop(.35,'#191326');hole.addColorStop(1,'#140d2600');
   c.fillStyle=hole;c.fillRect(420,0,832,258);
   for(let i=0;i<100;i++)oval(c,556+rand(i)*550,rand(i+300)*235,1.1,1,'#adbfff88');
-  c.restore();detonate(c,after,r,reduced);return;
+  c.restore();detonate(c,after,r,reduced,low);return;
  }
  c.save();c.beginPath();c.rect(0,0,W,255);c.clip();
  c.globalCompositeOperation='screen';
@@ -218,7 +219,7 @@ function lagoonForeground(canvas){
  // The whale is visible through the opening of the right arch.
  b.moveTo(1430,135);b.bezierCurveTo(1442,65,1545,43,1580,111);
  b.lineTo(1578,141);b.lineTo(1520,130);b.lineTo(1508,93);b.lineTo(1495,135);b.closePath();
- b.clip('evenodd');b.drawImage(canvas,0,0);
+ b.clip('evenodd');b.drawImage(canvas,0,0,W,941);
  // Farther rooftops fade into the blue, unlike the solid middle temple.
  const mist=b.createLinearGradient(0,65,0,196);
  mist.addColorStop(0,'#000');mist.addColorStop(.55,'#000a');mist.addColorStop(1,'#0000');
@@ -274,13 +275,15 @@ function prepareWhale(img){
  b.globalCompositeOperation='destination-over';b.beginPath();b.moveTo(488,199);
  b.lineTo(828,122);b.lineTo(807,270);b.quadraticCurveTo(703,309,488,256);
  b.fillStyle='#102c41';b.fill();
- const pose=document.createElement('canvas');pose.width=1200;pose.height=640;
+ const pose=document.createElement('canvas');pose.width=1;pose.height=1;
  sprites.whale={body,fin,pose};
 }
 function swim(c,p,low){
  const {pose,body,fin}=sprites.whale;
  const b=pose.getContext('2d'),n=low?18:36,step=540/n,j=spine(p,n);
- b.clearRect(0,0,1200,640);b.save();b.translate(0,120);
+ const scale=low?.5:1;
+ if(pose.width!==1200*scale){pose.width=1200*scale;pose.height=640*scale}
+ b.setTransform(scale,0,0,scale,0,0);b.clearRect(0,0,1200,640);b.save();b.translate(0,120);
  b.drawImage(body,540,0,660,400,540,0,660,400);
  for(let i=1;i<=n;i++){
   const a=j[i],v=j[i-1],s=i/n;
@@ -336,7 +339,7 @@ function lagoon(c,time,p,reduced,low){
 export function paintWorld(c,map,game,after,reduced,low){
  if(map==='sky'||map==='volcano'){paintRealm(c,game,sprites[map],crew[map],reduced,low,sprites.dragon,after,sprites.angles);return}
  if(map==='desert'){paintDesert(c,game,crew.desert,reduced,low);return}
- const p=game.state==='ended'?1:clamp(game.elapsed/game.duration);
+ const p=accumulationProgress(map,game.elapsed,game.duration);
  const time=reduced?0:game.elapsed;
  c.save();
  c.beginPath();c.rect(0,0,W,after>=0&&map==='space'?941:275);c.clip();

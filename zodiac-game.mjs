@@ -1,40 +1,43 @@
-import {paintInferno,FINALE_SECONDS,paintArrival,floorSpirit} from './realms.mjs';
-import {prepareWorld,paintWorld,paintTerrain,worldReady,worldCrew} from './arena-worlds.mjs?v=0932';
+import {mountQaMetrics} from './qa-metrics.mjs?v=0960';
+import {APP_VERSION} from './version.mjs?v=0960';
+import {prepareResort,drawResort,discharge,startled,stormPhase} from './resort-finale.mjs?v=0960';
+import {paintInferno,paintArrival,floorSpirit} from './realms.mjs?v=0960';
+import {prepareWorld,paintWorld,paintTerrain,worldReady,worldCrew} from './arena-worlds.mjs?v=0960';
 import {isNewArena} from './arena-tiles.mjs?v=0932';
-import {guardianHeight,balloonRadius} from './balloon-contact.mjs?v=0932';
+import {guardianHeight,balloonRadius} from './balloon-contact.mjs?v=0960';
 import {setupSolo} from './solo-mobile.mjs?v=0932';
 import {drawGauge,drawLanding} from './charge-hud.mjs?v=hud2';
-import {createChargeInput} from './charge-input.mjs?v=0930';
-import {effectProgress} from './effect-timing.mjs?v=0929';
+import {createChargeInput} from './charge-input.mjs?v=0960';
+import {effectProgress,accumulationProgress,finaleDuration} from './effect-timing.mjs?v=0960';
 import {createTouchKick} from './touch-anywhere-kick.mjs?v=0918';
 import {arenaFit,soloArenaFit} from './mobile-arena-fit.mjs?v=0930';
-import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0913';
+import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0941';
 import {createTouchDirections} from './touch-controls.mjs?v=096';
 import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
 import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
-import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0932';
-import {createRenderBudget,renderDimensions} from './render-budget.mjs?v=088';
+import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0960';
+import {createRenderBudget,renderDimensions,layerSize,surfaceNeeded,overlayNeeded,impactKey,createCachedBackdrop} from './render-budget.mjs?v=0960';
 import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=0926';
-import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=0925';
+import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=0960';
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
-import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0926';
-import {createCharacterPicker} from './character-picker.mjs?v=0926';
-import {createMultiplayer} from './multiplayer.mjs?v=0932';
+import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0960';
+import {createCharacterPicker} from './character-picker.mjs?v=0960';
+import {createMultiplayer} from './multiplayer.mjs?v=0960';
 import {createResultsUI} from './results-ui.mjs?v=0929';
-import {returnFromResults} from './results-navigation.mjs?v=0923';
+import {returnFromResults} from './results-navigation.mjs?v=0960';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=0926';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0932';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0960';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0932';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0960';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
-import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0926';
-import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0925';
+import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0960';
+import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0960';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
 import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=071';
@@ -45,22 +48,24 @@ import {supplyProgress,pickupOpacity,carryBalloon} from './pickup-lifetime.mjs?v
 import {drawVillageCarrier} from './village-supply.mjs?v=078';
 import {createGameAudio} from './game-audio.mjs?v=082';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
-import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0932';
+import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0960';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
 const countdownCues=createCountdownCues();
-const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onRoomReset:()=>{resultsUI.dismiss();reset();},onLobbyMap:map=>{music.setMap(map);warmMap(map);},onMapChange:()=>{music.setMap(game.map);warmMap(game.map);gardenRows=null;mapRowsMap=game.map;c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
-function warmMap(map){loadMapArt(map);prepareVillageAccumulation(map);prepareSupplierMap(map,()=>game.state!=='running'||(typeof requestIdleCallback==='function'&&!renderBudget.low));}
+const online=createMultiplayer(game,{onAudioUnlock:enableMusic,getAudioStatus:()=>music.status,onRoomReset:()=>{resultsUI.dismiss();reset();},onControlReset:()=>{cancelCharge();clearSurface();keys.clear();touchDirections.clear();touch.clear();},onLobbyMap:map=>{music.setMap(map);warmMap(map);},onMapChange:()=>{music.setMap(game.map);warmMap(game.map);gardenRows=null;mapRowsMap=game.map;c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;}});
+function warmMap(map){loadMapArt(map);if(map==='beach')prepareResort();else prepareVillageAccumulation(map);prepareSupplierMap(map,()=>game.state!=='running'||(typeof requestIdleCallback==='function'&&!renderBudget.low));}
 let c=fieldContext;
 const villageImage=document.querySelector('.scene img'),skyImage=document.querySelector('.scene .sky');
 let sceneUnits=1200,villageLayout=createVillageLayout();
 const FIELD_PAD_X=105,FIELD_PAD_TOP=145,FIELD_PAD_BOTTOM=30;
 const T=48,PLAYER_DISPLAY_SCALE=2*PLAYER_ART_SCALE;
 // Explicit URL switch only; normal matches incur no overlay drawing.
+const qa=new URLSearchParams(location.search).get('qa')==='1'?mountQaMetrics(APP_VERSION):null;
 const showMovement=new URLSearchParams(location.search).get('movement')==='1';
 const fallbackMovementPoint=(x,y,map)=>map==='glacier'?projectPoint(x*T,y*T,WIDTH*T,HEIGHT*T):{x:x*T,y:y*T};
 const renderBudget=createRenderBudget();
+const touchDisplay=matchMedia('(pointer:coarse)');
 let appliedLow=false;
 // Fetch art for the selected room only. Even a first-time visitor can
 // choose a name and a character before any large map files have arrived.
@@ -99,7 +104,8 @@ function castleProjectPoint(x,y){
  if(isVillageMap(game.map)&&y===9&&[1,2,22,23].includes(x))return villageCastleLaunch(game.map,x>12?1:0);
  return referencePoint(x,y);
 }
-const staticReference=document.createElement('canvas');staticReference.width=REF_WIDTH;staticReference.height=REF_HEIGHT;
+const staticReference=document.createElement('canvas');
+const mobileBackdrop=createCachedBackdrop();
 let staticReferenceKey='';
 const candySugarLayer=document.createElement('canvas');candySugarLayer.width=REF_WIDTH;candySugarLayer.height=REF_HEIGHT;
 let candySugarStep=-1;
@@ -116,11 +122,11 @@ const referenceSnow=document.createElement('canvas');referenceSnow.width=REF_WID
 const referenceSideSnow=document.createElement('canvas');referenceSideSnow.width=REF_WIDTH;referenceSideSnow.height=REF_HEIGHT;
 let referenceSnowStep=-1,previousHealth=null;
 const referenceEffectLayer=document.createElement('canvas');
-referenceEffectLayer.width=REF_WIDTH;referenceEffectLayer.height=REF_HEIGHT;
+
 const referenceEffectCtx=referenceEffectLayer.getContext('2d');
 let effectFrameTime=-1,effectState=null,effectMap=null,effectLow=null,effectPriority=null,effectWaterKey=null;
 const centerEventLayer=document.createElement('canvas');
-centerEventLayer.width=REF_WIDTH;centerEventLayer.height=REF_HEIGHT;
+
 
 const winterCastles=[new Image(),new Image()];
 // The legacy floor/castles are needed only if the primary background fails.
@@ -139,8 +145,8 @@ let historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.ra
 const resultsUI=createResultsUI({
  isSoundEnabled:()=>sound&&music.effectsVolume>0,effectsVolume:()=>music.effectsVolume,
  online:!!online,onReplay:online?null:()=>{reset();start();},
- closeLabel:online?'방 대기실로 돌아가기':'온라인 대기실로 돌아가기',
- onClose:()=>returnFromResults({online,reset,location:window.location,stop:()=>{
+ closeLabel:online?'방 대기실로 돌아가기':typeof globalThis.__bomblinkAsset==='function'?'처음으로':'온라인 대기실로 돌아가기',
+ onClose:()=>returnFromResults({online,reset,localPreview:typeof globalThis.__bomblinkAsset==='function',location:window.location,stop:()=>{
   cancelCharge();keys.clear();touch.clear();globalThis.speechSynthesis?.cancel();music.sync('ready',0,[]);
  }})
 });
@@ -153,6 +159,7 @@ if(new URLSearchParams(location.search).get('touchDebug')==='1'){
   .catch(err=>console.warn('Touch diagnostics unavailable',err));
 }
 const chargeInput=createChargeInput({
+ observe:qa?event=>qa.input(event):undefined,
  now:()=>performance.now(),
  eligible:()=>{
   if(game.spectating||game.state!=='running')return null;
@@ -180,6 +187,7 @@ const playerPose=(p,shocked)=>{
   feedback?feedback.gait(p,visual):visual);
 };
 function visibleCarrier(p){
+ if(online&&p.id===game.selected&&game.shots.some(s=>s.preview&&s.owner===p.id))return {...p,ammo:0};
  const local=game.localAuthoritative,pos=playerPosition(p),b=local?.balloonPickup;
  if(local?.id===p.id&&local.throwCd>p.throwCd&&local.ammo<p.ammo)
   return {...p,ammo:local.ammo,charged:local.charged,balloonPickup:b};
@@ -248,7 +256,7 @@ function water(){
  drawWaterSurface(c,game.water,anim,waterTexture,waterPattern,T,reduced.matches);
 }
 function chargeAmount(){
- return chargeInput.current?chargePower((performance.now()-chargeInput.current.at)/1000):0;
+ return chargeInput.current?chargePower(chargeInput.displayed()):0;
 }
 const localPlayer=()=>game.localAuthoritative??game.players[game.selected];
 const aimTargets=id=>game.throwTargets(id,id===game.selected?localPlayer():game.players[id]);
@@ -454,7 +462,7 @@ function drawMonster(){
  c.restore();
 }
 
-function referencePlayer(p,dt){
+function referencePlayer(p,dt,resortAge=-1){
  const pos=playerPosition(p),q=referencePoint(pos.x+.5,pos.y+.75);
  const x=q.x,y=q.y,h=guardianHeight(game.teamSize,q);
  const shocked=game.water.get(key(p.x,p.y))?.electric;
@@ -462,6 +470,7 @@ function referencePlayer(p,dt){
  softShadow(c,x,y+2,h*.43,h*.10,.45);
  // A team ring remains readable even when both players pick the same animal.
  c.save();c.strokeStyle=p.team?'#38d56a':'#40a9ff';c.lineWidth=3*q.scale;c.beginPath();c.ellipse(x,y+2,h*.31,h*.085,0,0,Math.PI*2);c.stroke();c.restore();
+ if(resortAge>=0&&startled(c,p,x,y,h,resortAge,reduced.matches))return;
  const hit=hitFeedback.pose(p.id,game.elapsed,reduced.matches);
  if(!paintCharacter(c,p,x+hit.x,y+hit.y,h,pose,kick))
   ellipse(c,x,y-h*.35,h*.31,h*.35,p.team?'#4aaf55':'#287bda');
@@ -481,8 +490,15 @@ function referencePlayer(p,dt){
  }
  if(shocked){
   const sx0=x+pose.shake,sy0=y-pose.bob;
-  c.save();c.strokeStyle='#fff9c5';c.lineWidth=3;c.shadowColor='#ffca18';c.shadowBlur=13;
-  for(let k=0;k<5;k++){const sx=sx0+h*(k/4-.5),sy=sy0-h*.18-((game.elapsed*55+k*19)%Math.max(1,h*.61));c.beginPath();c.moveTo(sx,sy);c.lineTo(sx+8,sy-10);c.lineTo(sx+2,sy-14);c.lineTo(sx+12,sy-24);c.stroke();}c.restore();
+  c.save();c.beginPath();
+  for(let k=0;k<5;k++){
+   const sx=sx0+h*(k/4-.5),sy=sy0-h*.18-((game.elapsed*55+k*19)%Math.max(1,h*.61));
+   c.moveTo(sx,sy);c.lineTo(sx+8,sy-10);c.lineTo(sx+2,sy-14);c.lineTo(sx+12,sy-24);
+  }
+  if(renderBudget.low){
+   c.lineJoin='round';c.strokeStyle='#ffca1888';c.lineWidth=6;c.stroke();
+  }else{c.shadowColor='#ffca18';c.shadowBlur=13;}
+  c.strokeStyle='#fff9c5';c.lineWidth=3;c.stroke();c.restore();
   const bx=Math.max(5,Math.min(REF_WIDTH-114,x+15)),by=y-h*.82-pose.bob;
   rounded(c,bx,by,108,29,10,'#fffdf4f6');c.strokeStyle='#f2ba31';c.lineWidth=2;c.stroke();
   polygon(c,[[bx+10,by+26],[bx+2,by+36],[bx+25,by+28]],'#fffdf4');
@@ -539,7 +555,8 @@ function referenceObjects(){
  }
 }
 function renderReference(dt){
- const fill=(matchMedia('(pointer:fine)').matches||matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches)&&['countdown','running','paused'].includes(game.state);
+ const resortAge=game.map==='beach'?finaleAge():-1;
+ const fill=(matchMedia('(pointer:fine)').matches||matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:600px)').matches)&&(['countdown','running','paused'].includes(game.state)||resortAge>=0);
  const fit=soloView?.wide&&!isNewArena(game.map)
   ?soloArenaFit(field.width,field.height,VILLAGE_ART_RECTS[game.map]??{x:0,y:0,w:REF_WIDTH,h:REF_HEIGHT})
   :arenaFit(field.width,field.height,REF_WIDTH,REF_HEIGHT,fill||isNewArena(game.map));
@@ -547,9 +564,13 @@ function renderReference(dt){
  const village=isVillageMap(game.map);
  // Combine static artwork once instead of resampling both source images on every frame.
  const readyFront=!village&&frontWallDecor.complete&&frontWallDecor.naturalWidth;
- const bgKey=game.map+':'+String(!!readyFront)+':'+worldReady(game.map);
+ const raster=layerSize(fit.scaleX*REF_WIDTH,fit.scaleY*REF_HEIGHT,REF_WIDTH,REF_HEIGHT);
+ const density=Math.max(raster.width/REF_WIDTH,raster.height/REF_HEIGHT);
+ const bgKey=raster.width+'x'+raster.height+':'+game.map+':'+String(!!readyFront)+':'+worldReady(game.map);
  if(staticReferenceKey!==bgKey){
+  staticReference.width=raster.width;staticReference.height=raster.height;
   const bg=staticReference.getContext('2d');
+  bg.setTransform(raster.width/REF_WIDTH,0,0,raster.height/REF_HEIGHT,0,0);
   if(village){
    const {x,y,w,h}=VILLAGE_ART_RECTS[game.map];
    bg.fillStyle='#17263e';bg.fillRect(0,0,REF_WIDTH,REF_HEIGHT);
@@ -562,7 +583,17 @@ function renderReference(dt){
   }
   if(!village)drawCrescent(bg,1075,41,26);staticReferenceKey=bgKey;
  }
- c.drawImage(staticReference,0,0);
+ // In the low tier, expensive layered backdrops are composited at 20 Hz.
+ // The source art, screen lighting and temple occlusion are baked together;
+ // actors and all gameplay overlays are still drawn on every actor frame.
+ const cachedWorld=renderBudget.low&&game.state==='running'&&['aqua','space','beach'].includes(game.map);
+ if(cachedWorld){
+  mobileBackdrop.paint(c,staticReference,{key:bgKey+':'+reduced.matches,time:game.elapsed,hz:20,
+   width:raster.width,height:raster.height,refWidth:REF_WIDTH,refHeight:REF_HEIGHT},bg=>{
+    if(game.map==='beach')drawResort(bg,VILLAGE_ART_RECTS.beach,villageArenas.beach,game.elapsed/durationForMap('beach'),-1,game.elapsed,reduced.matches);
+    else paintWorld(bg,game.map,game,-1,reduced.matches,true);
+   });
+ }else{mobileBackdrop.invalidate();c.drawImage(staticReference,0,0,REF_WIDTH,REF_HEIGHT);}
  // The illustrated divider progressively melts into a matching clean ice lane.
  const strength=Math.max(0,1-game.elapsed/durationForMap(game.map));
  if(!village&&referenceFloor.complete&&referenceFloor.naturalWidth&&strength<1){
@@ -578,8 +609,10 @@ function renderReference(dt){
  if(!village){
   c.save();c.globalAlpha=1;c.drawImage(referenceSnow,0,0);c.drawImage(referenceSideSnow,0,0);c.restore();
   drawShootingStar(c,anim,REF_WIDTH,reduced.matches);
+ }else if(game.map==='beach'){
+  if(!cachedWorld)drawResort(c,VILLAGE_ART_RECTS.beach,villageArenas.beach,game.elapsed/durationForMap('beach'),resortAge,game.elapsed+Math.max(0,resortAge),reduced.matches);
  }else if(isNewArena(game.map)){
-  paintWorld(c,game.map,game,finaleAge(),reduced.matches,renderBudget.low);
+  if(!cachedWorld)paintWorld(c,game.map,game,finaleAge(),reduced.matches,renderBudget.low);
  }else{
   // All three originals already contain the complete castles and divider.
   if(game.map==='candy'){
@@ -594,11 +627,11 @@ function renderReference(dt){
    drawCandyLaunch(c,game.elapsed,game.flight);
   }
   else {
-   const key=game.map+':'+level+':'+renderBudget.low+':'+reduced.matches;
+   const key=density+':'+game.map+':'+level+':'+renderBudget.low+':'+reduced.matches;
    // Hundreds of background petals/wave highlights need not be rasterized
    // each actor frame. The transparent overlay retains the same artwork.
-   if(themedKey!==key||(!reduced.matches&&game.map==='beach'&&anim-themedAt>=.15)){
-    const ratio=renderBudget.low?.65:1,w=Math.round(REF_WIDTH*ratio),h=Math.round(310*ratio);
+   if(themedKey!==key){
+    const ratio=Math.min(density,renderBudget.low?.65:1),w=Math.round(REF_WIDTH*ratio),h=Math.round(310*ratio);
     if(themedLayer.width!==w||themedLayer.height!==h){themedLayer.width=w;themedLayer.height=h;}
     const tc=themedLayer.getContext('2d');tc.setTransform(1,0,0,1,0,0);tc.clearRect(0,0,w,h);
     tc.setTransform(w/REF_WIDTH,0,0,h/310,0,0);
@@ -611,7 +644,8 @@ function renderReference(dt){
  }
  const low=renderBudget.low;
  c=fieldContext;
- const actors=game.players.filter(p=>p.hp>0).sort((a,b)=>playerPosition(a).y-playerPosition(b).y);
+ const allShocked=stormPhase(1,resortAge).shock;
+ const actors=game.players.filter(p=>p.hp>0||(allShocked&&p.active)).sort((a,b)=>playerPosition(a).y-playerPosition(b).y);
  const visibleWater=game.water; // Engine only records legal cells; avoid rebuilding the map every frame.
  const priority=!!game.monster;
  // Decorative suppliers, terrain and carriers are behind all match objects.
@@ -632,36 +666,39 @@ function renderReference(dt){
     const pos=displayedShot(shot),q=referencePoint(pos.x,pos.y),y=q.y-pos.arc*44-18*q.scale;
     combatRects.push({left:q.x-28,right:q.x+28,top:y-28,bottom:y+28});
    }
-   const ratio=low?.62:.92,width=Math.round(REF_WIDTH*ratio),height=Math.round(REF_HEIGHT*ratio);
+   const ratio=Math.min(density,low?.62:.92),width=Math.round(REF_WIDTH*ratio),height=Math.round(REF_HEIGHT*ratio);
    if(centerEventLayer.width!==width||centerEventLayer.height!==height){centerEventLayer.width=width;centerEventLayer.height=height;}
    drawCenterEvent(c,{layer:centerEventLayer,map:game.map,monster:game.monster,elapsed:game.elapsed,row,project:referencePoint,
     images:worldCrew(game.map),art:villageArenas[game.map],rect:VILLAGE_ART_RECTS[game.map],reduced:reduced.matches,combatRects});
   }else if(village)drawVillageMonster(c,referencePoint(11.5,row+.5),game.map,game.elapsed-game.monster.start,reduced.matches||low);
   else drawReferenceMonster(c,{monster:game.monster,elapsed:game.elapsed,atlas:winterMonsters,extraAtlas:extraMonsters,crater:referenceCrater,totals:game.totals(),row,reduced:reduced.matches||low});
  }
- if(effectLow!==low){
-  const ratio=low?.65:1;
-  referenceEffectLayer.width=Math.round(REF_WIDTH*ratio);
-  referenceEffectLayer.height=Math.round(REF_HEIGHT*ratio);
-  effectLow=low;effectFrameTime=-1;
- }
- const waterKey=[...visibleWater].map(([k,w])=>k+':'+Number(!!w.electric)).join(';');
- if(anim-effectFrameTime>=1/(low?15:24)||effectState!==game.state||effectMap!==game.map||effectPriority!==priority||effectWaterKey!==waterKey){
-  effectWaterKey=waterKey;
-  effectFrameTime=anim;effectState=game.state;effectMap=game.map;effectPriority=priority;
-  referenceEffectCtx.setTransform(1,0,0,1,0,0);
-  referenceEffectCtx.clearRect(0,0,referenceEffectLayer.width,referenceEffectLayer.height);
-  referenceEffectCtx.setTransform(referenceEffectLayer.width/REF_WIDTH,0,0,referenceEffectLayer.height/REF_HEIGHT,0,0);
-  c=referenceEffectCtx;
-  drawReferenceWater(c,visibleWater,anim,reduced.matches,low,game.map,priority);
-  if(game.castleShots.some(s=>!s.landed)||game.events.some(e=>['cannonHit','item'].includes(e.type))){
-   c=surfaceCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,WIDTH*T,HEIGHT*T);
-   drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));effects(true);
-   c=referenceEffectCtx;projectReferenceSurface(c,surfaceLayer,T,low?24:12,game.map);
+ const surface=surfaceNeeded(game.castleShots,game.events);
+ if(overlayNeeded(visibleWater,surface,game.events)){
+  const ratio=Math.min(density,low?.65:1);
+  if(effectLow!==low||referenceEffectLayer.width!==Math.round(REF_WIDTH*ratio)){
+   referenceEffectLayer.width=Math.round(REF_WIDTH*ratio);
+   referenceEffectLayer.height=Math.round(REF_HEIGHT*ratio);
+   effectLow=low;effectFrameTime=-1;
   }
-  drawVillageImpacts(referenceEffectCtx,game.events,game.elapsed,game.map,(x,y)=>game.isWall(x,y),low);
- }
- c=fieldContext;c.drawImage(referenceEffectLayer,0,0,REF_WIDTH,REF_HEIGHT);
+  const waterKey=impactKey(game.events)+'|'+[...visibleWater].map(([k,w])=>k+':'+Number(!!w.electric)).join(';');
+  if(effectFrameTime<0||anim<effectFrameTime||anim-effectFrameTime>=1/(low?15:24)||effectState!==game.state||effectMap!==game.map||effectPriority!==priority||effectWaterKey!==waterKey){
+   effectWaterKey=waterKey;
+   effectFrameTime=anim;effectState=game.state;effectMap=game.map;effectPriority=priority;
+   referenceEffectCtx.setTransform(1,0,0,1,0,0);
+   referenceEffectCtx.clearRect(0,0,referenceEffectLayer.width,referenceEffectLayer.height);
+   referenceEffectCtx.setTransform(referenceEffectLayer.width/REF_WIDTH,0,0,referenceEffectLayer.height/REF_HEIGHT,0,0);
+   c=referenceEffectCtx;
+   drawReferenceWater(c,visibleWater,anim,reduced.matches,low,game.map,priority);
+   if(surface){
+    c=surfaceCtx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,WIDTH*T,HEIGHT*T);
+    drawCastleWarnings(c,game.castleShots,T,(x,y)=>game.isWall(x,y));effects(true);
+    c=referenceEffectCtx;projectReferenceSurface(c,surfaceLayer,T,low?24:12,game.map);
+   }
+   drawVillageImpacts(referenceEffectCtx,game.events,game.elapsed,game.map,(x,y)=>game.isWall(x,y),low);
+  }
+  c=fieldContext;c.drawImage(referenceEffectLayer,0,0,REF_WIDTH,REF_HEIGHT);
+ }else effectFrameTime=-1;
  referenceObjects();
  const scanner=localPlayer();
  if(scanner?.scanUntil>game.elapsed){
@@ -679,7 +716,8 @@ function renderReference(dt){
  drawCastleProjectiles(c,game.castleShots,game.elapsed,castleProjectPoint);
  drawItemCannonProjectiles(c,game.events,game.elapsed,castleProjectPoint);
  drawImpactFeedback(c,game.events,game.elapsed,referencePoint,reduced.matches);
- actors.forEach(p=>referencePlayer(p,dt));
+ if(resortAge>=0)discharge(c,VILLAGE_ART_RECTS.beach,resortAge,reduced.matches);
+ actors.forEach(p=>referencePlayer(p,dt,resortAge));
  if(chargeInput.current&&game.state==='running'){
   const target=targetForPower(aimTargets(chargeInput.current.id),chargeAmount());
   if(target){const q=referencePoint(target.x+.5,target.y+.5);drawLanding(c,q.x,q.y);}
@@ -700,6 +738,7 @@ function renderReference(dt){
 function render(dt){
  if(game.map==='glacier'&&referenceArena.complete&&referenceArena.naturalWidth){renderReference(dt);return;}
  if(isVillageMap(game.map)&&villageArenas[game.map].complete&&villageArenas[game.map].naturalWidth){renderReference(dt);return;}
+ mobileBackdrop.invalidate();
  const w=WIDTH*T,h=HEIGHT*T;
  if(game.map==='glacier'){
   // Render floor-level effects together, then project them as one surface.
@@ -781,23 +820,23 @@ for(const [id,[name,english]] of GUARDIANS.entries()){
 }
 let endAt=null;
 function finaleAge(){
- return game.state==='ended'&&isNewArena(game.map)&&endAt!==null?(performance.now()-endAt)/1000:-1;
+ return game.state==='ended'&&endAt!==null?(performance.now()-endAt)/1000:-1;
 }
 function updateUI(){
- const finishing=game.state==='ended'&&isNewArena(game.map)&&finaleAge()<(reduced.matches?.45:game.map==='space'?1.65:game.map==='volcano'?(game.elapsed>=60?FINALE_SECONDS:2.45):.95);
- if(finishing){
-  if(game.reason==='snowfall')$('timer').textContent='00:00';$('hudSnow').textContent='100%';
+ if(!['running','countdown'].includes(game.state)||game.spectating)clearSurface();
+ if(game.state!=='running'&&chargeInput.current)cancelCharge();
+ const seconds=Math.ceil(Math.max(0,durationForMap(game.map)-game.elapsed));
+ $('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+ const pct=Math.floor(accumulationProgress(game.map,game.elapsed,game.duration)*100);
+ $('snowPercent').textContent=pct+'%';$('snowBar').style.width=pct+'%';$('hudSnow').textContent=pct+'%';
+ const hold=game.state==='ended'?finaleDuration(game.map,game.elapsed,game.duration,reduced.matches):0;
+ if(hold>0&&finaleAge()<hold){
   $('overlay').hidden=true;
   return;
  }
  soloView?.sync();
  document.body.classList.toggle('match-playing',['countdown','running','paused'].includes(game.state));
- if(game.state!=='running'&&chargeInput.current)cancelCharge();
- if(!['running','countdown'].includes(game.state)||game.spectating)clearSurface();
- const seconds=Math.ceil(Math.max(0,durationForMap(game.map)-game.elapsed));
- $('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
  const [a,b]=game.totals();$('blueTotal').textContent=Math.ceil(a);$('greenTotal').textContent=Math.ceil(b);
- const pct=Math.min(100,Math.floor((game.map==='sky'?Math.max(0,game.elapsed-20)/30:game.elapsed/durationForMap(game.map))*100));$('snowPercent').textContent=pct+'%';$('snowBar').style.width=pct+'%';
  $('status').textContent=({ready:'대기 중',countdown:'경기 시작 준비',running:'경기 중',paused:'일시 정지',ended:'경기 종료'})[game.state];
  $('pause').disabled=!['running','paused'].includes(game.state);$('pause').textContent=game.state==='paused'?'▶ 계속하기':'Ⅱ 일시 정지';
  document.body.classList.toggle('spectator-mode',!!game.spectating);
@@ -826,7 +865,6 @@ function updateUI(){
  characterPicker?.setSelected(game.players[0].character);
  document.body.classList.toggle('reference-glacier',game.map==='glacier'||isVillageMap(game.map));
  $('monsterPosition').disabled=!canChoose||['desert','sky','volcano'].includes(game.map)||!(game.map==='glacier'||isVillageMap(game.map));$('monsterPosition').value=String(game.monsterRow);
- $('hudSnow').textContent=pct+'%';
  $('weatherTitle').textContent=game.map==='sky'?'신전의 빛':game.map==='volcano'?'화염 누적':game.map==='space'?'행성 팽창':game.map==='aqua'?'빛의 세기':game.map==='desert'?'피라미드 모래 누적':'마을 적설';
  $('hudWeatherLabel').textContent=game.map==='sky'?'신전의 빛':game.map==='volcano'?'화염 누적':game.map==='space'?'행성 팽창':game.map==='aqua'?'빛의 세기':game.map==='desert'?'피라미드 모래 누적':game.map==='candy'?'사탕가루 적설':game.map==='glacier'?'적설':'경기 진행';
 
@@ -864,30 +902,36 @@ function updateUI(){
  }
 }
 const characterPicker=online?null:createCharacterPicker($('localCharacters'),character=>{
- if(!online&&game.setCharacter(character)){cancelCharge();keys.clear();touch.clear();updateUI();$('characterDialog').close();}
+ if(!online&&game.setCharacter(character)){resetPresentation();updateUI();$('characterDialog').close();}
 });
 $('chooseCharacter').onclick=()=>{if(!online&&['ready','ended'].includes(game.state))$('characterDialog').showModal();};
 $('characterClose').onclick=()=>$('characterDialog').close();
-function reset(){if(game.state==='ended')historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();villageLayout=createVillageLayout();cancelCharge();game.reset();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;keys.clear();touch.clear();music.sync('ready',0,[]);updateUI();}
+function resetPresentation(){
+ endAt=null;document.body.classList.remove('arena-finale');resultsUI.dismiss();
+ countdownCues.stop();lastShockSpeech=-10;shockedId=null;globalThis.speechSynthesis?.cancel();
+ clearSurface();cancelCharge();keys.clear();touch.clear();touchDirections.clear();
+ gaitPresenter.clear();gaitPositions=new Map();hitFeedback.update([],0,false);previousHealth=null;
+ mobileBackdrop.invalidate();game.renderPositions=null;game.renderSnapshotTime=null;game.localAuthoritative=null;
+}
+function reset(){resetPresentation();villageLayout=createVillageLayout();game.reset();music.sync('ready',0,[]);updateUI();}
 function start(){
  if(online)return;
  if(game.state==='ready'&&!soloView.prepareStart())return;
  if(sound)music.unlock();
  if(game.state==='ended')reset();
- if(game.state==='ready')game.startCountdown();
+ if(game.state==='ready'){historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();game.startCountdown();}
  else if(game.state==='paused')game.pause();
  music.sync(game.state,game.elapsed,game.events);updateUI();
 }
 $('arenaMap').addEventListener('change',()=>{
  if(!game.setMap($('arenaMap').value))return;
- music.setMap(game.map);warmMap(game.map);
- cancelCharge();keys.clear();touch.clear();
+ resetPresentation();music.setMap(game.map);warmMap(game.map);
  gardenRows=null;mapRowsMap=game.map;
  c=groundLayer.getContext('2d');ground(game.map);c=fieldContext;updateUI();
 });
 $('monsterPosition').addEventListener('change',()=>{game.setMonsterRow(Number($('monsterPosition').value));updateUI();});
 for(const button of sizeButtons)button.addEventListener('click',()=>{
- if(game.setTeamSize(Number(button.dataset.teamSize))){cancelCharge();keys.clear();touch.clear();updateUI();}
+ if(game.setTeamSize(Number(button.dataset.teamSize))){resetPresentation();updateUI();}
 });
 $('field').addEventListener('animationend',e=>{if(e.animationName==='low-hp-shake')$('arenaField').classList.toggle('hp-shake',false);});
 $('start').onclick=start;$('reset').onclick=reset;$('pause').onclick=()=>{cancelCharge();game.pause();keys.clear();touch.clear();updateUI();};
@@ -921,7 +965,7 @@ $('aiDifficulty').onchange=()=>{if(!game.setDifficulty($('aiDifficulty').value))
 function sendDirection(){if(online&&game.state==='running')online.input(currentDirection());}
 function beginCharge(owner){return chargeInput.begin(owner);}
 function cancelCharge(){chargeInput.cancel();mobileKick?.clear();}
-function releaseCharge(owner){return chargeInput.release(owner);}
+function releaseCharge(owner){return chargeInput.release(owner,owner==='surface'||owner.startsWith('button:'));}
 function useSelectedAbility(){
  if(game.spectating||game.state!=='running')return;
  const p=localPlayer();
@@ -932,7 +976,7 @@ $('abilityButton').onclick=useSelectedAbility;
 window.addEventListener('keydown',e=>{
  if(e.target instanceof HTMLElement&&['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
  if(e.code==='KeyE'&&!e.repeat&&game.state==='running'){e.preventDefault();useSelectedAbility();}
- if(e.code in dirs&&game.state==='running'){e.preventDefault();keys.add(e.code);sendDirection();}
+ if(e.code in dirs&&game.state==='running'){e.preventDefault();if(!keys.has(e.code))qa?.input('keyboardMove');keys.add(e.code);sendDirection();}
  if(e.code==='Space'&&game.state==='running'){e.preventDefault();if(!e.repeat)beginCharge('keyboard');}
  if(!online&&!e.repeat&&/^Digit[1-6]$/.test(e.code)){cancelCharge();game.select(Number(e.code.slice(-1))-1);}
  if(!online&&!e.repeat&&e.code==='KeyP'&&['running','paused'].includes(game.state)){cancelCharge();game.pause();keys.clear();updateUI();}
@@ -943,12 +987,12 @@ const touchDirections=createTouchDirections(dir=>{touch.clear();if(dir!==undefin
 const joystick=$('mobileJoystick'),stick=$('joystickStick');let joystickPointer=null;
 // One movement owner. Re-anchor at each accepted drag, so reversing never
 // requires travelling back to the initial contact point.
-let padRect=null,dragX=0,dragY=0,dragDir,dragRadius=0;
+let lastJoystickEvent=null,padRect=null,dragX=0,dragY=0,dragDir,dragRadius=0;
 function applyDirection(id,v){
  stick.style.transform='translate('+v.x+'px,'+v.y+'px)';
  if(v.direction===dragDir)return;
  dragDir=v.direction;
- if(dragDir===undefined)touchDirections.up(id);else touchDirections.down(id,dragDir);
+ if(dragDir===undefined)touchDirections.up(id);else{qa?.input('touchMove');touchDirections.down(id,dragDir);}
 }
 function startMove(e,onPad){
  if(joystickPointer!==null||game.spectating||!['running','countdown'].includes(game.state))return;
@@ -959,27 +1003,41 @@ function startMove(e,onPad){
  dragRadius=rect.width*.36||26;
  const surface=onPad?joystick:e.target;
  try{surface.setPointerCapture?.(e.pointerId);}catch{}
- if(onPad)applyDirection(e.pointerId,joystickVector(dragX-rect.left-rect.width/2,dragY-rect.top-rect.height/2,dragRadius));
+ if(onPad)applyDirection(e.pointerId,joystickVector(dragX-rect.left-rect.width/2,dragY-rect.top-rect.height/2,dragRadius,dragDir));
 }
 function updateJoystick(e){
  if(e.pointerId!==joystickPointer)return;
+ // A pad event bubbles to document. Process it once, including the frame
+ // that hands ownership from the absolute pad to relative dragging.
+ if(lastJoystickEvent===e)return;
+ lastJoystickEvent=e;
  e.preventDefault();
- if(padRect){
-  const px=e.clientX-padRect.left-padRect.width/2,py=e.clientY-padRect.top-padRect.height/2;
-  applyDirection(e.pointerId,joystickVector(px,py,dragRadius));
-  if(Math.hypot(px,py)>padRect.width/2){
-   padRect=null;dragX=e.clientX;dragY=e.clientY;
+ // Coalesced samples can contain a reversal even when the final point
+ // is almost identical to the original anchor. Publish only the last turn.
+ const samples=e.getCoalescedEvents?.();
+ let latest,axis=dragDir;
+ function read(point){
+  if(point.pointerId!==joystickPointer)return;
+  const {clientX:x,clientY:y}=point;
+  if(padRect){
+   const px=x-padRect.left-padRect.width/2,py=y-padRect.top-padRect.height/2;
+   latest=joystickVector(px,py,dragRadius,axis);
+   if(Math.hypot(px,py)>padRect.width/2){padRect=null;dragX=x;dragY=y;}
+  }else{
+   const dx=x-dragX,dy=y-dragY,d=Math.hypot(dx,dy);
+   if(d<5)return;
+   dragX=x;dragY=y;
+   latest=joystickVector(dx/d*dragRadius,dy/d*dragRadius,dragRadius,axis);
   }
-  return;
+  axis=latest.direction;
  }
- const dx=e.clientX-dragX,dy=e.clientY-dragY,d=Math.hypot(dx,dy);
- if(d<6)return;
- dragX=e.clientX;dragY=e.clientY;
- applyDirection(e.pointerId,joystickVector(dx/d*dragRadius,dy/d*dragRadius,dragRadius));
+ if(samples?.length)for(const point of samples)read(point);
+ if(!latest||samples?.at(-1)?.clientX!==e.clientX||samples?.at(-1)?.clientY!==e.clientY)read(e);
+ if(latest)applyDirection(e.pointerId,latest);
 }
 function releaseJoystick(e){
  if(e.pointerId!==joystickPointer)return;
- touchDirections.up(e.pointerId);joystickPointer=null;dragDir=undefined;
+ qa?.input('touchEnd');touchDirections.up(e.pointerId);joystickPointer=null;dragDir=undefined;lastJoystickEvent=null;padRect=null;
  stick.style.transform='translate(0px,0px)';
 }
 joystick.onpointerdown=e=>startMove(e,true);
@@ -1002,13 +1060,16 @@ document.addEventListener('pointerdown',e=>{
  }
 },{passive:false});
 document.addEventListener('pointermove',updateJoystick,{passive:false});
-document.addEventListener('pointerup',e=>{releaseJoystick(e);mobileKick.up(e);});
+document.addEventListener('pointerup',e=>{releaseJoystick(e);mobileKick.up(e);releaseCharge(buttonOwner(e.pointerId));});
 for(const type of ['pointercancel','lostpointercapture']){
- document.addEventListener(type,e=>{releaseJoystick(e);mobileKick.cancel(e);});
+ document.addEventListener(type,e=>{releaseJoystick(e);mobileKick.cancel(e);chargeInput.cancel(buttonOwner(e.pointerId));});
 }
 function clearSurface(){
  if(joystickPointer!==null)releaseJoystick({pointerId:joystickPointer});
  mobileKick.clear();
+ // A dedicated kick-button charge is independent of mobileKick.
+ // Rotation, blur and visibility changes must cancel it too.
+ if(chargeInput.current?.owner?.startsWith('button:'))chargeInput.cancel();
 }
 window.addEventListener('blur',clearSurface);
 window.addEventListener('orientationchange',clearSurface);
@@ -1018,7 +1079,7 @@ const buttonOwner=id=>'button:'+id;
 touchThrow.onpointerdown=e=>{
  if(e.pointerType==='touch'&&e.clientX<window.innerWidth/2){startMove(e,false);return;}
  e.preventDefault();
- if(beginCharge(buttonOwner(e.pointerId)))touchThrow.setPointerCapture(e.pointerId);
+ if(beginCharge(buttonOwner(e.pointerId))){try{touchThrow.setPointerCapture(e.pointerId);}catch{}}
 };
 touchThrow.onpointerup=e=>{e.preventDefault();releaseCharge(buttonOwner(e.pointerId));};
 touchThrow.onpointercancel=touchThrow.onlostpointercapture=e=>chargeInput.cancel(buttonOwner(e.pointerId));
@@ -1046,11 +1107,11 @@ function frame(now){
  const dt=last?Math.min(.25,(now-last)/1000):0;last=now;anim+=Math.min(.10,dt);
  // Do not paint the covered arena while the lobby is open.
  if(online?.inLobby&&game.state==='ready'&&previousState==='ready'){
+  qa?.sample({map:game.map,mode:'multi',state:game.state,now,elapsed:game.elapsed,duration:game.duration,visible:!document.hidden});
   uiClock+=dt;if(uiClock>=.5){updateAudioStatus();uiClock=0;}
   requestAnimationFrame(frame);return;
  }
  const wasCountdown=game.state==='countdown';
- if(previousState==='ended'&&game.state!=='ended')historyMatchId=globalThis.crypto?.randomUUID?.()??String(Date.now())+Math.random();
  if(online)online.advance(now);
  else if(wasCountdown)game.step(dt);
  const go=game.state==='running'&&game.elapsed<.75;
@@ -1083,25 +1144,30 @@ function frame(now){
  gaitPositions=gaitPresenter.sample(game.players,playerPosition,game.elapsed,dt,game.map,game.state==='running');
  const artLoading=!worldReady(game.map)||(game.map==='glacier'?!referenceArena.complete:isVillageMap(game.map)&&!villageArenas[game.map].complete);
  $('assetStatus').hidden=!artLoading;
- if(game.state==='ended'&&isNewArena(game.map)){
+ if(game.state==='ended'&&finaleDuration(game.map,game.elapsed,game.duration,reduced.matches)>0){
   if(endAt===null){endAt=performance.now();document.body.classList.add('arena-finale');}
  }else if(endAt!==null){endAt=null;document.body.classList.remove('arena-finale');}
  const active=['running','countdown'].includes(game.state)||document.body.classList.contains('arena-finale');
- const draw=renderBudget.begin(now,active,!document.hidden);
+ const draw=renderBudget.begin(now,active,!document.hidden,touchDisplay.matches&&game.state==='running');
  if(appliedLow!==renderBudget.low){appliedLow=renderBudget.low;resizeField();}
- powerClock+=dt;if(powerClock>=(chargeInput.current?.032:.20)){updatePower();powerClock=0;}
+ powerClock+=dt;
+ let paintMs=0;const lowForFrame=renderBudget.low;
  if(draw){
+  chargeInput.present();
+  if(chargeInput.current||powerClock>=.20){updatePower();powerClock=0;}
   const paintStart=performance.now();
   c=fieldContext;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,field.width,field.height);
   c.setTransform(scaleX,0,0,scaleY,scaleX*FIELD_PAD_X,scaleY*FIELD_PAD_TOP);
   render(dt);
   if(game.map!=='glacier'&&!isVillageMap(game.map))scenery();
-  renderBudget.record(performance.now()-paintStart);
+  paintMs=performance.now()-paintStart;renderBudget.record(paintMs);
  }
+ qa?.sample({map:game.map,mode:online?'multi':'solo',state:game.state,now,elapsed:game.elapsed,duration:game.duration,visible:!document.hidden,drawn:draw,paintMs,low:lowForFrame,network:online?.qaNetwork(now)});
  uiClock+=dt;if(uiClock>=.15){updateUI();updateAudioStatus();uiClock=0;}requestAnimationFrame(frame);
 }
 document.addEventListener?.('visibilitychange',()=>{if(document.hidden){joystickPointer=null;stick.style.transform='translate(0px,0px)';keys.clear();touchDirections.clear();touch.clear();cancelCharge();sendDirection();}music.sync(game.state,game.elapsed,game.events);});
 prepareGuardianRigs(()=>game.state!=='running');
+if(!online)warmMap(game.map);
 updateUI();requestAnimationFrame(frame);
 document.getElementById("bootScreen")?.remove();
 

@@ -1,7 +1,7 @@
-import {drawArenaBreak} from './arena-break.mjs?v=085';
-import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,installSupplierClear,installSupplierDance} from './supplier-dance.mjs?v=090';
+import {drawArenaBreak} from "./arena-break.mjs";
+import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,releaseSupplierFrames,supplierFrameStats} from "./supplier-dance.mjs?v=0960";
 // Shared timing for authoritative supply events and their presentation.
-import {isNewArena} from './arena-tiles.mjs?v=0932';
+import {isNewArena} from "./arena-tiles.mjs";
 export const CENTER_MAPS=['beach','candy','blossom','space','aqua','desert','sky','volcano'];
 const fliesIn=map=>map==='blossom'||isNewArena(map);
 export const hasCenterSupplier=map=>CENTER_MAPS.includes(map);
@@ -21,7 +21,8 @@ export function centerTiming(map){
 export function centerPhase(map,age){
  const {entry,hold,exit}=centerTiming(map);
  const clamp=n=>Math.max(0,Math.min(1,n));
- if(age<0||age>=entry+hold+exit)return null;
+ if(age< -1e-8||age>=entry+hold+exit)return null;
+ age=Math.max(0,age);
  if(age<entry)return {phase:'enter',f:clamp(age/entry),visible:1,wall:1};
  if(age<entry+hold)return {phase:'hold',f:1,age:age-entry,visible:1,wall:1};
  const f=clamp((age-entry-hold)/exit);
@@ -40,46 +41,45 @@ function loadSprites(map){
  }
 }
 // Prepare the illustration at idle priority, never on a live paint path.
-let warmGeneration=0,prepared=new Set(),warmMap=null,warmWorker=null;
+let warmGeneration=0,selectedMap=null,warmMap=null,pendingIdle=null,pendingTimer=null;
+function cancelWarm(){
+ warmGeneration++;
+ if(pendingIdle!==null){globalThis.cancelIdleCallback?.(pendingIdle);pendingIdle=null;}
+ if(pendingTimer!==null){clearTimeout(pendingTimer);pendingTimer=null;}
+ warmMap=null;
+}
+export function supplierCacheStats(){
+ const maps=Object.fromEntries(Object.entries(sprites).map(([map,images])=>[map,images.reduce((sum,im)=>{const stat=supplierFrameStats(im);return {frames:sum.frames+stat.frames,pixels:sum.pixels+stat.pixels};},{frames:0,pixels:0})]));
+ return {selectedMap,warmMap,pending:Number(pendingIdle!==null)+Number(pendingTimer!==null),maps};
+}
 export function prepareSupplierMap(map,canWarm=()=>true){
- if(typeof document==='undefined'||warmMap===map)return;
- warmWorker?.terminate();warmWorker=null;
- if(!hasCenterSupplier(map)||isNewArena(map)||prepared.has(map)){warmGeneration++;warmMap=null;return;}
+ if(typeof document==='undefined'||selectedMap===map)return;
+ cancelWarm();
+ // Keep only the active map's derived frames. Re-entering a map warms them again.
+ for(const [name,images] of Object.entries(sprites))if(name!==map)for(const im of images)releaseSupplierFrames(im);
+ selectedMap=map;
+ if(!hasCenterSupplier(map)||isNewArena(map))return;
  loadSprites(map);
- warmMap=map;const generation=++warmGeneration;
+ warmMap=map;const generation=warmGeneration;
  for(const im of sprites[map]){im.fetchPriority='low';im.decode?.().catch(()=>{});}
  const order=[0,4,8,12,2,6,10,14,1,3,5,7,9,11,13,15];
- function fallback(){
+ let index=0,waiting=0;
+ const schedule=()=>{
   if(generation!==warmGeneration)return;
-  let index=0;
-  const schedule=fn=>{if(typeof requestIdleCallback==='function')requestIdleCallback(fn,{timeout:1000});else setTimeout(()=>fn({timeRemaining:()=>12}),20);};
-  function work(deadline){
-   if(generation!==warmGeneration)return;
-   if(!canWarm()||deadline.timeRemaining()<8){setTimeout(()=>schedule(work),100);return;}
-   const im=sprites[map][index%4];
-   if(!im?.complete){setTimeout(()=>schedule(work),100);return;}
-   if(im.naturalWidth){const clear=clearSupplierFrame(im);danceFrame(clear,(order[Math.floor(index/4)]+.01)/14);}
-   if(++index<4*DANCE_FRAMES)schedule(work);else{prepared.add(map);warmMap=null;}
-  }
-  schedule(work);
+  if(typeof requestIdleCallback==='function')pendingIdle=requestIdleCallback(deadline=>{if(generation!==warmGeneration)return;pendingIdle=null;work(deadline);},{timeout:1000});
+  else pendingTimer=setTimeout(()=>{if(generation!==warmGeneration)return;pendingTimer=null;work({timeRemaining:()=>12});},20);
+ };
+ const retry=()=>{pendingTimer=setTimeout(()=>{if(generation!==warmGeneration)return;pendingTimer=null;schedule();},100);};
+ function work(deadline){
+  if(generation!==warmGeneration)return;
+  if(!canWarm()||(!deadline.didTimeout&&deadline.timeRemaining()<8)){retry();return;}
+  const im=sprites[map][index%4];
+  if(!im?.complete&&waiting++<300){retry();return;}
+  waiting=0;
+  if(im?.naturalWidth){const clear=clearSupplierFrame(im);danceFrame(clear,(order[Math.floor(index/4)]+.01)/14);}
+  if(++index<4*DANCE_FRAMES)schedule();else warmMap=null;
  }
- if(typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
-  try{
-   const worker=new Worker(new URL('./supplier-dance-worker.mjs?v=090',import.meta.url),{type:'module'});warmWorker=worker;
-   const failed=()=>{if(generation!==warmGeneration||warmWorker!==worker)return;worker.terminate();warmWorker=null;fallback();};
-   worker.onerror=failed;
-   worker.onmessage=({data})=>{
-    if(generation!==warmGeneration)return;
-    if(data.type==='error'){failed();return;}
-    if(data.type==='done'){worker.terminate();warmWorker=null;prepared.add(map);warmMap=null;return;}
-    const im=sprites[map][data.id];
-    if(data.type==='clear')installSupplierClear(im,data.bitmap);
-    if(data.type==='frame')installSupplierDance(im,data.index,data.bitmap);
-   };
-   worker.postMessage({urls:sprites[map].map(im=>im.src),order});return;
-  }catch{}
- }
- fallback();
+ schedule();
 }
 const colors={space:['#82edff','#997dff','#ffc05c'],aqua:['#c7fffe','#61dffd','#ffbbe2'],beach:['#7ceaff','#19a9ea','#d1faff'],candy:['#d58b4c','#f1b763','#ffe3a3'],blossom:['#ffb8d4','#f27cae','#fff0f5']};
 const smooth=f=>f*f*(3-2*f);

@@ -1,4 +1,4 @@
-export const PING_INTERVAL_MS=5000;
+export const PING_INTERVAL_MS=2000;
 export const PONG_TIMEOUT_MS=12000;
 export function retryDelay(attempt,random=Math.random){
  const base=Math.min(15000,1000*2**Math.min(Math.max(0,attempt),4));
@@ -38,3 +38,36 @@ export function createRttTracker({limit=20}={}){
  }
  return {start,accept,cancel:id=>pending.delete(id),reset(){pending.clear();samples=[];}};
 }
+
+// A missing world snapshot can leave a healthy signalling channel but stale
+// gameplay. Require a current round snapshot before restoring control.
+export const MEMBER_TIMEOUT_MS=8000,RESUME_GRACE_MS=30000;
+export function createMatchHealth(){
+ let match=null,last=null,progress=null;
+ const phases={countdown:0,running:1,ended:2};
+ function receive(id,now){if(id){if(match!==id)progress=null;match=id;last=now;}}
+ return {
+  reset(){match=null;last=null;progress=null;},
+  receive,
+  // A replayed or frozen frame must not refresh the gameplay heartbeat.
+  // Countdown advances in reverse; the running clock advances forward.
+  // Same-tick frames may still carry a newly accepted kick.
+  receiveFrame(id,now,state){
+   const phase=phases[state?.state],time=phase===0?-state.countdown:state?.elapsed;
+   if(!id||!Number.isFinite(phase)||!Number.isFinite(time))return 'old';
+   const old=match===id?progress:null;
+   if(old&&(phase<old.phase||phase===old.phase&&time<old.time-1e-6))return 'old';
+   if(old&&phase===old.phase&&Math.abs(time-old.time)<=1e-6)return 'duplicate';
+   receive(id,now);progress={phase,time};
+   return 'fresh';
+  },
+  status(id,now){
+   if(!id||match!==id||last===null)return 'waiting';
+   const age=now-last;
+   return age>=2000?'stale':age>=1000?'slow':'live';
+  },
+  age(id,now){return match===id&&last!==null?Math.max(0,now-last):0;},
+  allows(id,now){const status=this.status(id,now);return status==='live'||status==='slow';}
+ };
+}
+export const resumeErrorTerminal=code=>code==='RESUME_EXPIRED'||code==='SESSION_REPLACED';

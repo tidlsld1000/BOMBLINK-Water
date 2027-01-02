@@ -4,7 +4,7 @@
 <h1>서울 연결 검사</h1><p>같은 브라우저에서 두 클라이언트를 열어 방 생성, 직접 연결 또는 Supabase 보조 연결, 조이스틱 물풍선 획득을 검사합니다. 다른 기기 간 지연시간은 따로 측정해야 합니다.</p>
 <button>검사 시작</button><pre role="status"></pre><a href="./?online=1">온라인 대전 열기</a>
 <script type="module">
-import {CloudSocket} from './cloud-socket.mjs?v=0932';
+import {CloudSocket} from './cloud-socket.mjs?v=0960';
 import {joystickVector} from './mobile-joystick.mjs?v=0913';
 import {Bus} from './cloud-bus.mjs';
 const note=message=>{log.textContent+=message+'\n'};
@@ -22,7 +22,7 @@ function diagnosticTransport(role){
     const type=/ typ (host|srflx|relay)/.exec(m.candidate.candidate)?.[1];
     if(type)counts[role][type]++;
    }
-   if(m.kind==='relayRequest')note('직접 연결 대기 종료 · Supabase 보조 연결 시도');
+   if(m.kind==='relayRequest')note('Supabase 보조 연결 시도');
    super.broadcast(m);
   }
  }
@@ -60,8 +60,10 @@ button.onclick=async()=>{
   await until(()=>a.readyState===1&&b.readyState===1);
   a.post('create',{map:'space',size:1,name:'Tester A'});
   await until(()=>a.last_welcome);log.textContent+='방 생성 성공\n';
+  const joinAt=performance.now();
   b.post('join',{code:a.last_welcome.code,name:'Tester B'});
   await until(()=>b.last_welcome);
+  note('방 참가 소요 '+Math.round(performance.now()-joinAt)+' ms'+(b.relayReason?' · '+b.relayReason:''));
   for(const [role,n] of Object.entries(counts))note(role+' 연결 후보 '+n.host+'/'+n.srflx+'/'+n.relay+' (로컬/공인/중계)');
   note((b.peer?.relay?'Supabase 보조 연결':'WebRTC 직접 연결')+' · 참가 성공');
   a.post('ready',{value:true});b.post('ready',{value:true});
@@ -89,6 +91,22 @@ button.onclick=async()=>{
   b.post('throw',{power:.5});
   await until(()=>[a,b].every(c=>c.last_state.state.players[6].ammo===0));
   note('참가자 발사 동기화 완료');
+  // Timestamp the actual reply, independent of the diagnostic polling loop.
+  const samples=[],receive=b.onmessage;
+  let sent,id;
+  b.onmessage=e=>{
+   receive(e);
+   const m=JSON.parse(e.data);
+   if(m.type==='pong'&&m.id===id&&sent!=null){
+    samples.push(performance.now()-sent);sent=null;
+   }
+  };
+  for(id=101;id<=120;id++){
+   sent=performance.now();b.post('ping',{id});await until(()=>sent===null);
+   await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  samples.sort((a,b)=>a-b);
+  note('방장 왕복 20회 · 중앙값 '+((samples[9]+samples[10])/2).toFixed(1)+' ms · p95 '+samples[18].toFixed(1)+' ms');
  }catch(e){log.textContent+='실패 · '+e.message+'\n검사 정보에는 IP 주소와 방 코드가 포함되지 않습니다.'}finally{for(const s of sockets)s.close();button.disabled=false}
 };
 </script></html>

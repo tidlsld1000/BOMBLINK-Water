@@ -1,4 +1,4 @@
-import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=0926';
+import { REF_PLAYER_BOUNDS } from './reference-arena.mjs?v=0960';
 import { PLAYER_MOTION_BOUNDS } from './arena-assets-v057.mjs';
 import { spriteFrame } from './arena-motion-v057.mjs?v=0926';
 import { paintRiggedFrame } from './guardian-rig.mjs?v=0926';

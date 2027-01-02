@@ -1,8 +1,9 @@
+import {tacticalAI} from './arena-ai.mjs?v=0942';
 import {fieldObject,dividerAt} from './arena-tiles.mjs?v=0932';
-import {touchingSupply} from './balloon-contact.mjs?v=0932';
+import {touchingSupply} from './balloon-contact.mjs?v=0960';
 import {winnerForTotals} from './match-results.mjs?v=0929';
 import {activateAbility,abilityDamage} from './zodiac-abilities.mjs?v=093';
-import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=0932';
+import {hasCenterSupplier,centerTiming} from './center-suppliers.mjs?v=0960';
 import { GUARDIANS, validCharacter, assignCharacters } from './characters.mjs';
 import {villageOffCourt,villageCastleTile} from './village-layout.mjs?v=0932';
 import {CANDY_FOREST_ORIGIN} from './candy-supply.mjs?v=0932';
@@ -129,7 +130,6 @@ export function chargePower(seconds){
  return phase<=1?phase:2-phase;
 }
 const inThrowLine=(p,q,map)=>p.y===q.y&&enemyTerritory(p.team,q.x,map,q.y)&&(q.x-p.x)*(p.team===0?1:-1)>0;
-const neighbors=(x,y)=>DIRECTIONS.map(([dx,dy])=>[x+dx,y+dy]);
 export class ZodiacGame {
  get duration(){return durationForMap(this.map);}
  constructor({random=Math.random,teamSize=1,map='glacier',monsterRow=9,characterChoices={},difficulty='normal'}={}){this.difficulty=['easy','normal','hard'].includes(difficulty)?difficulty:'normal';this.characterChoices={...characterChoices};this.monsterRow=monsterRow===3?3:9;this.random=random;this.teamSize=this.validSize(teamSize);this.map=supportedMap(map)?map:'glacier';this.reset();}
@@ -312,8 +312,8 @@ export class ZodiacGame {
   p.empowerNext=false;p.charged=false;this.event('throw',p.x,p.y);return true;
  }
  kick(id){return this.throwBall(id);}
- impact(shot,x,y){
-  if(this.isWall(x,y)||!Number.isInteger(shot.team)||!enemyTerritory(shot.team,x,this.map,y))return;
+ splashCells(shot,x,y){
+  if(this.isWall(x,y)||!Number.isInteger(shot.team)||!enemyTerritory(shot.team,x,this.map,y))return [];
   // Keep the splash centered on the impact. Water can pool under scenery,
   // but solid obstacles remain impassable and do not conduct electricity.
   const size=Math.max(BASE_BLAST_SIZE,Math.min(MAX_BLAST_SIZE,Math.round(shot.size||BASE_BLAST_SIZE)));
@@ -328,6 +328,12 @@ export class ZodiacGame {
    if(isVillageMap(this.map)&&(!enemyTerritory(shot.team,a,this.map,b)||this.isWall(a,b)))continue;
    cells.push([a,b]);
   }
+  return cells;
+ }
+ impact(shot,x,y){
+  const cells=this.splashCells(shot,x,y);
+  if(!cells.length)return;
+  const size=Math.max(BASE_BLAST_SIZE,Math.min(MAX_BLAST_SIZE,Math.round(shot.size||BASE_BLAST_SIZE))),height=size+1;
   for(const [a,b] of cells){
    const k=key(a,b),old=this.water.get(k);
    this.water.set(k,{x:a,y:b,expires:Math.max(old?.expires??0,this.elapsed+waterLife(size)),electricUntil:old?.electricUntil??0,...(old?.electricOwner!==undefined?{electricOwner:old.electricOwner}:{}),electric:(old?.electricUntil??0)>this.elapsed});
@@ -337,21 +343,28 @@ export class ZodiacGame {
   this.events.push({...(shot.probe?{probe:shot.probe,id:shot.id,owner:shot.owner}:{}),type:shot.charge?'shock':'splash',x,y,at:this.elapsed,cells,size,height});
  }
  energize(cells,until=this.elapsed+ELECTRIC_LIFE,owner=null){
-  const queue=cells.map(([x,y])=>[x,y]),seen=new Set(),connected=[];
-  // Process each connected component separately so dry gaps cannot conduct.
-  for(const seed of queue){
+  const seen=new Uint8Array(WIDTH*HEIGHT),connected=[];
+  // A board-index stack avoids allocating coordinate arrays and string
+  // visited-set keys for every neighbor of every simultaneous splash.
+  // Preserve the original DFS order and equal-deadline ownership rules.
+  for(const [sx,sy] of cells){
+   if(!inside(sx,sy))continue;
+   const seed=sy*WIDTH+sx;
+   if(seen[seed])continue;
    const pending=[seed],component=[];let deadline=until,source=until>this.elapsed?owner:null,sourceCell=-1;
    while(pending.length){
-    const [x,y]=pending.pop(),k=key(x,y);if(seen.has(k))continue;seen.add(k);
-    const w=this.water.get(k);if(!w||w.expires<=this.elapsed||this.isWall(x,y))continue;
+    const cell=pending.pop();if(seen[cell])continue;seen[cell]=1;
+    const x=cell%WIDTH,y=Math.floor(cell/WIDTH),w=this.water.get(key(x,y));
+    if(!w||w.expires<=this.elapsed||this.isWall(x,y))continue;
     component.push(w);
-    const existing=w.electricUntil??0,cell=y*WIDTH+x;
-    // A fresh discharge wins a same-tick tie. For existing equal-deadline
-    // sources joined by ordinary water, use the first tile in board order.
+    const existing=w.electricUntil??0;
     if(existing>deadline||(existing===deadline&&sourceCell>=0&&cell<sourceCell)){
      deadline=existing;source=w.electricOwner??null;sourceCell=cell;
     }
-    for(const n of neighbors(x,y))pending.push(n);
+    if(y>0&&!seen[cell-WIDTH])pending.push(cell-WIDTH);
+    if(x<WIDTH-1&&!seen[cell+1])pending.push(cell+1);
+    if(y<HEIGHT-1&&!seen[cell+WIDTH])pending.push(cell+WIDTH);
+    if(x>0&&!seen[cell-1])pending.push(cell-1);
    }
    if(deadline>this.elapsed)for(const w of component){w.electricUntil=deadline;w.electricOwner=source;w.electric=true;connected.push(w);}
   }
@@ -378,6 +391,9 @@ export class ZodiacGame {
   if(p.hp>0&&this.elapsed>=(p.abilityReadyAt??5)&&(p.character!==7||p.hp<=550))this.useAbility(p.id);
   const enemies=this.players.filter(q=>q.team!==p.team&&q.hp>0);if(!enemies.length)return;
   if(p.moveCd>0)return;
+  if(this.difficulty!=='easy'&&ARENA_MAPS.includes(this.map)){
+   tacticalAI(this,p,{itemReady,supplyReady,pickupAlive,blastSize});return;
+  }
   if(this.water.get(key(p.x,p.y))?.electric){
    const d=this.route(p,(x,y)=>!this.water.get(key(x,y))?.electric);
    if(d!==null){this.move(p.id,d);return;}
