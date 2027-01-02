@@ -8,7 +8,7 @@ export function directionStream(send,changed,clock=()=>performance.now()){
   const dir=value??null,now=clock(),change=dir!==last;
   if(!change){
    if(dir===null){
-    if(!repeats||now-at<60)return;
+    if(!repeats||now-at<32)return;
    }else if(now-at<90)return;
   }
   if(!send({type:'input',dir}))return;

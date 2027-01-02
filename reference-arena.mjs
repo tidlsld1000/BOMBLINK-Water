@@ -179,7 +179,7 @@ export function referenceCorners(x,y,map){
  return q;
 }
 function traceReferenceCell(c,q){
- c.moveTo(q[0].x,q[0].y);q.slice(1).forEach(p=>c.lineTo(p.x,p.y));c.closePath();
+ c.moveTo(q[0].x,q[0].y);for(let i=1;i<4;i++)c.lineTo(q[i].x,q[i].y);c.closePath();
 }
 // Impact ring, droplets and the wet surface use a single floor projection.
 // Clip the ground effect to the true, possibly nonrectangular splash cells.
@@ -255,7 +255,7 @@ export function drawReferenceWater(c,water,time,reduced=false,low=false,map='gla
  c.clip();
  const g=c.createLinearGradient(0,340,0,840);
  if(priority){g.addColorStop(0,'#48bdf4c0');g.addColorStop(.6,'#1679c9b8');g.addColorStop(1,'#135da6c6');}
- else if(map==='beach'){g.addColorStop(0,'#3ea6f177');g.addColorStop(.6,'#0959c27e');g.addColorStop(1,'#0b63c18c');}
+ else if(map==='beach'){g.addColorStop(0,'#3ea6f177');g.addColorStop(.6,'#0960c27e');g.addColorStop(1,'#0b63c18c');}
  else{g.addColorStop(0,'#75e0f14f');g.addColorStop(.6,'#168edb6b');g.addColorStop(1,'#1c80bf80');}
  c.fillStyle=g;c.fill();
  const electrified=cells.filter(w=>w.electric);
@@ -277,12 +277,28 @@ export function drawReferenceWater(c,water,time,reduced=false,low=false,map='gla
   }
   c.strokeStyle=electric?'#fff39b':'#c7f2ff80';c.lineWidth=electric?2.5:1.3;c.stroke();
  }
+ // Batch paths inside the water clip. Low detail uses eight opacity
+ // levels for ripples. The electrical pulse and the tile edges stay exact.
+ const rings=low?Array.from({length:8},()=>[]):null;
  for(const w of cells){
+  if((w.x+w.y)%(low?4:2)!==0)continue;
   const p=referencePoint(w.x+.5,w.y+.5,map),f=reduced?.35:(time*.22+(w.x*19+w.y*31)*.017)%1;
-  if((w.x+w.y)%(low?4:2)===0){c.beginPath();c.ellipse(p.x,p.y,3+f*13,(3+f*13)*.30,0,0,Math.PI*2);c.strokeStyle='rgba(220,250,255,'+(1-f)*.38+')';c.lineWidth=1.1;c.stroke();}
-  if(w.electric){
-   const flick=reduced?0:Math.sin(time*13+w.x+w.y)*4;c.beginPath();c.moveTo(p.x-15,p.y+5);c.lineTo(p.x-5,p.y-4+flick);c.lineTo(p.x+2,p.y+4);c.lineTo(p.x+15,p.y-7);c.strokeStyle='#fffce0';c.shadowColor='#ffd018';c.shadowBlur=low||electrified.length>48?0:9;c.lineWidth=2.7;c.stroke();c.shadowBlur=0;
+  if(low)rings[Math.floor(f*8)].push([p,3+f*13]);
+  else{c.beginPath();c.ellipse(p.x,p.y,3+f*13,(3+f*13)*.30,0,0,Math.PI*2);c.strokeStyle='rgba(220,250,255,'+(1-f)*.38+')';c.lineWidth=1.1;c.stroke();}
+ }
+ if(low)for(let i=0;i<rings.length;i++){
+  if(!rings[i].length)continue;
+  c.beginPath();
+  for(const [p,r] of rings[i]){c.moveTo(p.x+r,p.y);c.ellipse(p.x,p.y,r,r*.30,0,0,Math.PI*2);}
+  c.strokeStyle='rgba(220,250,255,'+(1-(i+.5)/8)*.38+')';c.lineWidth=1.1;c.stroke();
+ }
+ if(electrified.length){
+  c.beginPath();
+  for(const w of electrified){
+   const p=referencePoint(w.x+.5,w.y+.5,map),flick=reduced?0:Math.sin(time*13+w.x+w.y)*4;
+   c.moveTo(p.x-15,p.y+5);c.lineTo(p.x-5,p.y-4+flick);c.lineTo(p.x+2,p.y+4);c.lineTo(p.x+15,p.y-7);
   }
+  c.strokeStyle='#fffce0';c.shadowColor='#ffd018';c.shadowBlur=low||electrified.length>48?0:9;c.lineWidth=2.7;c.stroke();c.shadowBlur=0;
  }
  c.restore();
  if(priority)drawPriorityWaterOutline(c,water,map);

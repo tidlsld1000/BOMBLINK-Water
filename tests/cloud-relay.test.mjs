@@ -51,7 +51,10 @@ for(const map of ['space','aqua','desert','sky','volcano'])test(map+' • no Web
  await until(()=>room.members[1].dir===3);
  let picked=false;
  for(let i=0;i<10;i++)if(a.rooms.tick(.008)){picked=true;break}
- assert.ok(picked);a.rooms.snapshot(room,{periodic:true,pickedUp:true});
+ assert.ok(picked);
+ // A congested relay defers full frames; the production tick retries when drained.
+ await until(()=>room.members.every(m=>(m.ws?.bufferedAmount??0)===0));
+ a.rooms.snapshot(room,{periodic:true,pickedUp:true,now:performance.now()+1000});
  await until(()=>b.stateMsg.state.state==='running');
  for(const c of [a,b]){
   const s=c.stateMsg.state;

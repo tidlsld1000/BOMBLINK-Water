@@ -19,7 +19,7 @@ test('release survives loss of two relay packets with no repeated gait',()=>{
  const p=pad();
  p.frame(0,right);p.frame(45,right);p.frame(90,right);
  for(let t=100;t<501;t+=10)p.frame(t,undefined);
- assert.deepEqual(p.wire,[[0,1],[90,1],[100,null],[160,null],[220,null]]);
+ assert.deepEqual(p.wire,[[0,1],[90,1],[100,null],[140,null],[180,null]]);
  assert.deepEqual(p.changes,[1,null]);
 });
 test('quick reversal cancels any unsent stops and reset clears retries',()=>{

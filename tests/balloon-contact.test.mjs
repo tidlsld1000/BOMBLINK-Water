@@ -1,3 +1,4 @@
+import {APP_VERSION} from '../version.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ARENA_MAPS,ZodiacGame,visualPosition} from '../zodiac-engine.mjs';
@@ -45,7 +46,7 @@ for(const map of ARENA_MAPS){
   function client(owner){
    const inbox=[],ws={readyState:1,bufferedAmount:0,send:raw=>inbox.push(JSON.parse(raw))};
    const link=session(rooms,ws,owner);
-   return {inbox,link,send:(type,extra={})=>link.receive(JSON.stringify({type,...extra}))};
+   return {inbox,link,send:(type,extra={})=>link.receive(JSON.stringify({type,version:APP_VERSION,...extra}))};
   }
   const a=client(true),b=client(false);
   a.send('create',{map,name:'Blue',size:1,team:0});
@@ -117,7 +118,7 @@ test('a pickup advances the host snapshot without waiting for another 33 ms',asy
  const socket=new CloudSocket(LocalBus),updates=[];
  t.after(()=>socket.close());
  socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='state')updates.push(m.state);};
- const send=(type,extra={})=>socket.send(JSON.stringify({type,...extra}));
+ const send=(type,extra={})=>socket.send(JSON.stringify({type,version:APP_VERSION,...extra}));
  send('create',{map:'glacier',name:'Tester'});send('ready',{value:true});send('start',{fillBots:true});
  const g=socket.host.room.game;
  g.state='running';g.supplies=[drop(3,8)];

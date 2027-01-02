@@ -8,6 +8,7 @@ function makeCanvas(w,h){
 }
 export const SUPPLIER_SCALE=4;
 export const DANCE_FRAMES=16;
+export const SUPPLIER_FRAME_MAX=512;
 const clamp=v=>Math.max(0,Math.min(1,v));
 export function danceVertex(u,v,phase){
  const side=Math.sign(u-.5),arm=clamp((Math.abs(u-.5)-.19)/.28)*Math.sin(Math.PI*clamp((v-.12)/.72));
@@ -41,8 +42,9 @@ export function clearSupplierFrame(im,generate=true){
  if(clarityCache.has(im))return clarityCache.get(im);
  if(!canCanvas()||!(im.naturalWidth||im.width)||im.complete===false)return im;
  if(!generate)return im;
- const canvas=makeCanvas(im.naturalWidth||im.width,im.naturalHeight||im.height);
- const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0);
+ const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,scale=Math.min(1,SUPPLIER_FRAME_MAX/Math.max(w,h));
+ const canvas=makeCanvas(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
+ const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(im,0,0,canvas.width,canvas.height);
  try{
   const pixels=c.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
   for(let i=0;i<d.length;i+=4){
@@ -85,4 +87,22 @@ export function installSupplierDance(im,index,bitmap){
  const clear=clarityCache.get(im)??im;
  let frames=cache.get(clear);if(!frames){frames=[];cache.set(clear,frames);}
  frames[index]=bitmap;
+}
+
+// Drop only derived artwork, never the original sprite. A map change releases
+// both the enhanced image and all of its animated frames immediately.
+export function releaseSupplierFrames(im){
+ const clear=clarityCache.get(im);
+ const release=source=>{
+  const frames=cache.get(source);
+  if(frames){for(const frame of frames){if(!frame)continue;if(typeof frame.close==='function')frame.close();else{frame.width=1;frame.height=1;}}cache.delete(source);}
+ };
+ release(im);
+ if(clear&&clear!==im){release(clear);if(typeof clear.close==='function')clear.close();else{clear.width=1;clear.height=1;}}
+ clarityCache.delete(im);
+}
+export function supplierFrameStats(im){
+ const clear=clarityCache.get(im),frames=[...(cache.get(im)??[]),...(clear&&clear!==im?cache.get(clear)??[]:[])].filter(Boolean);
+ const surfaces=clear&&clear!==im?[clear,...frames]:frames;
+ return {frames:frames.length,pixels:surfaces.reduce((n,c)=>n+c.width*c.height,0)};
 }

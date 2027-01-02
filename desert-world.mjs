@@ -1,3 +1,4 @@
+import {layerSize,decorationFrameKey} from './render-budget.mjs?v=0960';
 // The backdrop and animation use coordinates in the original 784 x 578 plate.
 // The four-pixel screenshot border is outside the playable viewport.
 function createCanvas(w,h){
@@ -7,7 +8,7 @@ let main,c,art,crew,cloud,duneLayer,low,previous=-1,previousCrew;
 export function setDesertArt(image){
  if(art===image)return;
  art=image;
- main=createCanvas(1164,858).getContext('2d');
+ main=createCanvas(1,1).getContext('2d');
  duneLayer=createCanvas(250,180);
  cloud=makeCloud();previous=-1;
 }
@@ -198,12 +199,18 @@ function supply(t,monster,reduced){
 export function paintDesert(ctx,game,sheet,reduced,budget){
  if(!main)return;
  const time=game.elapsed;
- const frame=Math.floor(time*(budget?12:24));
+
  // Use simulation time so pause, rejoin and countdown all preserve the weather.
+ const {width,height}=layerSize(ctx.canvas.width,ctx.canvas.height,1164,858);
+ if(main.canvas.width!==width||main.canvas.height!==height){
+  main.canvas.width=width;main.canvas.height=height;previous=-1;
+ }
+ const frame=decorationFrameKey({map:game.map,state:game.state,time,width,height,hz:budget?12:24,low:budget,reduced,monster:game.monster});
  if(previous!==frame||previousCrew!==sheet||low!==budget){
   previous=frame;previousCrew=sheet;low=budget;crew=sheet;c=main;
-  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,1164,858);
-  c.setTransform(1.5,0,0,1.5,-6,-6);
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,width,height);
+  const sx=width/776,sy=height/572;
+  c.setTransform(sx,0,0,sy,-4*sx,-4*sy);
   const t=reduced?0:time;
   clouds(t);dunes(t,cl(time/game.duration));caravan(t);palms(t);city(t);water(t);
   if(!reduced)wind(t);

@@ -1,3 +1,6 @@
+import {accumulationProgress,FINALE_SECONDS} from './effect-timing.mjs?v=0960';
+export {FINALE_SECONDS};
+import {layerSize,decorationFrameKey} from './render-budget.mjs?v=0960';
 import {flightPose,paintDragon} from './dragon-flight.mjs';
 // Coordinates match the illustrated plates, normalized to 1450 x 1084.
 const {sin,cos,PI,abs}=Math,tau=2*PI,cl=x=>Math.max(0,Math.min(1,x)),ease=x=>cl(x)**2*(3-2*cl(x)),frac=x=>x-Math.floor(x),rand=n=>frac(43978*sin(n*635.31+17));
@@ -118,7 +121,7 @@ function sky(bg,sheet,t,time,m){
   let x=463+523*rand(j);spark(x,7+.00165*(x-720)**2,6*Math.max(0,sin(t*2+j))**6)
  }
  fairies(t,age);
- const veil=ease((time-20)/30);
+ const veil=ease(accumulationProgress('sky',time,50));
  if(veil>0){
   const g=c.createLinearGradient(0,0,0,377);
   g.addColorStop(0,'#fffefa');g.addColorStop(.67,'#fff5db');g.addColorStop(.91,'#fffef7');g.addColorStop(1,'#fffef700');
@@ -177,7 +180,8 @@ export function burnDepth(x,time){
 let fireCanvas,fireImage;
 const lattice=Float32Array.from({length:16384},(_,i)=>rand(i));
 function noise(x,y){
- const i=Math.floor(x),j=Math.floor(y),k=i+j*128,u=ease(x-i),v=ease(y-j);
+ const i=Math.floor(x),j=Math.floor(y),k=i+j*128,dx=x-i,dy=y-j;
+ const u=dx*dx*(3-2*dx),v=dy*dy*(3-2*dy);
  return (1-v)*((1-u)*lattice[k&16383]+u*lattice[k+1&16383])+v*((1-u)*lattice[k+128&16383]+u*lattice[k+129&16383])
 }
 function fireFront(t,time){
@@ -191,6 +195,7 @@ function fireFront(t,time){
   const x=i*span/w,depth=burnDepth(x,time),heat=cl(1-abs(x-strike)/125);
   if(!depth&&!heat)continue;
   const level=depth*(178+39*sin(PI*x/span))+heat*27;
+  const amplitude=Math.min(156,level*2.5),fade=cl(level/10);
   const a=x*.027,wind=sin(t*2+x*.029)*.25;
   for(let j=h-1;j>=0;j--){
    const y=(h-j)*342/h;
@@ -198,11 +203,11 @@ function fireFront(t,time){
    const b=(342-y)*.012+t*1.58;
    const u=a+wind+noise(a*.72,b)*.93;
    const n=.47*noise(u,b)+.27*noise(2.2*u,2.1*b)+.16*noise(u*5.1,b*4.2)+.10*noise(u*10,b*9);
-   const height=level+(n-.45)*Math.min(156,level*2.5);
-   const opacity=ease((height-y+16)/30)*cl(level/10);
+   const height=level+(n-.45)*amplitude;
+   const opacity=ease((height-y+16)/30)*fade;
    if(!opacity)continue;
    const k=(j*w+i)*4,core=cl(.24+(n-.44)*1.65+cl((height-y)/100)*.31+heat*.38);
-   pixels[k]=154+101*cl(core*4);pixels[k+1]=22+231*core**1.38;pixels[k+2]=5+162*core**4;pixels[k+3]=255*opacity;
+   pixels[k]=154+101*cl(core*4);pixels[k+1]=22+231*core**1.38;pixels[k+2]=5+162*core*core*core*core;pixels[k+3]=255*opacity;
   }
  }
  fireCanvas.getContext('2d').putImageData(fireImage,0,0);
@@ -274,11 +279,13 @@ export function paintRealm(ctx,game,bg,sheet,reduced,budget,body,after=-1,angles
  if(!bg?.naturalWidth)return;
  low=budget;const hot=game.map==='volcano',time=game.elapsed+(hot&&game.elapsed>=60?Math.min(FINALE_SECONDS,Math.max(0,after)):0);
  if(hot&&time>=60)finalArt=[body,sheet,angles];
- const key=[game.map,Math.floor(time*(low?12:24)),game.monster?.start,!!sheet,!!body,!!angles,reduced,low].join('/');
+ const {width,height}=layerSize(ctx.canvas.width,ctx.canvas.height,1160,867);
+ const key=decorationFrameKey({map:game.map,state:game.state,time,width,height,hz:low?12:24,low,reduced,monster:game.monster,assets:[!!sheet,!!body,!!angles]});
  if(key!==last){
   last=key;
-  if(!canvas){canvas=document.createElement('canvas');canvas.width=1160;canvas.height=867}
-  c=canvas.getContext('2d');c.setTransform(.8,0,0,.8,0,0);c.clearRect(0,0,1451,1085);
+  if(!canvas)canvas=document.createElement('canvas');
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  c=canvas.getContext('2d');c.setTransform(width/1450,0,0,height/1084,0,0);c.clearRect(0,0,1451,1085);
   const t=reduced?0:time;
   if(hot)volcano(sheet,body,t,time,angles);else sky(bg,sheet,t,time,game.monster);
   const cells=hot?[367,405,441,484,522,562,606,642,684,735,785,837,899,956,1018]:[397,475,596,677,824,888,946];
@@ -314,7 +321,7 @@ export function floorSpirit(ctx,q,f,t){
 }
 
 // Draw the last breath after the players, projectiles and foreground.
-export const FINALE_SECONDS=4.2;
+
 let finalArt=[],blastCanvas,blastImage,blastFrame;
 function fireWave(age,x,y){
  const w=low?208:384,h=low?156:288;
@@ -327,18 +334,20 @@ function fireWave(age,x,y){
   blastFrame=frame;
   const data=blastImage.data,t=age-1,reach=940*ease(t/1.1),spread=ease((t-.45)/1.88);
   for(let j=0;j<h;j++){
-   const dy=j*1084/h-y;
+   const dy=j*1084/h-y,b=dy*.008+age*2.5;
    for(let i=0;i<w;i++){
     const dx=i*1450/w-x,k=4*(j*w+i);
-    const a=dx*.009/(1+t*.25),b=dy*.008+age*2.5;
-    const u=a+noise(a*.85,b*.56)*.52;
-    const n=.49*noise(u*2,b)+.29*noise(u*4,b*2)+.15*noise(u*9,b*4)+.07*noise(u*19,b*11);
+    const a=dx*.009/(1+t*.25);
     const jet=Math.min(dy+12,reach-dy,16+dy*.46-abs(dx));
     const radius=Math.sqrt(dx*dx+((dy-275)*1.14)**2);
+    // Noise is bounded by [0,1]. Skip pixels outside both possible fronts.
+    if(jet+cl(dy/270)*127.5<=-25&&1340*spread-radius+165<=-25){data[k+3]=0;continue}
+    const u=a+noise(a*.85,b*.56)*.52;
+    const n=.49*noise(u*2,b)+.29*noise(u*4,b*2)+.15*noise(u*9,b*4)+.07*noise(u*19,b*11);
     const front=Math.max(jet+(n-.5)*cl(dy/270)*255,1340*spread-radius+(n-.5)*330);
     const alpha=ease((front+25)/52)*ease(t/.12);
     const heat=cl(1.68*n-.55+.20*cl(front/150)+.33*cl(1-radius/400)+.32*cl(1-abs(dx)/130)*(1-spread));
-    data[k]=112+heat*430;data[k+1]=12+heat*heat*286;data[k+2]=3+183*heat**5;data[k+3]=255*alpha
+    data[k]=112+heat*430;data[k+1]=12+heat*heat*286;data[k+2]=3+183*heat*heat*heat*heat*heat;data[k+3]=255*alpha
    }
   }
   blastCanvas.getContext('2d').putImageData(blastImage,0,0)
