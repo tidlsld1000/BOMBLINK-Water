@@ -1,4 +1,4 @@
-import {ZodiacGame,ARENA_MAPS} from './zodiac-engine.mjs?v=0963';
+import {ZodiacGame,ARENA_MAPS} from './zodiac-engine.mjs?v=0969';
 import {performance} from 'node:perf_hooks';
 const quiet={multiplayer:true,bots:Array.from({length:12},(_,i)=>i),players:{}};
 function run(map,difficulty){

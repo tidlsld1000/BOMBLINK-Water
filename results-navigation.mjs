@@ -1,4 +1,4 @@
-import {APP_VERSION} from './version.mjs?v=0963';
+import {APP_VERSION} from './version.mjs?v=0969';
 // Local play has no room; its results must navigate to the actual online lobby.
 // An online room instead keeps its original WebSocket and waits for acknowledgments.
 export function onlineLobbyURL(href){

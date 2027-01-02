@@ -1,19 +1,36 @@
-import {createRelayBatch} from './cloud-relay.mjs?v=0963';
-import {MEMBER_TIMEOUT_MS,RESUME_GRACE_MS} from './connection-health.mjs?v=0963';
-import {successor,finishScores} from './host-transfer.mjs?v=0963';
-import {packRoster,packTiles,packVolley,packFrameTables} from './roster-wire.mjs?v=0963';
+import {createRelayBatch} from './cloud-relay.mjs?v=0969';
+import {MEMBER_TIMEOUT_MS,RESUME_GRACE_MS} from './connection-health.mjs?v=0969';
+import {successor,finishScores} from './host-transfer.mjs?v=0969';
+import {packRoster,packTiles,packVolley,packFrameTables} from './roster-wire.mjs?v=0969';
 import {packMotionTrail} from './motion-trail.mjs';
 const randomBytes=n=>({toString:()=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>v.toString(16).padStart(2,'0')).join('')});
 const randomInt=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
-import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0963';
+import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0969';
 import { validCharacter, DEFAULT_CHARACTERS, assignCharacters } from './characters.mjs';
 import { packWater } from './snapshot-water.mjs';
-import { APP_VERSION } from './version.mjs?v=0963';
+import { APP_VERSION } from './version.mjs?v=0969';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const token=()=>randomBytes(24).toString('hex');
 const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,16):'';
 const send=(ws,data,{critical=false}={})=>{if(ws?.readyState===1&&(critical||ws.bufferedAmount<256000))ws.send(JSON.stringify(data));};
 export const RESULTS_WAIT_MS=60000,RESULTS_RETRY_MS=2000;
+// Preserve a disconnected member's unconfirmed final result for the existing
+// resume grace period. Explicit departures are removed from room.members.
+export function pendingResultMembers(room,now=Date.now()){
+ return room.members.filter(m=>!room.resultsSeen?.has(m.id)&&
+  (!!m.ws||(!m.ws&&m.disconnected>0&&now-m.disconnected<=RESUME_GRACE_MS)));
+}
+export const RELAY_PICKUP_INTERVAL_MS=32;
+// Relay-only burst coalescing: first pickup sends immediately; any newer
+// pickups during the short window remain pending until an eligible full state.
+// No event or inventory changes are discarded from the authoritative game.
+function snapshotPriority(ws,matchId,pickedUp){
+ if(ws.snapshotMatchId!==matchId){
+  ws.snapshotMatchId=matchId;ws.pendingPickup=false;ws.lastPrioritySnapshot=-Infinity;
+ }
+ if(ws.relay&&pickedUp)ws.pendingPickup=true;
+ return pickedUp||!!ws.pendingPickup;
+}
 // Per-link congestion hysteresis. Never let a slow peer reduce another
 // player's state rate. Critical initial/final frames bypass this gate.
 function snapshotAllowed(ws,now,pickedUp){
@@ -25,6 +42,7 @@ function snapshotAllowed(ws,now,pickedUp){
  }else ws.snapshotBusySince=null;
  const backoff=now<(ws.snapshotBackoffUntil??-Infinity);
  const age=now-(ws.lastSnapshot??-Infinity);
+ if(ws.relay&&pickedUp&&now-(ws.lastPrioritySnapshot??-Infinity)<RELAY_PICKUP_INTERVAL_MS)return false;
  // Under pressure, avoid redundant full frames, even for multiple pickups.
  // A ready link still gets independent snapshots and priority pickup updates.
  if(backoff)return amount===0&&age>=(ws.relay?172:96);
@@ -91,11 +109,19 @@ export class Rooms {
   }
   this.welcome(room,m);if(room.game)this.snapshot(room);return room;
  }
- welcome(room,m){send(m.ws,{type:'welcome',code:room.code,id:m.id,token:m.token},{critical:true});send(m.ws,this.lobby(room),{critical:true});this.broadcastLobby(room,{except:m.ws});}
- lobby(room){return {type:'lobby',version:APP_VERSION,code:room.code,phase:room.phase,matchId:room.matchId,results:room.phase==='ended'?{closed:[...(room.resultsSeen??[])],pending:room.members.filter(m=>m.ws&&!room.resultsSeen?.has(m.id)).length,deadline:room.resultsDeadline}:null,host:room.host,nextHost:successor(room)?.id??null,size:room.size,map:room.map,difficulty:room.difficulty,fillBots:room.fillBots,
+ welcome(room,m){
+  room.lobbyRevision=crypto.randomUUID();
+  send(m.ws,{type:'welcome',code:room.code,id:m.id,token:m.token},{critical:true});
+  const lobby=this.lobby(room);
+  send(m.ws,lobby,{critical:true});this.broadcast(room,lobby,{except:m.ws});
+ }
+ lobby(room){const pending=room.phase==='ended'?pendingResultMembers(room):[];return {type:'lobby',version:APP_VERSION,revision:room.lobbyRevision??null,code:room.code,phase:room.phase,matchId:room.matchId,results:room.phase==='ended'?{closed:[...(room.resultsSeen??[])],pending:pending.length,reconnecting:pending.filter(m=>!m.ws).length,deadline:room.resultsDeadline}:null,host:room.host,nextHost:successor(room)?.id??null,size:room.size,map:room.map,difficulty:room.difficulty,fillBots:room.fillBots,
   members:room.members.map(({id,team,name,character,ready,ws})=>({id,team,name,character,ready,online:!!ws,temporaryAI:room.phase==='playing'&&!ws&&room.bots.includes(id)})),
   ai:this.effectiveBots(room).map(({id,team,character,name,auto})=>({id,team,character,name,auto:!!auto}))};}
- broadcastLobby(room,options){this.broadcast(room,this.lobby(room),options);}
+ broadcastLobby(room,options){
+  room.lobbyRevision=crypto.randomUUID();
+  this.broadcast(room,this.lobby(room),options);
+ }
  broadcast(room,data,{critical=false,except=null}={}){const payload=JSON.stringify(data);for(const m of [...room.members,...room.spectators]){const ws=m.ws;if(ws!==except&&ws?.readyState===1&&(critical||ws.bufferedAmount<256000))ws.send(payload);}}
  teamSlot(room,team){
   return Array.from({length:room.size},(_,i)=>team*6+i).find(id=>![...room.members,...room.lobbyBots].some(m=>m.id===id));
@@ -219,12 +245,18 @@ export class Rooms {
   // Only send a periodic full state when the previous outgoing work has
   // drained (including compression). Otherwise that frame is already stale.
   // Reliable initial/final states are deliberately not subject to this policy.
+  const priorities=new Set();
   const recipients=[...room.members,...room.spectators].map(m=>m.ws)
-   .filter(ws=>ws?.readyState===1&&(!only||only.has(ws))&&(!periodic||snapshotAllowed(ws,now,pickedUp)));
+   .filter(ws=>{
+    if(ws?.readyState!==1||only&&!only.has(ws))return false;
+    const priority=snapshotPriority(ws,room.matchId,periodic&&pickedUp);
+    if(periodic&&priority)priorities.add(ws);
+    return !periodic||snapshotAllowed(ws,now,priority);
+   });
   if(!recipients.length)return;
   // Only ordinary periodic frames are bundled. Initial/final, repair and
   // pickup-priority snapshots stay immediate, as do private control replies.
-  const batchPeers=periodic&&!pickedUp&&globalThis.document?.hidden!==true?recipients.filter(ws=>ws.relay&&ws.bundle&&typeof ws.emitRelayBatch==='function'):[];
+  const batchPeers=periodic&&globalThis.document?.hidden!==true?recipients.filter(ws=>!priorities.has(ws)&&ws.relay&&ws.bundle&&typeof ws.emitRelayBatch==='function'):[];
   const batchSet=new Set(batchPeers);
   const batch=batchPeers.length>1?createRelayBatch(batchPeers.length,batchPeers[0].emitRelayBatch):null;
   const {elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
@@ -241,6 +273,8 @@ export class Rooms {
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
   for(const ws of recipients){ws.lastSnapshot=now;
+   if(periodic&&priorities.has(ws)&&ws.relay)ws.lastPrioritySnapshot=now;
+   ws.pendingPickup=false;
    const options=batch&&batchSet.has(ws)?{batch}:undefined;
    if(teamSize>=3&&ws.fastPlay&&ws.sharedTables){
     ws.send(dense??=encode(packFrameTables(frame,wirePlayers)),options);
@@ -314,10 +348,12 @@ export class Rooms {
   return true;
  }
  // Piggyback an authoritative lobby repair on existing pings. No extra
- // heartbeat rate and no changes to the game's simulation clock.
- repairLobby(room,member,clientPhase,clientMatchId){
+ // heartbeat rate and no changes to the game's simulation clock. The
+ // opaque revision also detects missed roster/ready/AI changes in one round.
+ repairLobby(room,member,clientPhase,clientMatchId,clientRevision){
   if(!room||!member||member.ws?.readyState!==1)return false;
-  if(clientPhase===room.phase&&clientMatchId===room.matchId)return false;
+  if(clientPhase===room.phase&&clientMatchId===room.matchId&&
+     (clientRevision===undefined||clientRevision===(room.lobbyRevision??null)))return false;
   if((member.ws.bufferedAmount??0)>=8192)return false;
   send(member.ws,this.lobby(room),{critical:true});
   if(room.phase==='ended'&&!room.resultsSeen?.has(member.id))this.snapshot(room,{only:new Set([member.ws])});
@@ -332,7 +368,7 @@ export class Rooms {
  }
  finishResultsIfReady(room,now=Date.now()){
   if(room.phase!=='ended')return false;
-  if(!room.members.every(m=>!m.ws||room.resultsSeen?.has(m.id))&&!(room.resultsDeadline!==null&&now>=room.resultsDeadline))return false;
+  if(pendingResultMembers(room,now).length&&!(room.resultsDeadline!==null&&now>=room.resultsDeadline))return false;
   this.returnToLobby(room);return true;
  }
  returnToLobby(room){

@@ -1,0 +1,272 @@
+{
+  "nativeCanvas": true,
+  "decodedImages": 45,
+  "secondaryDecoder": [
+    "village-supply-carriers-v078.png"
+  ],
+  "maps": 9,
+  "frames": 36,
+  "reports": [
+    {
+      "map": "glacier",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "d5a3f53c87281b75a47cc98ae480831ecb363dfacea8db4e3dca6c66c9e9a4ab"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "b5f3f03d3f25a61cc51c65ec7085f2b3763b1e82b213dc048e2ed1d8590d407c"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "c95d74424812c7752daef3cae340bef304abd1271595e2359657cd0b40e44dc5"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "f3560d8639cd8e4985dcb80cf111a2b1b63f7a876493b06a878e480f509643d7"
+        }
+      ]
+    },
+    {
+      "map": "blossom",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "d873075e50596124ed6a18c964e307942645def55d4512bbead274a6833f70e1"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "e70f716e315a7eedc8ac24e50b9ca61304476d95ae3ed2f6cf3643774127e0a7"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "dbea7a4076aa6cf7519f95dbe8207411fdc03dfd68c85de26cd11894453f2fb9"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "679c0eef7522db85990594f7aed03ecb34ea23b5f8224be3df22a0da130c0271"
+        }
+      ]
+    },
+    {
+      "map": "candy",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "8fde3cf9afc530a3f3039c5ca78558e74d825f65beae5075ad41190b5f40f8b3"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "7a8c0db9a77976cdc050609df48321b5903cb2514f9744865af02cc2ff4da7a2"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "6bc54e859bdabafba5288b81043404e58d370341a20fd162447086054bd0baf6"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "502086f31d5be9be277a123648c56d0b84f8bac1d235d8032e9765197925e2fe"
+        }
+      ]
+    },
+    {
+      "map": "beach",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "f6194f1dcb471b6c46b1419df194fecf3a64e004aba8331ea316029ce6cb34d2"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "9915372d3d6c9b49e29d7405c470e8b4f3547a5b2d0752d5afe5f3d29d21e99d"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "ebb1e5e895bef03444e845e21a8a15f9a1ff222c9067a6436cf95345f6c58472"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "e59610f6a808102db8dd8f8c16a3796ad66249c1d3dbe602e2798e0bff6131a3"
+        }
+      ]
+    },
+    {
+      "map": "space",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "3bdd106d2d92f9b7014c1313927c8492382e98890683c9d89fa6d0c760313a5f"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "a218899932f805707cb2abe0ad85f2100d2e57265dcaa5d3b21c6e128592a3d9"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "cd6fe12c9590ee58ff2bd225cd2d3baef88b8cd2dd07938a131bf79d45b069e5"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "cf40841aafce27e4acefd0230559e9ae199ea4bb499f8ef4a16033f3bed52ad8"
+        }
+      ]
+    },
+    {
+      "map": "aqua",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "d1f4e7b9eb764140798f524a4f397e189d7655e3ef9502a6da07c25a52d72d90"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "1c7675ad6002b56787fee48a671be1d75c26eb2aba5bc249d2936f23037d4e70"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "6c3abfd227f770e0cc18dbd8623acd7570dfd374c54beba6111e920eb66af86d"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "fc6f291131848f3ff0e677950126d1dea673dbf7fbd1ef36e2ddb7abdc7dfd43"
+        }
+      ]
+    },
+    {
+      "map": "desert",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "996997c9f18f05c4c8912b12498c3a7378e10297065dc15f053614d2cf59ce8f"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "87e68d9746a9b01a78b8fdb2f5b14984ae4a56c90d60b38342dae5df766a2c9e"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "86fb62f4fab9e94c38aa019f54ad5b7625e7c4b52426f77d020815605d01656e"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "7739877ffca0b0f647e38d3e3054277c3c45ff31d55ff4ae7e7253787760fe08"
+        }
+      ]
+    },
+    {
+      "map": "sky",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "7cedb93f2d96a0b79c91d22b544308d11e3cd77aa4761ab61e4dfbfa331d1c0e"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "2af5b12d96c56f67e0f9789d8d2b25e2b1e341fa159d4102547021c7da38fab0"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "569dc0198854b098c45d21cfaf01f8dcc1585a0b01886feb34386638a251cb78"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "d8a666d51b49563663a7329b3979cd30509e22377b83433151b01e63744ca2d2"
+        }
+      ]
+    },
+    {
+      "map": "volcano",
+      "frames": [
+        {
+          "label": "start",
+          "width": 1672,
+          "height": 941,
+          "digest": "ec0aa6a935301bca6df9f34f26d30b0e8d31cca3f995407abd463949241e3453"
+        },
+        {
+          "label": "middle",
+          "width": 1672,
+          "height": 941,
+          "digest": "a76953cfe32b3bb73e659580bf0b9083edda8151ffe323fa94387e731b70e549"
+        },
+        {
+          "label": "final",
+          "width": 1672,
+          "height": 941,
+          "digest": "1294d17a5ea525141d0d8971034e776a41d8b60ef6995dd67c9322e1f5ea876e"
+        },
+        {
+          "label": "mobile",
+          "width": 844,
+          "height": 390,
+          "digest": "bd47bcc4e0a64dcf3718d6824cfbdbf443015ad98efde9001a621f2cfdc278cf"
+        }
+      ]
+    }
+  ]
+}

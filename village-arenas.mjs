@@ -1,3 +1,4 @@
+import {roundedPath} from './compat69.mjs?v=0969';
 import {CANDY_FOREST} from './candy-supply.mjs?v=0932';
 // Decorations for the illustrated village arenas. Positions use the same
 // projection as players, water, supplies and collision tiles.
@@ -43,7 +44,7 @@ export function drawVillageCastle(c,p,team,map){
   c.fillStyle=g;c.fillRect(x-r,y-h,r*2,h);oval(c,x,y,r,5,dark);oval(c,x,y-h,r,5,light);
   shape(c,[[x-r-4,y-h],[x,y-h-r*1.8],[x+r+4,y-h]],main,dark);
   shape(c,[[x-r-4,y-h],[x,y-h-r*1.8],[x-2,y-h]],light);
-  c.fillStyle='#644b39';c.beginPath();c.roundRect(x-4,y-h*.65,8,13,4);c.fill();
+  c.fillStyle='#644b39';c.beginPath();roundedPath(c,x-4,y-h*.65,8,13,4);c.fill();
   c.strokeStyle='#86613a';c.lineWidth=2;c.beginPath();c.moveTo(x,y-h-r*1.8);c.lineTo(x,y-h-r*1.8-13);c.stroke();
   shape(c,[[x,y-h-r*1.8-13],[x+15,y-h-r*1.8-9],[x,y-h-r*1.8-5]],main);
  }

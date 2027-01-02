@@ -1,5 +1,5 @@
 // Canvas illustrations for the winter arena. All footprints match engine collisions.
-import {OBSTACLES,glacierStrength,HEIGHT} from './zodiac-engine.mjs?v=0963';
+import {OBSTACLES,glacierStrength,HEIGHT} from './zodiac-engine.mjs?v=0969';
 const TAU=Math.PI*2;
 function shape(c,points,color,stroke=null){
  c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();

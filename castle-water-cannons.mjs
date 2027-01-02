@@ -1,4 +1,5 @@
-import { CASTLE_FLIGHT, CASTLE_SIZE, WIDTH, HEIGHT } from './zodiac-engine.mjs?v=0963';
+import {roundedPath} from './compat69.mjs?v=0969';
+import { CASTLE_FLIGHT, CASTLE_SIZE, WIDTH, HEIGHT } from './zodiac-engine.mjs?v=0969';
 
 // Canvas artwork for the two arcade water fountains.
 export function drawWaterCannon(c,x,y,s,team){
@@ -9,7 +10,7 @@ export function drawWaterCannon(c,x,y,s,team){
  oval(0,-12,18,6,team?'#73e6a8':'#83d5ff');
  c.save();c.translate(0,-18);c.rotate(-.24);
  const g=c.createLinearGradient(0,-9,0,9);g.addColorStop(0,'#e5faff');g.addColorStop(.5,team?'#4ccf9a':'#45b6ed');g.addColorStop(1,'#245778');
- c.fillStyle=g;c.beginPath();c.roundRect(-20,-9,45,18,6);c.fill();
+ c.fillStyle=g;c.beginPath();roundedPath(c,-20,-9,45,18,6);c.fill();
  oval(24,0,5,10,'#b7e6f7');oval(25,0,2.8,6,'#245375');c.restore();c.restore();
 }
 export function drawCastleWarnings(c,shots,tile,isWall){

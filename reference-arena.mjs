@@ -1,3 +1,4 @@
+import {roundedPath} from './compat69.mjs?v=0969';
 import {danceMotion,paintDanceFrame,spriteFrame} from './arena-motion-v057.mjs?v=0926';
 import {EXTRA_MONSTER_BOUNDS} from './arena-assets-v057.mjs';
 import {electricPulse} from './water-visual-style.mjs?v=056';
@@ -159,13 +160,13 @@ export function drawReferenceMonster(c,{monster,elapsed,atlas,extraAtlas,crater,
 
  if(phase.burst){
   c.save();c.globalAlpha=phase.fade;
-  const by=p.y-180;c.beginPath();c.roundRect(p.x-105,by-53,210,86,26);c.fillStyle='#fffdf4';c.fill();c.strokeStyle='#f6a22b';c.lineWidth=5;c.stroke();
+  const by=p.y-180;c.beginPath();roundedPath(c,p.x-105,by-53,210,86,26);c.fillStyle='#fffdf4';c.fill();c.strokeStyle='#f6a22b';c.lineWidth=5;c.stroke();
   c.beginPath();c.moveTo(p.x-14,by+30);c.lineTo(p.x+2,by+53);c.lineTo(p.x+17,by+30);c.closePath();c.fill();
   c.font='900 60px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ef721d';c.fillText('펑!',p.x,by-8);c.restore();
  }
  if(totals){
   const top=Math.max(24,p.y-hmax*phase.grow-15);
-  c.save();c.fillStyle='#122d4ad9';c.beginPath();c.roundRect(p.x-118,top-24,236,28,10);c.fill();
+  c.save();c.fillStyle='#122d4ad9';c.beginPath();roundedPath(c,p.x-118,top-24,236,28,10);c.fill();
   c.fillStyle='#e8f7ff';c.font='bold 18px system-ui';c.textAlign='center';c.textBaseline='middle';
   c.fillText('중간 체력  '+Math.ceil(totals[0])+' : '+Math.ceil(totals[1]),p.x,top-10);c.restore();
  }

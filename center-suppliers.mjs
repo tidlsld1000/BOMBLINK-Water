@@ -1,5 +1,6 @@
+import {roundedPath} from './compat69.mjs?v=0969';
 import {drawArenaBreak} from "./arena-break.mjs";
-import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,releaseSupplierFrames,supplierFrameStats} from "./supplier-dance.mjs?v=0963";
+import {SUPPLIER_SCALE,DANCE_FRAMES,danceFrame,clearSupplierFrame,releaseSupplierFrames,supplierFrameStats} from "./supplier-dance.mjs?v=0969";
 // Shared timing for authoritative supply events and their presentation.
 import {isNewArena} from "./arena-tiles.mjs";
 export const CENTER_MAPS=['beach','candy','blossom','space','aqua','desert','sky','volcano'];
@@ -237,7 +238,7 @@ export function cutSupplierForCombat(ctx,rects){
  ctx.fillStyle='#000';ctx.shadowBlur=0;
  if(rects.length)for(const [pad,alpha] of [[10,.16],[6,.26],[3,.46],[0,1]]){
   ctx.globalAlpha=alpha;ctx.beginPath();
-  for(const r of rects)ctx.roundRect(r.left-pad,r.top-pad,Math.max(1,r.right-r.left+2*pad),Math.max(1,r.bottom-r.top+2*pad),8+pad);
+  for(const r of rects)roundedPath(ctx,r.left-pad,r.top-pad,Math.max(1,r.right-r.left+2*pad),Math.max(1,r.bottom-r.top+2*pad),8+pad);
   ctx.fill();
  }
  ctx.restore();
