@@ -1,5 +1,5 @@
 // Presentation only. Times are relative to the local receipt of the final state.
-import {RESORT_END} from './effect-timing.mjs?v=0960';
+import {RESORT_END} from './effect-timing.mjs?v=0963';
 export {RESORT_END};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));

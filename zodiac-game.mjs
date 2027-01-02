@@ -1,14 +1,14 @@
-import {mountQaMetrics} from './qa-metrics.mjs?v=0960';
-import {APP_VERSION} from './version.mjs?v=0960';
-import {prepareResort,drawResort,discharge,startled,stormPhase} from './resort-finale.mjs?v=0960';
-import {paintInferno,paintArrival,floorSpirit} from './realms.mjs?v=0960';
-import {prepareWorld,paintWorld,paintTerrain,worldReady,worldCrew} from './arena-worlds.mjs?v=0960';
+import {mountQaMetrics} from './qa-metrics.mjs?v=0963';
+import {APP_VERSION} from './version.mjs?v=0963';
+import {prepareResort,drawResort,discharge,startled,stormPhase} from './resort-finale.mjs?v=0963';
+import {paintInferno,paintArrival,floorSpirit} from './realms.mjs?v=0963';
+import {prepareWorld,paintWorld,paintTerrain,worldReady,worldCrew} from './arena-worlds.mjs?v=0963';
 import {isNewArena} from './arena-tiles.mjs?v=0932';
-import {guardianHeight,balloonRadius} from './balloon-contact.mjs?v=0960';
+import {guardianHeight,balloonRadius} from './balloon-contact.mjs?v=0963';
 import {setupSolo} from './solo-mobile.mjs?v=0932';
 import {drawGauge,drawLanding} from './charge-hud.mjs?v=hud2';
-import {createChargeInput} from './charge-input.mjs?v=0960';
-import {effectProgress,accumulationProgress,finaleDuration} from './effect-timing.mjs?v=0960';
+import {createChargeInput} from './charge-input.mjs?v=0963';
+import {effectProgress,accumulationProgress,finaleDuration} from './effect-timing.mjs?v=0963';
 import {createTouchKick} from './touch-anywhere-kick.mjs?v=0918';
 import {arenaFit,soloArenaFit} from './mobile-arena-fit.mjs?v=0930';
 import {joystickVector,tryLandscape} from './mobile-joystick.mjs?v=0941';
@@ -17,27 +17,27 @@ import {ABILITIES,abilityReady} from './zodiac-abilities.mjs?v=093';
 import {createHitFeedback,drawImpactFeedback} from './combat-feedback.mjs?v=092';
 import {createCountdownCues} from './countdown-cues.mjs?v=081';
 import {drawVillageAccumulation as drawThemedAccumulation,prepareVillageAccumulation} from './village-accumulation.mjs?v=088';
-import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0960';
-import {createRenderBudget,renderDimensions,layerSize,surfaceNeeded,overlayNeeded,impactKey,createCachedBackdrop} from './render-budget.mjs?v=0960';
+import {hasCenterSupplier,drawCenterEvent,prepareSupplierMap} from './center-suppliers.mjs?v=0963';
+import {createRenderBudget,renderDimensions,layerSize,surfaceNeeded,overlayNeeded,impactKey,createCachedBackdrop} from './render-budget.mjs?v=0963';
 import {danceMotion,paintDanceFrame} from './arena-motion-v057.mjs?v=0926';
-import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=0960';
+import {drawWaterCannon,drawCastleWarnings,drawCastleProjectiles,drawItemCannonProjectiles} from './castle-water-cannons.mjs?v=0963';
 import {kickMotion,shotPresentation} from './guardian-rig.mjs?v=0926';
-import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0960';
-import {createCharacterPicker} from './character-picker.mjs?v=0960';
-import {createMultiplayer} from './multiplayer.mjs?v=0960';
+import {prepareMotionArt,paintCharacter,portrait as drawPortrait,prepareGuardianRigs} from './character-art.mjs?v=0963';
+import {createCharacterPicker} from './character-picker.mjs?v=0963';
+import {createMultiplayer} from './multiplayer.mjs?v=0963';
 import {createResultsUI} from './results-ui.mjs?v=0929';
-import {returnFromResults} from './results-navigation.mjs?v=0960';
+import {returnFromResults} from './results-navigation.mjs?v=0963';
 import {drawReferenceSideSnow,selectedHealthState} from './arena-finish-v058.mjs';
 import {guardianMotion,drawCrescent,createGaitPresenter} from './arena-motion-v057.mjs?v=0926';
 import {PLAYER_ART_SCALE,PICKUP_ART_SCALE,SANTA_ART_SCALE,REFERENCE_SNOW_FINAL_SURFACE} from './water-visual-style.mjs?v=058';
-import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0960';
+import {REF_WIDTH,REF_HEIGHT,VILLAGE_ART_RECTS,referencePoint as arenaPoint,referenceFit,referenceCorners,projectReferenceSurface,softShadow,teamBalloon,drawReferenceMonster,drawReferenceWater,drawVillageImpacts,villageCastleLaunch} from './reference-arena.mjs?v=0963';
 import {drawGlacierFrame} from './glacier-frame.mjs?v=054';
 import {speakShock} from './shock-voice.mjs?v=069';
 import {projectPoint,drawProjectedSurface,withProjectedAnchor} from './arena-perspective.mjs';
-import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0960';
+import {ZodiacGame,GUARDIANS,WIDTH,HEIGHT,MAX_HP,durationForMap,ELECTRIC_LIFE,flightPoint,SANTA_DURATION,wall,gardenTile,auroraTile,isVillageMap,castleArea,castleTile,teamThrowDirection,chargePower,targetForPower,key,visualPosition,supplyCarrierForMap} from './zodiac-engine.mjs?v=0963';
 import {createWaterTexture,drawWaterSurface} from './water-surface.mjs?v=056';
-import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0960';
-import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0960';
+import {drawArenaSanta,drawSupplyItem,drawBalloon,actionPhase} from './zodiac-animation.mjs?v=0963';
+import {OBSTACLES,drawObstacle,drawGlacierRow,drawFieldDecoration} from './glacier-arena.mjs?v=0963';
 import {drawVillageBackdrop,createVillageLayout} from './village-scene.mjs?v=044';
 import {drawCastle3D} from './castle.mjs?v=052';
 import {drawVillageAccumulation,drawSceneSnowfall,drawShootingStar,drawSantaSleigh} from './winter.mjs?v=071';
@@ -48,7 +48,7 @@ import {supplyProgress,pickupOpacity,carryBalloon} from './pickup-lifetime.mjs?v
 import {drawVillageCarrier} from './village-supply.mjs?v=078';
 import {createGameAudio} from './game-audio.mjs?v=082';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
-import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0960';
+import {drawMovementOverlay} from './movement-diagnostics.mjs?v=0963';
 const $=id=>document.getElementById(id);
 const game=new ZodiacGame(),field=$('field'),fieldContext=field.getContext('2d'),sky=$('villageSnow').getContext('2d');
 const music=createGameAudio(game.map);
@@ -1103,8 +1103,17 @@ window.visualViewport?.addEventListener('resize',resizeField);
 document.addEventListener('fullscreenchange',resizeField);
 resizeField();
 function frame(now){
- touchProbe?.draw(game,chargeInput.current,touch.size>0);
- const dt=last?Math.min(.25,(now-last)/1000):0;last=now;anim+=Math.min(.10,dt);
+ const dt=last?Math.min(.25,(now-last)/1000):0;last=now;
+ // A hidden online tab still receives authoritative state, but does not
+ // evaluate visual poses, effects, HUD or input on a throttled animation frame.
+ // The host simulation and heartbeat are independent of requestAnimationFrame.
+ if(online&&document.hidden){
+  online.advance(now);
+  renderBudget.begin(now,['running','countdown'].includes(game.state),false);
+  qa?.sample({map:game.map,mode:'multi',state:game.state,now,elapsed:game.elapsed,duration:game.duration,visible:false});
+  requestAnimationFrame(frame);return;
+ }
+ touchProbe?.draw(game,chargeInput.current,touch.size>0);anim+=Math.min(.10,dt);
  // Do not paint the covered arena while the lobby is open.
  if(online?.inLobby&&game.state==='ready'&&previousState==='ready'){
   qa?.sample({map:game.map,mode:'multi',state:game.state,now,elapsed:game.elapsed,duration:game.duration,visible:!document.hidden});

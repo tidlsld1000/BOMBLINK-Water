@@ -1,14 +1,14 @@
 import {directionStream} from './direction-stream.mjs?v=0939';
-import {createInputFeedback} from './input-feedback.mjs?v=0960';
-import {CloudSocket} from './cloud-socket.mjs?v=0960';
+import {createInputFeedback} from './input-feedback.mjs?v=0963';
+import {CloudSocket} from './cloud-socket.mjs?v=0963';
 import {listFriends,addFriend,removeFriend} from './friend-bookmarks.mjs?v=099';
-import {createResultsAcknowledgment} from './results-navigation.mjs?v=0960';
+import {createResultsAcknowledgment} from './results-navigation.mjs?v=0963';
 import {unpackWater} from './snapshot-water.mjs?v=071';
-import {createSnapshotPlayback} from './network-playback.mjs?v=0960';
-import {createCharacterPicker} from './character-picker.mjs?v=0960';
-import {APP_VERSION} from './version.mjs?v=0960';
+import {createSnapshotPlayback} from './network-playback.mjs?v=0963';
+import {createCharacterPicker} from './character-picker.mjs?v=0963';
+import {APP_VERSION} from './version.mjs?v=0963';
 import {GUARDIANS,validCharacter} from './characters.mjs';
-import { PING_INTERVAL_MS, retryDelay, isStale, armConnectionDeadline, createRttTracker,createMatchHealth,resumeErrorTerminal } from './connection-health.mjs?v=0943';
+import { PING_INTERVAL_MS, retryDelay, heartbeatAction, armConnectionDeadline, createRttTracker,createMatchHealth,resumeErrorTerminal } from './connection-health.mjs?v=0963';
 import {createPointerSelect,pointerOnlyButton} from './pointer-settings.mjs?v=079';
 export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onRoomReset=()=>{game.reset();},onControlReset=()=>{},onAudioUnlock=()=>{},getAudioStatus=()=>''}={}){
  const params=new URLSearchParams(location.search);
@@ -154,7 +154,7 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
  let qaRtt=null,qaRttSeq=0;
  function ping(){
   if(socket?.readyState!==WebSocket.OPEN)return;
-  const id=rtt.start(performance.now());
+  const id=rtt.start(performance.now(),{measure:!document.hidden});
   if(!send({type:'ping',id,lobbyPhase:lobby?.phase??null,lobbyMatchId:lobby?.matchId??null}))rtt.cancel(id);
  }
  function scheduleReconnect(){
@@ -286,9 +286,11 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
     status('방장을 변경하고 있습니다.');badge.textContent='방장 변경 중';return;
    }
    if(msg.type==='pong'){
-    const now=performance.now(),sample=rtt.accept(msg.id,now);
+    const now=performance.now(),sample=rtt.accept(msg.id,now,{measure:!document.hidden});
     if(sample){
-     lastPong=now;qaRtt={seq:++qaRttSeq,at:now,ms:sample.latest};if(!resuming)attempts=0;
+     lastPong=now;if(!resuming)attempts=0;
+     if(sample.heartbeatOnly)return;
+     qaRtt={seq:++qaRttSeq,at:now,ms:sample.latest};
      $('netLatency').textContent=(current.host?'방장 · 로컬 판정 ':current.peer?'방장 RTT ':'Supabase RTT ')+sample.latest+' ms'+(sample.count>=5?' · 최근 '+sample.count+'회 p50 '+sample.p50+' / p95 '+sample.p95+' ms':'');
      if(current.host)$('netLatency').textContent='방장 · 이 브라우저에서 경기 판정';
      if(current.peer&&current.routeStats){
@@ -399,8 +401,11 @@ export function createMultiplayer(game,{onMapChange=()=>{},onLobbyMap=()=>{},onR
   catch{$('netInviteUrl').focus();$('netInviteUrl').select();error('초대 주소를 선택했습니다. 복사해서 공유하세요.');}
  };
  const heartbeat=setInterval(()=>{
-  if(socket?.readyState!==WebSocket.OPEN||document.hidden)return;
-  if(isStale(lastPong,performance.now())||roomReady&&lobby?.phase==='playing'&&!socket.host&&health.age(resultsAck.matchId,performance.now())>=10000){
+  const now=performance.now();
+  const action=heartbeatAction({open:socket?.readyState===WebSocket.OPEN,hidden:document.hidden,lastPong,now,
+   playingGuest:roomReady&&lobby?.phase==='playing'&&!socket?.host,frameAge:health.age(resultsAck.matchId,now)});
+  if(action==='idle')return;
+  if(action==='reconnect'){
    const previous=socket;socket=null;previous.close();
    roomReady=false;resuming=false;blockControls(!!lobby);clearPlayback();if(spectator){spectator=false;game.spectating=false;lobby=null;myId=null;code=null;resultsAck.clear();resetRoom();}display();panel.hidden=false;exit.hidden=true;picker.setEnabled(!lobby);badge.hidden=true;
    $('netLatency').textContent='연결 지연';status('연결이 지연되어 재연결 중…');scheduleReconnect();return;

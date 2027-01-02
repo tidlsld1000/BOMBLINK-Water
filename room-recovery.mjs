@@ -1,6 +1,6 @@
 // A private recovery copy is usable only by the selected player. The public
 // channel carries probes and single-use takeover notices, never game state.
-import {checkpoint,successor,verifier} from './host-transfer.mjs?v=0960';
+import {checkpoint,successor,verifier} from './host-transfer.mjs?v=0963';
 export const RECOVERY={copy:1500,probe:6000,wait:1800,expiry:19000,hostLimit:5200};
 // Structural changes invalidate pending copies; advancing game time does not.
 const roomStamp=room=>JSON.stringify([room.matchId,room.phase,room.map,room.host,room.difficulty,room.fillBots,room.lobbyBots,room.game?.state,room.resultsSeen?[...room.resultsSeen]:null,room.members.map(m=>[m.id,m.team,m.name,m.character,m.ready,!!m.ws,m.previousScore])]);

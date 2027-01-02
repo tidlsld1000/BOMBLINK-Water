@@ -1,13 +1,14 @@
-import {MEMBER_TIMEOUT_MS,RESUME_GRACE_MS} from './connection-health.mjs?v=0943';
-import {successor,finishScores} from './host-transfer.mjs?v=0960';
-import {packRoster,packTiles,packVolley,packFrameTables} from './roster-wire.mjs?v=0960';
+import {createRelayBatch} from './cloud-relay.mjs?v=0963';
+import {MEMBER_TIMEOUT_MS,RESUME_GRACE_MS} from './connection-health.mjs?v=0963';
+import {successor,finishScores} from './host-transfer.mjs?v=0963';
+import {packRoster,packTiles,packVolley,packFrameTables} from './roster-wire.mjs?v=0963';
 import {packMotionTrail} from './motion-trail.mjs';
 const randomBytes=n=>({toString:()=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>v.toString(16).padStart(2,'0')).join('')});
 const randomInt=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
-import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0960';
+import { ZodiacGame, ARENA_MAPS } from './zodiac-engine.mjs?v=0963';
 import { validCharacter, DEFAULT_CHARACTERS, assignCharacters } from './characters.mjs';
 import { packWater } from './snapshot-water.mjs';
-import { APP_VERSION } from './version.mjs?v=0960';
+import { APP_VERSION } from './version.mjs?v=0963';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const token=()=>randomBytes(24).toString('hex');
 const cleanName=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,16):'';
@@ -221,6 +222,11 @@ export class Rooms {
   const recipients=[...room.members,...room.spectators].map(m=>m.ws)
    .filter(ws=>ws?.readyState===1&&(!only||only.has(ws))&&(!periodic||snapshotAllowed(ws,now,pickedUp)));
   if(!recipients.length)return;
+  // Only ordinary periodic frames are bundled. Initial/final, repair and
+  // pickup-priority snapshots stay immediate, as do private control replies.
+  const batchPeers=periodic&&!pickedUp&&globalThis.document?.hidden!==true?recipients.filter(ws=>ws.relay&&ws.bundle&&typeof ws.emitRelayBatch==='function'):[];
+  const batchSet=new Set(batchPeers);
+  const batch=batchPeers.length>1?createRelayBatch(batchPeers.length,batchPeers[0].emitRelayBatch):null;
   const {elapsed,countdown,state,reason,winner,teamSize,map,monsterRow,players,lightning,shots,supplies,items,flight,monster,nextSupply,actions,events,castleShots}=g;
   // Only transmit recent movement records; stationary actors cost no
   // additional history bytes. Full snapshots remain independently decodable.
@@ -235,20 +241,21 @@ export class Rooms {
   // Never pile obsolete positions behind a slow connection. Full independent
   // snapshots make this safe; initial and final states are not skipped.
   for(const ws of recipients){ws.lastSnapshot=now;
+   const options=batch&&batchSet.has(ws)?{batch}:undefined;
    if(teamSize>=3&&ws.fastPlay&&ws.sharedTables){
-    ws.send(dense??=encode(packFrameTables(frame,wirePlayers)));
+    ws.send(dense??=encode(packFrameTables(frame,wirePlayers)),options);
     continue;
    }
    if(teamSize>=3&&ws.fastPlay&&ws.volleyTables){
-    ws.send(volley??=encode({...compactFields(),...packVolley(frame)}));
+    ws.send(volley??=encode({...compactFields(),...packVolley(frame)}),options);
     continue;
    }
    ws.send(ws.fastPlay&&(ws.relay||teamSize>=3)
     ?(compact??=encode(compactFields()))
-    :(full??=encode({players:wirePlayers})));
+    :(full??=encode({players:wirePlayers})),options);
   }
  }
- tick(dt){
+ tick(dt,{catchUp=false}={}){
   const now=Date.now();
   let pickedUp=false;
   for(const room of this.rooms.values()){
@@ -261,7 +268,7 @@ export class Rooms {
    }
    if(!this.rooms.has(room.code))continue;
    if(room.phase==='playing'){
-    const inputs={};for(const m of room.members)inputs[m.id]={dir:now-m.lastInput<300?m.dir:null};
+    const inputs={};for(const m of room.members)inputs[m.id]={dir:!catchUp&&now-m.lastInput<300?m.dir:null};
     const previousTime=room.game.elapsed;
     room.game.step(dt,{multiplayer:true,players:inputs,bots:room.bots});
     // Send authoritative item removals and the corresponding inventory/buff
@@ -270,7 +277,7 @@ export class Rooms {
     if(room.game.events.some(e=>e.at>previousTime&&['supply','pickup','item'].includes(e.type)))pickedUp=true;
     // A small private acknowledgement lets the local actor begin its real
     // accepted stride without waiting for the next world packet.
-    if(room.game.state==='running')for(const m of room.members){
+    if(!catchUp&&room.game.state==='running')for(const m of room.members){
      const p=room.game.players[m.id],ws=m.ws;
      if(p?.motion&&p.hp>0&&p.motion.at!==m.lastMotionSent&&ws?.readyState===1&&ws.bufferedAmount<(ws.fastPlay?8192:1024)){
       m.lastMotionSent=p.motion.at;

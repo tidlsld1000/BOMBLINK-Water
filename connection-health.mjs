@@ -5,6 +5,14 @@ export function retryDelay(attempt,random=Math.random){
  return Math.round(base*(0.8+0.2*random()));
 }
 export function isStale(lastPong,now){return now-lastPong>PONG_TIMEOUT_MS;}
+// Keep the existing heartbeat cadence in background tabs. Only foreground
+// clients initiate a stale-health reconnect; frozen tabs still recover on wake.
+export function heartbeatAction({open,hidden,lastPong,now,playingGuest=false,frameAge=0}){
+ if(!open)return 'idle';
+ if(!hidden&&(isStale(lastPong,now)||playingGuest&&frameAge>=10000))return 'reconnect';
+ return 'ping';
+}
+
 
 // The warning and deadline belong to one socket attempt. A closed/opened or
 // replaced socket cannot trigger a later retry from an obsolete timer.
@@ -23,14 +31,15 @@ export function armConnectionDeadline({isConnecting,onSlow,onTimeout,setTimer=se
 // ping IDs, keep at most 20 measurements, and reset on reconnect.
 export function createRttTracker({limit=20}={}){
  let next=0,pending=new Map(),samples=[];
- function start(now){
-  for(const [id,at] of pending)if(now-at>PONG_TIMEOUT_MS)pending.delete(id);
-  const id=++next;pending.set(id,now);return id;
+ function start(now,{measure=true}={}){
+  for(const [id,entry] of pending)if(now-entry.at>PONG_TIMEOUT_MS)pending.delete(id);
+  const id=++next;pending.set(id,{at:now,measure});return id;
  }
- function accept(id,now){
+ function accept(id,now,{measure=true}={}){
   const sent=pending.get(id);if(sent===undefined)return null;
-  pending.delete(id);const elapsed=now-sent;
+  pending.delete(id);const elapsed=now-sent.at;
   if(!Number.isFinite(elapsed)||elapsed<0||elapsed>PONG_TIMEOUT_MS)return null;
+  if(!measure||!sent.measure)return {heartbeatOnly:true};
   const latest=Math.round(elapsed);samples.push(latest);if(samples.length>limit)samples.shift();
   const sorted=[...samples].sort((a,b)=>a-b);
   const quantile=p=>sorted[Math.max(0,Math.ceil(p*sorted.length)-1)];

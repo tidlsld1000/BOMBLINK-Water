@@ -1,11 +1,11 @@
-import {accumulationProgress} from './effect-timing.mjs?v=0960';
-import {paintRealm} from './realms.mjs?v=0960';
-import {setDesertArt,paintDesert} from './desert-world.mjs?v=0960';
+import {accumulationProgress} from './effect-timing.mjs?v=0963';
+import {paintRealm} from './realms.mjs?v=0963';
+import {setDesertArt,paintDesert} from './desert-world.mjs?v=0963';
 // Decorations and terrain share the engine's projected locations. All animated
 // events use match time, except for the brief epilogue after simulation stops.
 import {FIELD_OBJECTS,isNewArena} from './arena-tiles.mjs?v=0932';
-import {referencePoint,softShadow} from './reference-arena.mjs?v=0960';
-import {danceFrame} from './supplier-dance.mjs?v=0960';
+import {referencePoint,softShadow} from './reference-arena.mjs?v=0963';
+import {danceFrame} from './supplier-dance.mjs?v=0963';
 const W=1672,TAU=2*Math.PI;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const rand=i=>{const a=Math.sin(8.341*i+356)*92743;return a-Math.floor(a)};
